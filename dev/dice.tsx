@@ -2,7 +2,7 @@
 import { type CSSProperties, render } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Die } from '../src/game/index.ts';
-import { rollDie } from '../src/session/dice.ts';
+import { fairDie } from '../src/game/index.ts';
 import {
   DICE_COLOURS,
   DICE_MATERIALS,
@@ -12,6 +12,8 @@ import {
 } from '../src/ui/dice/index.ts';
 import { THEMES, type Theme, type ThemeId } from '../src/ui/themes.ts';
 import './dice.css';
+
+const rollDie = fairDie(() => crypto.getRandomValues(new Uint8Array(1))[0] ?? 0);
 
 const wanted = new URLSearchParams(location.search);
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
