@@ -179,17 +179,34 @@ export function weigh(state: GameState, outlook: Outlook): Weighed {
 }
 
 /** The best action after a roll. */
-export function lookAhead(state: GameState, outlook: Outlook): Action {
-  const { stops, holds } = weigh(state, outlook);
+export const lookAhead = (state: GameState, outlook: Outlook): Action =>
+  bestAction(state, weigh(state, outlook));
+
+type Rolled = Turn & { readonly dice: Dice };
+
+export function bestAction(state: GameState, { stops, holds }: Weighed): Action {
   const [first, ...others] = stops;
   const stop = others.reduce(
     (best, next) => (next.value > best.value ? next : best),
     first as Stop,
   );
-  const turn = state.turn as Turn & { dice: Dice };
+  const turn = state.turn as Rolled;
   const own = setOf(turn.dice);
   if (holds && isWorthRolling(holds.best[own] as number, stop.value)) {
     return holdOrRoll(turn, countsOf(holds.hold[own] as number));
   }
   return { type: 'score', row: stop.row };
+}
+
+/** How much less an action gives on average than the best one. The outlook makes it an estimate. */
+export function costOf(state: GameState, action: Action, { stops, holds }: Weighed): number {
+  const { dice, held } = state.turn as Rolled;
+  const best = Math.max(...stops.map(({ value }) => value), holds?.best[setOf(dice)] ?? 0);
+  if (action.type === 'score') {
+    return best - (stops.find(({ row }) => row === action.row) as Stop).value;
+  }
+  // Rolling at once keeps what was held already.
+  const places = action.type === 'hold' ? action.held : held;
+  const kept = setOf(dice.filter((_, place) => places[place]));
+  return best - (holds?.averages[kept] as number);
 }

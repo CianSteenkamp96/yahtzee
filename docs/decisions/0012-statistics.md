@@ -7,7 +7,7 @@
 - **Nothing that was counted is saved.** So a number can never differ from the games, and a mistake in counting is repaired by an update. Putting the
   games of two devices together (step 3) is only keeping each `id` once: no finished game ever changes.
 - **Quick enough without a summary.** 5,200 games of 2.3 KB took 0.3 to 0.5 s from tap to page in Chromium on a computer, once 0.8 s. With the processor 6
-  times slower it took 0.8 to 1.1 s, and another filter at most 0.3 s. About half of it is reading. We did not measure on a real phone yet (#12).
+  times slower it took 0.8 to 1.1 s, and another filter at most 0.3 s. About half of it is reading. We did not measure on a real phone yet (#13).
 - **`src/stats/` says itself what it needs of a game,** because it may not import the session. The page gives it saved games, so the compiler fails when they no longer
   fit. What a roll such as `--3-6` means is not something that a type can tell. So `src/ui/stats/count.test.ts` plays real games and compares, and counts the oldest saved game
   by hand.
