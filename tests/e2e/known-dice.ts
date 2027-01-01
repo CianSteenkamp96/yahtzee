@@ -1,0 +1,72 @@
+import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+declare global {
+  interface Window {
+    nextDice: number[];
+  }
+}
+
+/**
+ * Lets the test choose the dice and shortens the waits, in its own browser only. The app has no way
+ * to do this. Dice come from calls for one random byte; ids ask for 16, and stay random.
+ */
+export async function knownDice(page: Page) {
+  await page.addInitScript(() => {
+    window.nextDice = [];
+    const real = crypto.getRandomValues.bind(crypto);
+    let other = 1;
+    crypto.getRandomValues = ((array: Uint8Array<ArrayBuffer>) => {
+      if (array.length !== 1) return real(array);
+      other = (other * 48271) % 2147483647;
+      array[0] = (window.nextDice.shift() ?? (other % 6) + 1) - 1;
+      return array;
+    }) as typeof crypto.getRandomValues;
+    const later = window.setTimeout;
+    const quick = (then: TimerHandler, ms = 0) => later(then, ms < 2000 ? ms / 20 : ms);
+    window.setTimeout = quick as typeof setTimeout;
+  });
+}
+
+export const nextDice = (page: Page, ...dice: number[]) =>
+  page.evaluate((faces) => window.nextDice.push(...faces), dice);
+
+/** The big button, when it can be used. */
+export const button = (page: Page, name: string | RegExp) =>
+  page.locator('[aria-disabled=false]').and(page.getByRole('button', { name }));
+
+/** Starts a game with this many people and bots from the start. */
+export async function startWith(
+  page: Page,
+  { people = 1, bots = 0, savedRolls = false }: Record<string, number | boolean>,
+) {
+  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  for (let more = 1; more < Number(people); more++) {
+    await page.getByRole('button', { name: 'One person more' }).click();
+  }
+  await page.getByRole('button', { name: 'One bot less' }).click();
+  for (let more = 0; more < Number(bots); more++) {
+    await page.getByRole('button', { name: 'One bot more' }).click();
+  }
+  if (savedRolls) await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
+  await page.getByRole('button', { name: 'Start' }).click();
+}
+
+/** What is saved on this device. */
+export const saved = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ game: Record<string, unknown>; finished: number }>((resolve) => {
+        const request = indexedDB.open('games');
+        request.onsuccess = () => {
+          const database = request.result;
+          const from = database.transaction(['current', 'finished']);
+          const current = from.objectStore('current').get('game');
+          const count = from.objectStore('finished').count();
+          from.oncomplete = () => {
+            database.close();
+            resolve({ game: current.result, finished: count.result });
+          };
+        };
+      }),
+  );

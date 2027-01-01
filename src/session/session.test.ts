@@ -117,7 +117,7 @@ test('a double tap on Score does not roll for the next person', async () => {
   await clock.pass(1_000);
   expect(session.act(CHANCE)).toEqual({ ok: true });
   expect(session.act(ROLL)).toEqual(notNow);
-  await clock.pass(399);
+  await clock.pass(699);
   expect(session.act(ROLL)).toEqual(notNow);
   expect(rollDie).toHaveBeenCalledTimes(5);
   await clock.pass(1);
@@ -205,7 +205,7 @@ test('hurrying shortens the wait that is going on, and all others until a person
   await playOn(session, clock, () => session.view.state.turn?.seat === 2);
   expect(seen.steps.filter(({ action }) => action.type === 'score')).toHaveLength(2);
   expect(session.view.hurrying).toBe(false);
-  await clock.pass(400);
+  await clock.pass(700);
   session.hurry();
   expect(session.view.hurrying).toBe(false);
   session.act(ROLL);
@@ -228,7 +228,7 @@ test('a bot waits a moment after a score before it rolls', async () => {
   session.act(ROLL);
   await clock.pass(900);
   session.act(CHANCE);
-  await clock.pass(400 + 599);
+  await clock.pass(700 + 599);
   expect(seen.steps).toHaveLength(2);
   await clock.pass(1);
   expect(seen.steps).toHaveLength(3);
@@ -488,7 +488,7 @@ test('the view says whose score is being shown, for as long as the pause after i
   await clock.pass(900);
   session.act(CHANCE);
   expect(session.view.scoredBy).toBeNull();
-  await clock.pass(399);
+  await clock.pass(699);
   expect(session.view).toMatchObject({ scoredBy: 0, state: { turn: { seat: 1 } } });
   await clock.pass(1);
   expect(session.view.scoredBy).toBeNull();

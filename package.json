@@ -17,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "6.0.2",
     "preact": "11.3.0"
   },
   "devDependencies": {

@@ -41,10 +41,14 @@ function jokerRows(empty: readonly Row[], number: number): readonly Row[] {
 /** If another Yahtzee gives points on top. */
 export const canHaveExtraYahtzee = (card: Scorecard): boolean => card.rows.yahtzee === 50;
 
+/** If these dice are a Yahtzee that counts as a full house or straight, under the joker rules. */
+export const isJoker = (card: Scorecard, dice: Dice): boolean =>
+  isYahtzee(dice) && card.rows.yahtzee !== null;
+
 /** The rows that may be chosen with these dice. An empty row that is missing is blocked by the joker rules. */
 export function choices(card: Scorecard, dice: Dice): readonly Choice[] {
   const empty = ROWS.filter((row) => card.rows[row] === null);
-  const joker = isYahtzee(dice) && card.rows.yahtzee !== null;
+  const joker = isJoker(card, dice);
   const extraYahtzee = joker && canHaveExtraYahtzee(card);
   const allowed = joker ? jokerRows(empty, dice[0]) : empty;
   return allowed.map((row) => ({ row, points: worth(dice, row, joker), extraYahtzee }));

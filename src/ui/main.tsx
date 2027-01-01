@@ -1,14 +1,11 @@
+import '@fontsource-variable/geist';
 import { render } from 'preact';
+import { gamesOnThisDevice } from '../session/index.ts';
+import { App } from './app.tsx';
 import './main.css';
+import { DEFAULT_SETTINGS } from './settings.ts';
 
-/** A first page to build and test on. The menus replace it. */
-function App() {
-  return (
-    <main>
-      <h1>Yahtzee</h1>
-      <p>Version 2.0 is being built.</p>
-    </main>
-  );
-}
-
-render(<App />, document.getElementById('app') as HTMLElement);
+render(
+  <App games={gamesOnThisDevice()} settings={DEFAULT_SETTINGS} />,
+  document.getElementById('app') as HTMLElement,
+);

@@ -47,7 +47,8 @@ function problems(file: string, text: string): string[] {
     if (path.startsWith('.')) {
       const target = relative(SRC, resolve(SRC, file, '..', path));
       const targetFolder = folderOf(target);
-      if (!isTest && target.endsWith('/testing.ts')) return true;
+      // The pages for developers also show made-up games.
+      if (!isTest && folder !== 'dev' && target.endsWith('/testing.ts')) return true;
       if (targetFolder === folder) return false;
       return !(MAY_IMPORT[folder] ?? []).includes(targetFolder) || !isOpen(target, isTest);
     }

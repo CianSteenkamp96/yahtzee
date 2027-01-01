@@ -1,0 +1,126 @@
+.start-dice {
+  --die-size: clamp(44px, min(9vh, 15vw), 72px);
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  isolation: isolate;
+}
+.start-title {
+  font-size: clamp(56px, min(13vh, 19vw), 112px);
+}
+.start-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.start-line small {
+  display: block;
+  color: var(--soft-ink);
+  font-size: 14px;
+}
+.start-count {
+  display: flex;
+  align-items: center;
+}
+.start-count b {
+  width: 36px;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+.start-count button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  font-size: 24px;
+  line-height: 1;
+  text-align: center;
+}
+.start-count button[aria-disabled="true"] {
+  background: none;
+  color: var(--soft-ink);
+}
+.start-levels {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.start-levels label,
+.start-switch {
+  position: relative;
+}
+.start-levels span {
+  display: grid;
+  place-items: center;
+  min-width: 60px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  font-size: 16px;
+}
+.start-levels :checked + span {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.start-form input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.start-form input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.start-switch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+}
+.start-switch span {
+  width: 56px;
+  height: 32px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+}
+.start-switch span::after {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 4px;
+  border-radius: 50%;
+  background: var(--ink);
+  content: "";
+}
+.start-switch :checked + span {
+  background: var(--ink);
+}
+.start-switch :checked + span::after {
+  background: var(--paper);
+  transform: translateX(24px);
+}
+.start-note {
+  color: var(--soft-ink);
+  font-size: 15px;
+  text-align: center;
+}
+.start-form .page-buttons {
+  margin-top: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .start-switch span::after {
+    transition: transform 0.15s;
+  }
+}
