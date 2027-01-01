@@ -16,7 +16,7 @@ const WIDE = '(min-width: 1000px) and (min-height: 700px)';
 
 /** Big dice on a coloured floor, and the scores on paper. */
 export function Studio(props: LookProps) {
-  const { table, onRow, onMenu } = props;
+  const { table, onRow, onCards, onMenu } = props;
   const { player, players, rows } = table;
   const isWide = useMedia(WIDE);
   const menu = (
@@ -60,7 +60,7 @@ export function Studio(props: LookProps) {
             {player.total}
             <span class="unseen"> points</span>
           </div>
-          <Others table={table} onMenu={onMenu} />
+          <Others table={table} onCards={onCards} />
         </div>
         <Card table={table} onRow={onRow} />
       </div>
@@ -69,7 +69,7 @@ export function Studio(props: LookProps) {
   );
 }
 
-function Others({ table, onMenu }: Pick<LookProps, 'table' | 'onMenu'>) {
+function Others({ table, onCards }: Pick<LookProps, 'table' | 'onCards'>) {
   const others = table.players.filter((each) => each !== table.player);
   if (others.length === 0) return null;
   const isTight = others.length > 2;
@@ -77,7 +77,7 @@ function Others({ table, onMenu }: Pick<LookProps, 'table' | 'onMenu'>) {
     <button
       type="button"
       class={`studio-others ${isTight ? 'studio-others-tight' : ''}`}
-      onClick={onMenu}
+      onClick={onCards}
     >
       <span class="unseen">All scorecards. </span>
       {others.map((each) => (
@@ -135,7 +135,8 @@ function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
       <div class="studio-area" onClick={onHurry}>
         {sign && (
           <p class="studio-sign" key={`${sign.above} ${sign.big}`}>
-            {sign.above} <strong>{sign.big}</strong> {sign.below}
+            {sign.above} <strong style={{ '--letters': sign.big.length }}>{sign.big}</strong>{' '}
+            {sign.below}
           </p>
         )}
         {/* Always there, because a die that appears during a throw lies still. */}

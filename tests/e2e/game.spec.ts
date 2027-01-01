@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { button, DEV, knownDice, nextDice, saved, startWith } from './known-dice.ts';
+import { button, chooseTheme, knownDice, nextDice, saved, startWith } from './known-dice.ts';
 
-/** Every look plays the same game. The app cannot choose one before issue #8. */
-const LOOKS = { Studio: '/', Lounge: `${DEV}?real&theme=wine` };
+/** Every look plays the same game. Each has a theme here. */
+const LOOKS = { studio: 'ember', lounge: 'wine' };
 
 /** Dice, the row, and the points that the button must say. Worked out by hand from docs/rules.md. */
 type Turn = [dice: number[], row: string, points: string];
@@ -50,11 +50,12 @@ async function play(page: Page, [dice, row, points]: Turn) {
 const shown = (page: Page, text: string | RegExp) => page.getByRole('main').getByText(text);
 const name = (page: Page) => page.getByRole('heading', { level: 1 });
 
-for (const [look, address] of Object.entries(LOOKS)) {
+for (const [look, theme] of Object.entries(LOOKS)) {
   test(`two people and a bot play a whole game in ${look}`, async ({ page }) => {
     test.setTimeout(90_000);
     await knownDice(page);
-    await page.goto(address);
+    await page.goto('/');
+    await chooseTheme(page, theme);
     await startWith(page, { people: 2, bots: 1, savedRolls: true });
 
     for (let round = 0; round < 13; round++) {
@@ -101,7 +102,7 @@ for (const [look, address] of Object.entries(LOOKS)) {
 
     const before = await saved(page);
     expect(before.finished).toBe(1);
-    expect(before.game.you).toBeNull();
+    expect(before.game.you).toBe(0);
     await page.reload();
     await expect(name(page)).toHaveText('Player 1 wins');
     await page.getByRole('button', { name: 'Same game again' }).click();
@@ -109,7 +110,7 @@ for (const [look, address] of Object.entries(LOOKS)) {
     await expect(shown(page, '0 saved')).toBeVisible();
     const again = await saved(page);
     expect(again.finished).toBe(1);
-    expect(again.game).toMatchObject({ seats: before.game.seats, you: null, finishedAt: null });
+    expect(again.game).toMatchObject({ seats: before.game.seats, you: 0, finishedAt: null });
   });
 }
 
@@ -191,8 +192,8 @@ test('bots wait while you look at the start, and the game goes on from there', a
   await button(page, /^Chance, worth/).click();
   await button(page, 'Score 19').click();
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'New game' }).click();
-  await expect(shown(page, 'A game is on')).toBeVisible();
+  await page.getByRole('button', { name: 'To the start' }).click();
+  await expect(page.getByRole('button', { name: 'Go on' })).toBeVisible();
   const { step } = (await saved(page)).game;
   await page.waitForTimeout(500);
   expect((await saved(page)).game.step).toBe(step);
@@ -203,11 +204,6 @@ test('bots wait while you look at the start, and the game goes on from there', a
       .or(page.getByText('Your turn'))
       .first(),
   ).toBeVisible();
-
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'New game' }).click();
-  await page.getByRole('button', { name: 'Start new' }).click();
-  await expect(shown(page, 'Round 1 of 13')).toBeVisible();
 });
 
 test('a game that went on in another tab can come back', async ({ page, context }) => {
@@ -215,6 +211,7 @@ test('a game that went on in another tab can come back', async ({ page, context 
   await startWith(page, {});
   const other = await context.newPage();
   await other.goto('/');
+  await other.getByRole('button', { name: 'Go on' }).click();
   await button(other, /^Roll/).click();
   await button(other, /^Chance, worth/).click();
   await button(other, /^Score/).click();

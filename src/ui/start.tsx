@@ -1,147 +1,104 @@
-import { useState } from 'preact/hooks';
-import type { BotLevel } from '../bots/index.ts';
-import { BOT_LEVELS } from '../bots/index.ts';
-import { MAX_PLAYERS } from '../game/index.ts';
-import type { Setup } from '../session/index.ts';
+import { Fragment } from 'preact';
+import { ROWS } from '../game/index.ts';
+import type { Setup, View } from '../session/index.ts';
+import { APP_NAME } from './app-name.ts';
 import type { DiceSkin } from './dice/index.ts';
-import { DieView } from './dice/index.ts';
-import { Page, PageButtons } from './page.tsx';
-import { setupFor } from './setup.ts';
+import { roundOf } from './game/words.ts';
+import { BotIcon } from './icons.tsx';
+import { DiceRow, LinkLine, PageTitle, SOME_DICE } from './page.tsx';
+import { draftOf, setupOf, shownNames } from './setup.ts';
 import './start.css';
 
 type Props = {
   skin: DiceSkin;
+  /** The setup of the last game, or `null` the first time. */
+  last: Setup | null;
+  /** Only when a game is on. */
+  gameOn: View | null;
   /** What to know first, such as about a game that cannot be opened. */
   note: string | null;
-  onStart: (setup: Setup) => void;
-  /** Only when a game is on. */
-  onGoOn: (() => void) | null;
+  onGoOn: () => void;
+  onPlay: (setup: Setup) => void;
+  onSetup: () => void;
+  onOpen: (page: 'settings' | 'guide') => void;
 };
 
-const DICE = [
-  { value: 5, angle: -9 },
-  { value: 3, angle: 6 },
-  { value: 6, angle: -4 },
-  { value: 2, angle: 10 },
-  { value: 4, angle: -6 },
-] as const;
-const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
-
-/** The least that starts a game. Issue #8 replaces it. */
-export function Start({ skin, note, onStart, onGoOn }: Props) {
-  const [people, setPeople] = useState(1);
-  const [bots, setBots] = useState(1);
-  const [level, setLevel] = useState<BotLevel>('medium');
-  const [withSavedRolls, setWithSavedRolls] = useState(false);
-  const isFull = people + bots >= MAX_PLAYERS;
+/** The same as last time is one tap. */
+export function Start({ skin, last, gameOn, note, onGoOn, onPlay, onSetup, onOpen }: Props) {
+  const setup = setupOf(draftOf(last));
   return (
-    <Page
-      hero={
-        <>
-          <h1 class="page-title start-title">Yahtzee</h1>
-          <div class="start-dice" aria-hidden="true" inert>
-            {DICE.map((die, index) => (
-              <DieView key={die.value} index={index} held={false} skin={skin} {...die} />
-            ))}
-          </div>
-        </>
-      }
-    >
-      <form
-        class="start-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onStart(setupFor({ people, bots, level, withSavedRolls }));
-        }}
-      >
-        <Count
-          name="People on this device"
-          one="person"
-          value={people}
-          least={1}
-          isFull={isFull}
-          onChange={setPeople}
-        />
-        <Count name="Bots" one="bot" value={bots} least={0} isFull={isFull} onChange={setBots} />
-        {bots > 0 && (
-          <div class="start-line">
-            <span id="level">Level</span>
-            <fieldset class="start-levels" aria-labelledby="level">
-              {BOT_LEVELS.map((each) => (
-                <label key={each}>
-                  <input
-                    type="radio"
-                    name="level"
-                    checked={each === level}
-                    onChange={() => setLevel(each)}
-                  />
-                  <span>{LEVEL_NAMES[each]}</span>
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        )}
-        <label class="start-line">
-          <span>
-            Saved rolls <small>Keep unused rolls for later turns</small>
-          </span>
-          <span class="start-switch">
-            <input
-              type="checkbox"
-              checked={withSavedRolls}
-              onChange={(event) => setWithSavedRolls(event.currentTarget.checked)}
-            />
-            <span />
-          </span>
-        </label>
-        <PageButtons>
-          {onGoOn && (
-            <button type="button" class="button" onClick={onGoOn}>
-              Go on
+    <main class="menu-page start">
+      <header class="menu-head">
+        <PageTitle>{APP_NAME}</PageTitle>
+        <div class="menu-hero">
+          <DiceRow dice={SOME_DICE} skin={skin} />
+        </div>
+      </header>
+      <div class="menu-paper">
+        <div class="menu-body">
+          {note && <p class="start-note">{note}</p>}
+          {gameOn && (
+            <button type="button" class="button start-button" onClick={onGoOn}>
+              Go on{' '}
+              <small>
+                Round {roundOf(gameOn.state)} of {ROWS.length}
+              </small>
             </button>
           )}
-          <button type="submit" class={onGoOn ? 'button button-quiet' : 'button'}>
-            {onGoOn ? 'Start new' : 'Start'}
+          <button
+            type="button"
+            class={`button start-button ${gameOn ? 'button-quiet' : ''}`}
+            onClick={() => onPlay(setup)}
+          >
+            {gameOn ? 'New game' : 'Play'}{' '}
+            <small>
+              <WhoPlays setup={setup} />
+            </small>
           </button>
-        </PageButtons>
-      </form>
-      {onGoOn && <p class="start-note">A game is on. Starting a new one ends it.</p>}
-      {note && <p class="start-note">{note}</p>}
-    </Page>
+          <LinkLine name="Change players" onClick={onSetup} />
+          <nav class="start-more">
+            <button type="button" onClick={() => onOpen('settings')}>
+              Settings
+            </button>
+            <button type="button" onClick={() => onOpen('guide')}>
+              How to play
+            </button>
+          </nav>
+        </div>
+      </div>
+    </main>
   );
 }
 
-function Count(props: {
-  name: string;
-  one: string;
-  value: number;
-  least: number;
-  isFull: boolean;
-  onChange: (value: number) => void;
-}) {
-  const { name, one, value, least, isFull, onChange } = props;
+/** Everything that was chosen, as far as it is not the usual. */
+function WhoPlays({ setup }: { setup: Setup }) {
+  const { seats, you, withSavedRolls } = setup;
+  const names = shownNames(draftOf(setup));
+  const isAlone = seats.filter(({ kind }) => kind === 'person').length === 1;
+  const owner = you === null ? 'nobody' : names[you];
+  const more = [
+    withSavedRolls && 'Saved rolls',
+    !(isAlone && you !== null) && `Statistics for ${owner}`,
+  ].filter(Boolean);
   return (
-    <div class="start-line">
-      <span>{name}</span>
-      <span class="start-count">
-        <button
-          type="button"
-          aria-label={`One ${one} less`}
-          aria-disabled={value <= least}
-          onClick={() => value > least && onChange(value - 1)}
-        >
-          −
-        </button>
-        <b aria-live="polite">{value}</b>
-        <button
-          type="button"
-          aria-label={`One ${one} more`}
-          aria-disabled={isFull}
-          onClick={() => !isFull && onChange(value + 1)}
-        >
-          +
-        </button>
+    <>
+      <span>
+        {seats.map(({ kind }, seat) => (
+          <Fragment key={names[seat]}>
+            {seat > 0 && (seat === seats.length - 1 ? ' and ' : ', ')}
+            <span class="start-name">
+              {kind === 'bot' && (
+                <>
+                  <BotIcon />
+                  <span class="unseen">Bot </span>
+                </>
+              )}
+              {names[seat]}
+            </span>
+          </Fragment>
+        ))}
       </span>
-    </div>
+      {more.length > 0 && <span> {more.join('. ')}</span>}
+    </>
   );
 }

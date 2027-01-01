@@ -119,10 +119,15 @@ const bonusLine = (players: readonly Player[], marked: readonly number[]) => (
   </tr>
 );
 
+/** Longer names do not fit next to three others, not even on a laptop. */
+const LONG = 8;
+
 function Names(
   props: Props & { corner?: ComponentChildren; withTotals?: boolean; short: boolean },
 ) {
-  const { players, marked, corner, withTotals, short } = props;
+  const { players, marked, corner, withTotals } = props;
+  const isLong = players.some(({ name }) => name.length > LONG);
+  const short = props.short || (players.length > 3 && isLong);
   return (
     <thead>
       <tr>

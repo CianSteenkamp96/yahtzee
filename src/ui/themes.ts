@@ -174,3 +174,7 @@ export const THEMES = {
 } satisfies Record<string, (Theme & { look: 'studio' }) | LoungeTheme>;
 
 export type ThemeId = keyof typeof THEMES;
+
+export const LOOK_NAMES = { studio: 'Studio', lounge: 'Lounge' } as const;
+
+export const THEME_IDS = Object.keys(THEMES) as ThemeId[];

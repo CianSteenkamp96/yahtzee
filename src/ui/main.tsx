@@ -4,9 +4,9 @@ import { render } from 'preact';
 import { gamesOnThisDevice } from '../session/index.ts';
 import { App } from './app.tsx';
 import './main.css';
-import { DEFAULT_SETTINGS } from './settings.ts';
+import { settingsIn } from './settings-store.ts';
 
 render(
-  <App games={gamesOnThisDevice()} settings={DEFAULT_SETTINGS} />,
+  <App games={gamesOnThisDevice()} store={settingsIn(() => localStorage)} />,
   document.getElementById('app') as HTMLElement,
 );

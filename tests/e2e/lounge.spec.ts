@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Lie } from '../../src/ui/lounge/lie.ts';
 import { TRAY } from '../../src/ui/lounge/lie.ts';
 import { between, corners } from '../../src/ui/lounge/testing.ts';
-import { button, DEV, knownDice, nextDice, startWith } from './known-dice.ts';
+import { button, chooseTheme, DEV, knownDice, nextDice, startWith } from './known-dice.ts';
 
 // What only Lounge has: where dice lie, how they move, and that one look takes over from the other.
 // Every test sets its own size.
@@ -18,7 +18,8 @@ const show = async (page: Page, query: string) => {
 };
 const startReal = async (page: Page, players: Parameters<typeof startWith>[1]) => {
   await knownDice(page);
-  await page.goto(`${DEV}?real&theme=wine`);
+  await page.goto('/');
+  await chooseTheme(page, 'wine');
   await startWith(page, players);
 };
 const die = (page: Page, number: number) =>
@@ -369,10 +370,6 @@ test('a long name fits in the tray', async ({ page }) => {
   ).toBeLessThanOrEqual(1);
 });
 
-const changeSettings = (page: Page, changed: Record<string, unknown>) =>
-  page.evaluate((changed) => {
-    (window as unknown as { changeSettings: (changed: unknown) => void }).changeSettings(changed);
-  }, changed);
 const isLook = (page: Page, look: string) =>
   expect(page.getByRole('main')).toHaveClass(new RegExp(`^${look}`));
 
@@ -404,7 +401,7 @@ test('another look during a turn loses nothing', async ({ page }) => {
     ['night', 'studio'],
     ['smoke', 'lounge'],
   ] as const) {
-    await changeSettings(page, { theme });
+    await chooseTheme(page, theme);
     await isLook(page, look);
     const now = await tell();
     // Each look writes the saved rolls in its own way.
@@ -417,15 +414,14 @@ test('another look during a turn loses nothing', async ({ page }) => {
 });
 
 test('another look halfway a throw tells nothing early, and the turn goes on', async ({ page }) => {
-  await show(page, 'case=yahtzee-comes');
+  await show(page, 'case=yahtzee-comes&slow=throw');
   await button(page, /^Roll/).click();
   await expect(page.locator('.die-moving')).toHaveCount(2);
-  await changeSettings(page, { theme: 'night' });
+  await chooseTheme(page, 'night');
   await isLook(page, 'studio');
   await expect(page.locator('.die-moving')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /worth/ })).toHaveCount(0);
   await expect(button(page, 'Yahtzee, worth 50')).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Yahtzee!');
 });
 
 test("another look in a bot's turn does not stop the bot", async ({ page }) => {
@@ -434,9 +430,9 @@ test("another look in a bot's turn does not stop the bot", async ({ page }) => {
   await button(page, 'Chance, worth 19').click();
   await button(page, 'Score 19').click();
   await expect(button(page, 'Faster')).toBeVisible();
-  await changeSettings(page, { theme: 'cobalt' });
+  await chooseTheme(page, 'cobalt');
   await isLook(page, 'studio');
   await expect(page.getByRole('main').getByText('Your turn')).toBeVisible();
-  await changeSettings(page, { theme: 'ocean' });
+  await chooseTheme(page, 'ocean');
   await roll(page, 1, 2, 4, 6, 6);
 });

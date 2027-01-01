@@ -1,0 +1,60 @@
+.seats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+}
+.seat .round-button {
+  color: var(--soft-ink);
+}
+.seat .round-button:first-child {
+  margin-left: -12px;
+}
+.seat .round-button:last-child {
+  margin-right: -12px;
+}
+.seat input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.seat input::placeholder {
+  color: var(--soft-ink);
+  opacity: 1;
+}
+.seats-add {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0 6px;
+}
+.seats-add button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font-size: 17px;
+  font-weight: 500;
+}
+.seats-add button[aria-disabled="true"] {
+  box-shadow: none;
+  color: var(--soft-ink);
+}

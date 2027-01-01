@@ -1,7 +1,7 @@
 /**
  * A page for developers: the screens in states that are hard to reach. For example
- * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `?real&theme=wine`
- * is the app itself, with its own session and storage.
+ * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `page=settings`
+ * shows that page instead of the game.
  */
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
@@ -17,11 +17,10 @@ import type {
   Step,
   View,
 } from '../src/session/index.ts';
-import { gamesOnThisDevice } from '../src/session/index.ts';
 import { App } from '../src/ui/app.tsx';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
-import { DEFAULT_SETTINGS, type Settings } from '../src/ui/settings.ts';
+import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
 import { THEMES, type ThemeId } from '../src/ui/themes.ts';
 
 const FIVES: Dice = [5, 5, 5, 5, 5];
@@ -39,6 +38,19 @@ const six = people(6);
 const mixed: Seat[] = [...people(3), dot, pip, { kind: 'bot', name: 'Robin', level: 'medium' }];
 const half = six.map((_, seat) => player({ ...HALF, chance: 10 + seat }, 0, 12));
 const turn = { dice: DICE, held: HELD };
+/** As long as names can be, and two that start the same. */
+const named: Seat[] = [
+  { kind: 'person', name: 'Bartholomeus' },
+  { kind: 'person', name: 'Maximiliaan' },
+  { kind: 'bot', name: 'Maximiliaa 2', level: 'medium' },
+  { kind: 'person', name: 'Ömür' },
+  { kind: 'bot', name: 'Wilhelmina W', level: 'hard' },
+  { kind: 'person', name: 'Anna' },
+];
+/** Cut short, these would be the same. */
+const alike = [...'ABCDEF'].map((last): Seat => ({ kind: 'person', name: `Wilhelmina ${last}` }));
+const emoji = alike.map((seat): Seat => ({ ...seat, name: '\u{1f469}\u200d\u{1f467}'.repeat(12) }));
+const widest = named.map((seat): Seat => ({ ...seat, name: 'W'.repeat(12) }));
 const { chance: _, ...allButChance } = full();
 const lastTurn = player(allButChance);
 
@@ -58,6 +70,22 @@ const CASES: Record<string, View> = {
   saved: viewOf({ seats: six, players: half, ...turn, rollsLeft: 0, withSavedRolls: true }),
   /** The next roll is a Yahtzee. */
   'yahtzee-comes': viewOf({ seats: [...you, dot], players: half, ...turn }),
+  'six-names': {
+    ...viewOf({ seats: named, players: half, ...turn, withSavedRolls: true }),
+    you: 3,
+  },
+  'six-names-pass': viewOf({ seats: named, players: half }),
+  'six-alike': viewOf({ seats: alike, players: half, ...turn }),
+  'six-emoji': viewOf({ seats: emoji, players: half, ...turn }),
+  'three-alike': viewOf({ seats: alike.slice(0, 3), players: half.slice(0, 3), ...turn }),
+  'two-alike': viewOf({ seats: alike.slice(0, 2), players: half.slice(0, 2), ...turn }),
+  'widest-names': viewOf({ seats: widest, players: half }),
+  'six-names-bot': viewOf({ seats: named, players: half, seat: 4 }),
+  'six-names-end': viewOf({
+    seats: named,
+    players: named.map((_, seat) => player(full({ chance: seat }))),
+    seat: null,
+  }),
   choose: viewOf({ players: half, ...turn, rollsLeft: 0 }),
   pass: viewOf({ seats: six, players: half, seat: 1, withSavedRolls: true }),
   'your-turn': viewOf({ seats: [...you, dot], players: half }),
@@ -100,9 +128,18 @@ const CASES: Record<string, View> = {
   }),
 };
 
+const wanted = new URLSearchParams(location.search);
+
 /** What was asked of the session, and which games were started. For tests. */
 const asked: unknown[] = [];
 Object.assign(window, { asked });
+
+/** With `slow=open` or `slow=start` that waits until a test calls `answer()`. With `slow=throw` a throw takes long. */
+const slow = wanted.get('slow');
+const waitFor = (what: string) =>
+  slow === what && new Promise<void>((answer) => Object.assign(window, { answer }));
+/** In milliseconds. */
+const THROW = slow === 'throw' ? 3000 : 900;
 
 /** Plays by the rules without waits or storage, and every die falls on 5. Bots only roll when they hurry. */
 function simple(first: View): Session {
@@ -121,7 +158,7 @@ function simple(first: View): Session {
     const canAct = state.turn !== null && now.seats[state.turn.seat]?.kind === 'person';
     const step = { seat: before.turn.seat, action, before, after: state };
     tell({ state, rolling, hurrying, canAct: canAct && !rolling }, step);
-    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : 900);
+    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : THROW);
     return { ok: true };
   }
   return {
@@ -145,18 +182,24 @@ function simple(first: View): Session {
   };
 }
 
-/** `?open=broken&start=no-storage` gives these answers, one after the other, and then it works. */
-const wanted = new URLSearchParams(location.search);
+/**
+ * `?open=ready&open=broken&start=no-storage` gives these answers, one after the other, and then it
+ * works.
+ */
 const opens = wanted.getAll('open');
 const starts = wanted.getAll('start');
 const found = CASES[wanted.get('case') ?? ''];
 const games: Games = {
   async open() {
-    const status = opens.shift() as 'none' | undefined;
-    return status ? { status } : { status: 'ready', session: simple(found ?? viewOf()) };
+    await waitFor('open');
+    const status = opens.shift() as 'none' | 'ready' | undefined;
+    return status && status !== 'ready'
+      ? { status }
+      : { status: 'ready', session: simple(found ?? viewOf()) };
   },
   async start(setup, replaces) {
     asked.push({ setup, replaces });
+    await waitFor('start');
     const reason = starts.shift() as 'game-on' | undefined;
     if (reason) return { ok: false, reason };
     return { ok: true, session: simple(viewOf({ seats: setup.seats })) };
@@ -185,15 +228,15 @@ if (found && wanted.has('name')) {
     seats: found.seats.map((seat) => ({ ...seat, name: wanted.get('name') })),
   });
 }
-const isGame = wanted.has('real') || found !== undefined || opens.length > 0;
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
 const settings = { ...DEFAULT_SETTINGS, theme, oneTap: wanted.has('oneTap') };
-const real = wanted.has('real') ? gamesOnThisDevice() : games;
-const show = (changed: Partial<Settings>) =>
-  render(
-    isGame ? <App games={real} settings={{ ...settings, ...changed }} /> : <List />,
-    document.getElementById('app') as HTMLElement,
-  );
-show({});
-/** Changes a setting while the page is open. For tests. */
-Object.assign(window, { changeSettings: show });
+const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');
+if (page !== 'start' && history.state === null) {
+  history.replaceState({ page: 'start', dialog: null, depth: 0 }, '');
+  history.pushState({ page, dialog: null, depth: 1 }, '');
+}
+const store = { read: () => settings, keep: () => !wanted.has('full') };
+render(
+  found || wanted.size > 0 ? <App games={games} store={store} /> : <List />,
+  document.getElementById('app') as HTMLElement,
+);

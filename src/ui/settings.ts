@@ -2,7 +2,7 @@ import type { DiceSkin } from './dice/index.ts';
 import type { LoungeTheme, ThemeId } from './themes.ts';
 import { THEMES } from './themes.ts';
 
-/** What someone likes. Issue #8 lets them choose, and keeps it. */
+/** What someone likes. `settings-store.ts` keeps it. */
 export type Settings = {
   readonly theme: ThemeId;
   /** `theme` follows the theme, also when that changes. */

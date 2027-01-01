@@ -21,6 +21,9 @@ Use these words in code, tests and on screen.
 | Worth | The points a row would give for the dice on the table. |
 | Select, confirm | The first tap on a row, and the button that makes it final. |
 | Setup | What is chosen before a game: the seats, who is "you", and saved rolls on or off. `setup`. |
+| Start | The first page, with "Play" or "Go on". `start`. |
+| Go on | Playing the game that was on. Only "End it and start new" ends it. |
+| Menu | What you can do in a game besides playing. `menu`. |
 | Step | One action that was done, with the game before and after it. In a saved game, `step` is how many there were. |
 | Session | A game that is being played on this device. The screen talks only to it. `session`. |
 | Hurry | Letting the bots play on quickly until it is a person's turn. On screen: Faster. `hurry`. |

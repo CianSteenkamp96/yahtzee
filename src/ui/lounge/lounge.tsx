@@ -24,8 +24,12 @@ const SHORT_NAMES: Partial<Record<Row, string>> = {
   largeStraight: 'Lg. straight',
 };
 
-/** A long name gets smaller letters. */
-const lettersOf = (text: string) => ({ '--letters': text.length }) as CSSProperties;
+/** Three names of at most this many letters fit next to their totals on a small phone. */
+const SHORT = 5;
+
+/** A long name gets smaller letters. The robot of a bot takes the room of two. */
+const lettersOf = (text: string, isBot = false) =>
+  ({ '--letters': text.length + (isBot ? 2 : 0) }) as CSSProperties;
 
 /** Dice land in a round tray, and the ones you hold move to a rail. */
 export function Lounge(props: LookProps) {
@@ -46,7 +50,7 @@ export function Lounge(props: LookProps) {
       <Pills {...props} short={!isRoomy && table.players.length > 3} />
       <div class="lounge-top">
         <div>
-          <h1 style={lettersOf(player.name)}>
+          <h1 style={lettersOf(player.name, player.isBot)}>
             <PlayerName player={player} short={false} />
           </h1>
           <p class="lounge-round" aria-hidden="true">
@@ -81,14 +85,16 @@ export function Lounge(props: LookProps) {
 }
 
 /** Everyone's total. The one of the card that shows is lit. */
-function Pills({ table, onMenu, short }: LookProps & { short: boolean }) {
+function Pills({ table, onCards, short }: LookProps & { short: boolean }) {
   const { players, player } = table;
+  const isMany =
+    players.length > 3 || (players.length > 2 && players.some(({ name }) => name.length > SHORT));
   return (
     <button
       type="button"
-      class={`lounge-pills ${players.length > 3 ? 'lounge-pills-many' : ''}`}
+      class={`lounge-pills ${isMany ? 'lounge-pills-many' : ''}`}
       style={{ '--players': players.length } as CSSProperties}
-      onClick={onMenu}
+      onClick={onCards}
     >
       <span class="unseen">All scorecards. </span>
       {players.map((each) => (

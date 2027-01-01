@@ -3,12 +3,15 @@ import { choices, EXTRA_YAHTZEE_POINTS, nextRoll, ROWS, totals } from '../../gam
 import type { View } from '../../session/index.ts';
 import type { Score } from './words.ts';
 import {
+  calledOf,
+  filledIn,
   fullNameOf,
   levelOf,
   nameOf,
   peopleIn,
   pointsOf,
   ROW_NAMES,
+  roundOf,
   saysBlocked,
   saysScore,
   saysYahtzee,
@@ -89,7 +92,6 @@ export type Moment = {
 };
 
 const NOBODY_HELD: Held = [false, false, false, false, false];
-const filledIn = (card: Scorecard) => ROWS.filter((row) => card.rows[row] !== null).length;
 
 export function playersOf(seats: View['seats'], state: GameState): readonly Player[] {
   return state.players.map(({ card }, seat) => ({
@@ -118,7 +120,7 @@ export function tableOf(view: View, moment: Moment): Table {
   return {
     players,
     player,
-    round: Math.min(scoredBy === null ? filled + 1 : filled, ROWS.length),
+    round: scoredBy === null ? roundOf(state) : filled,
     rows,
     roll: rollOf(view),
     dice,
@@ -176,7 +178,7 @@ function signOf(
   round: number,
 ): Table['sign'] {
   if (last && scoredBy === last.seat) {
-    const name = nameOf(seats, last.seat);
+    const name = calledOf(seats, last.seat);
     return { above: `${name} scored`, big: pointsOf(last), below: `in ${ROW_NAMES[last.row]}` };
   }
   const seat = state.turn?.seat;

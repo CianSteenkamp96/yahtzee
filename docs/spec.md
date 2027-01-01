@@ -13,7 +13,7 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 ## Step 1: on one device
 
 - **Who plays:** you alone, or up to 6 in any mix of people on this device and bots. You choose names, bot levels and the
-  order. The last choice is remembered.
+  order, and whose statistics this device counts. The last choice is remembered.
 - **Before the game:** saved rolls on or off. Off by default.
 - **A game that was on** is still there after closing the app, a restart or an update.
 - **Scoring:** the first tap selects a row, and the big button becomes "Score 15" to confirm. Another tap on another row

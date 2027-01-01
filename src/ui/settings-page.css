@@ -1,0 +1,153 @@
+.menu-body fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.menu-body legend {
+  margin-bottom: 8px;
+}
+.menu-body .settings-problem {
+  margin: 14px 0 0;
+  font-weight: 600;
+}
+.themes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.theme {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.theme:has(:checked) {
+  font-weight: 600;
+}
+.theme-picture {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.theme-picture i {
+  height: 3px;
+  margin: 8px 8px 0;
+  border-radius: 2px;
+  background: var(--soft-ink);
+}
+.theme-picture i:first-child {
+  width: 45%;
+  height: 7px;
+  background: var(--ink);
+}
+.theme-picture > span {
+  --die-size: 20px;
+  display: grid;
+  place-items: center;
+  height: 46px;
+  margin-top: auto;
+  background: linear-gradient(var(--floor-top), var(--floor-end));
+}
+/* In Lounge: the tray, a row and the big button. */
+.theme-picture-lounge > span {
+  order: -1;
+  width: 52px;
+  height: 52px;
+  margin: 6px auto 0;
+  border: 3px solid var(--rim-light);
+  border-radius: 50%;
+}
+.theme-picture-lounge i,
+.theme-picture-lounge i:first-child {
+  width: auto;
+  height: 5px;
+  margin: 5px 8px 0;
+  border-radius: 3px;
+  background: var(--line);
+}
+.theme-picture-lounge i + i {
+  margin-top: 4px;
+  background: var(--worth);
+}
+.theme :checked + .theme-picture {
+  outline: 3px solid var(--mine);
+  outline-offset: 2px;
+}
+.theme {
+  --mine: var(--ink);
+}
+
+.dice-choices {
+  --die-size: 36px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 12px 12px 6px;
+  border-radius: 24px 24px 0 0;
+  background: var(--floor-top);
+  color: var(--die-mark);
+  isolation: isolate;
+}
+.line + .dice-choices {
+  margin-top: 14px;
+}
+.dice-choices.dice-materials {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 6px 12px 12px;
+  border-radius: 0 0 24px 24px;
+  background: linear-gradient(var(--floor-top), var(--floor-end));
+}
+.dice-choice {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 56px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.dice-materials .dice-choice {
+  min-height: 78px;
+}
+.dice-choice:has(:checked) {
+  box-shadow: inset 0 0 0 3px var(--die-mark);
+}
+.dice-choice:has(:focus-visible),
+.theme:has(:focus-visible) .theme-picture {
+  outline: 3px dashed currentColor;
+  outline-offset: 4px;
+}
+.menu-body .taps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.taps .icon {
+  color: var(--soft-ink);
+}
+.taps i,
+.taps-button {
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--worth);
+  color: var(--on-worth);
+  font-style: normal;
+  font-weight: 600;
+}
+.taps b {
+  font-weight: 600;
+}
+.taps .taps-button {
+  padding: 6px 14px;
+  border-radius: 17px;
+  background: var(--ink);
+  color: var(--paper);
+}

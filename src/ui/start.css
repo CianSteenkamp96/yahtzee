@@ -1,126 +1,97 @@
-.start-dice {
-  --die-size: clamp(44px, min(9vh, 15vw), 72px);
+.start .menu-head {
   display: flex;
-  gap: 12px;
-  margin-top: 14px;
-  isolation: isolate;
-}
-.start-title {
-  font-size: clamp(56px, min(13vh, 19vw), 112px);
-}
-.start-line {
-  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 64px;
-  border-bottom: 1px solid var(--line);
-  font-size: 18px;
+  justify-content: center;
+  gap: 26px;
+  min-height: 230px;
 }
-.start-line small {
-  display: block;
-  color: var(--soft-ink);
-  font-size: 14px;
+.start .page-title {
+  font-size: clamp(56px, min(14vh, 21vw), 104px);
+  letter-spacing: -0.06em;
 }
-.start-count {
-  display: flex;
-  align-items: center;
-}
-.start-count b {
-  width: 36px;
-  font-size: 22px;
-  font-weight: 600;
-  text-align: center;
-}
-.start-count button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
-  font-size: 24px;
-  line-height: 1;
-  text-align: center;
-}
-.start-count button[aria-disabled="true"] {
-  background: none;
-  color: var(--soft-ink);
-}
-.start-levels {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.start-levels label,
-.start-switch {
-  position: relative;
-}
-.start-levels span {
+.start .menu-hero {
   display: grid;
-  place-items: center;
-  min-width: 60px;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 22px;
-  font-size: 16px;
 }
-.start-levels :checked + span {
-  background: var(--ink);
-  color: var(--paper);
-  font-weight: 600;
-}
-.start-form input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.start-form input:focus-visible + span {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-.start-switch {
-  display: grid;
+.start .menu-paper {
   flex: none;
-  place-items: center;
-  width: 56px;
-  height: 44px;
 }
-.start-switch span {
-  width: 56px;
-  height: 32px;
-  border: 2px solid var(--ink);
-  border-radius: 16px;
+.start .menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 18px calc(16px + env(safe-area-inset-bottom));
 }
-.start-switch span::after {
+.start-button {
+  flex: none;
+  min-height: 76px;
+  padding: 12px 28px;
+  border-radius: 38px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+}
+.start-button small {
   display: block;
-  width: 20px;
-  height: 20px;
-  margin: 4px;
-  border-radius: 50%;
-  background: var(--ink);
-  content: "";
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
 }
-.start-switch :checked + span {
-  background: var(--ink);
+.start-button small > span {
+  display: block;
 }
-.start-switch :checked + span::after {
-  background: var(--paper);
-  transform: translateX(24px);
+.start-name {
+  white-space: nowrap;
 }
-.start-note {
+.start-name .icon {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+.start .link-line {
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  font-size: 17px;
+}
+.start-more {
+  display: flex;
+  gap: 10px;
+}
+.start-more button {
+  flex: 1;
+  min-height: 52px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+  font-size: 17px;
+  font-weight: 500;
+  text-align: center;
+}
+.menu-body .start-note {
+  margin: 0;
   color: var(--soft-ink);
   font-size: 15px;
-  text-align: center;
 }
-.start-form .page-buttons {
-  margin-top: 14px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .start-switch span::after {
-    transition: transform 0.15s;
+
+@media (min-width: 800px) and (orientation: landscape) {
+  .start .menu-head {
+    flex: 1;
+  }
+  .start .menu-hero {
+    --die-size: clamp(56px, 6vw, 84px);
+  }
+  .start .page-title {
+    font-size: clamp(88px, 10vw, 148px);
+  }
+  .start .menu-paper {
+    flex: 1;
+    justify-content: center;
+  }
+  .start .menu-body {
+    flex: none;
+    max-width: 520px;
   }
 }

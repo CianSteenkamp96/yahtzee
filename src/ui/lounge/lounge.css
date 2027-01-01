@@ -44,6 +44,9 @@
   background: var(--shade);
   font-size: 15px;
 }
+.lounge-pill .player {
+  min-width: 0;
+}
 .lounge-pill b {
   font-size: 20px;
   font-weight: 500;
@@ -102,6 +105,7 @@
 }
 .lounge-menu {
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -211,7 +215,7 @@
   font-size: min(64px, 0.15 * var(--tray-size), 1.35 * var(--tray-size) / var(--letters));
   font-weight: 600;
   line-height: 1.1;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* On the lower rim, below the lowest place of a die. */
@@ -446,13 +450,16 @@
   }
   .lounge-top > div {
     display: flex;
+    min-width: 0;
     align-items: baseline;
     gap: 12px;
   }
   .lounge-top h1 {
+    min-width: 0;
     font-size: 24px;
   }
   .lounge-round {
+    flex: none;
     font-size: 18px;
   }
   .lounge-pills {
@@ -476,12 +483,12 @@
     justify-content: space-between;
     gap: 6px;
     height: 46px;
-    padding: 0 16px;
+    padding: 0 clamp(8px, 4.5vw - 37px, 16px);
     border-radius: 23px;
-    font-size: 16px;
+    font-size: clamp(13px, 1.3vw, 16px);
   }
   .lounge-pills-many .lounge-pill b {
-    font-size: 22px;
+    font-size: clamp(18px, 1.75vw, 22px);
   }
   .lounge-upper {
     grid-area: upper;

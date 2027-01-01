@@ -176,7 +176,7 @@ describe('before the first roll', () => {
   test('and with a bot between them too', () => {
     const view = { seats: [...people(2), dot], players: started };
     const lastScore = { seat: 2, row: 'sixes', points: 24, extra: 0 } as const;
-    const below = 'Dot scored 24 in Sixes';
+    const below = 'Bot Dot scored 24 in Sixes';
     expect(big(view, { lastScore })).toEqual({
       above: 'Pass the phone to',
       big: 'Player 1',
@@ -208,6 +208,12 @@ describe('after a score', () => {
     expect(now.player.name).toBe('You');
     expect(now.sign).toEqual({ above: 'You scored', big: '15', below: 'in Fives' });
     expect(now.round).toBe(1);
+  });
+
+  test('the round stays too, when that score was the last of it', () => {
+    const view = { seats: people(2), players: [player({ fives: 15 }), player({ ones: 3 })] };
+    expect(table({ ...view, scoredBy: 1 }, { lastScore: { ...lastScore, seat: 1 } }).round).toBe(1);
+    expect(table(view).round).toBe(2);
   });
 
   test('also after the last score of the game', () => {
