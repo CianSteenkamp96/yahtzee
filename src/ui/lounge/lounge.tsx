@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import type { Row } from '../../game/index.ts';
-import { ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
+import { ROWS, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
@@ -41,7 +41,6 @@ export function Lounge(props: LookProps) {
       key={row.row}
       row={row}
       name={(!isRoomy && SHORT_NAMES[row.row]) || row.name}
-      extra={totals(player.card).extraYahtzeeBonus}
       onTap={() => onRow(row)}
     />
   ));
@@ -107,8 +106,8 @@ function Pills({ table, onCards, short }: LookProps & { short: boolean }) {
   );
 }
 
-function Tile(props: { row: RowView; name: string; extra: number; onTap: () => void }) {
-  const { row, name, extra, onTap } = props;
+function Tile(props: { row: RowView; name: string; onTap: () => void }) {
+  const { row, name, onTap } = props;
   const kind = (row.selected && 'lounge-tile-selected') || (isGood(row) && 'lounge-tile-good');
   return (
     <button
@@ -120,7 +119,7 @@ function Tile(props: { row: RowView; name: string; extra: number; onTap: () => v
     >
       <span class="lounge-tile-name">{name}</span>
       <span class="lounge-tile-points">
-        <Points row={row} extra={extra} />
+        <Points row={row} />
       </span>
     </button>
   );

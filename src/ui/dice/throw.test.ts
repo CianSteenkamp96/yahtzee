@@ -1,15 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Die } from '../../game/index.ts';
+import { seeded } from '../testing.ts';
 import { FACES, middle, planMove, REACH, THROW_MS } from './throw.ts';
 
-/** Random numbers that are the same in every run. */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
-}
 const moves = Array.from({ length: 5000 }, (_, seed) =>
   planMove(seeded(seed * 7919), seed % 2 ? 1 : -1),
 );
