@@ -7,7 +7,7 @@ import type { Hit } from '../dice/index.ts';
 import { useThrow } from '../dice/index.ts';
 import type { RowView } from './table.ts';
 import { tableOf, whyBlocked } from './table.ts';
-import { type Score, saysStep, scoreIn } from './words.ts';
+import { type Score, saysStep, saysTurn, scoreIn } from './words.ts';
 
 type Now = {
   readonly view: View;
@@ -32,6 +32,8 @@ export type Options = {
 };
 
 const CELEBRATION_MS = 1600;
+/** A screen reader only reads what comes into a place that it already knows. */
+const WELCOME_MS = 200;
 
 const after = (now: Now, view: View, step: Step | null): Now =>
   step
@@ -101,7 +103,18 @@ export function useGame(session: Session, options: Options) {
     if (warning) say(warning);
   }, [warning]);
 
-  /** Does what the button does now, if that is a normal roll. */
+  // Whose turn it is when the game opens, unless there was something to say in the meantime.
+  useEffect(() => {
+    if (!session.view.state.turn) return;
+    const text = saysTurn(session.view.seats, session.view.state);
+    const clock = setTimeout(
+      () => setSaid((last) => (last.count === 0 ? { text, count: 1 } : last)),
+      WELCOME_MS,
+    );
+    return () => clearTimeout(clock);
+  }, [session]);
+
+  /** Does what the button does now, if that is a regular roll. */
   const shaken = useRef(() => {});
   useLayoutEffect(() => {
     shaken.current = () => {

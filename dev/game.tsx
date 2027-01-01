@@ -70,6 +70,7 @@ const CASES: Record<string, View> = {
   }),
   'joker-first': viewOf({ players: [player({ ...HALF, yahtzee: 50 })], dice: FIVES }),
   'joker-with-0': viewOf({ players: [player({ ...JOKER, yahtzee: 0 })], dice: FIVES }),
+  'scored-0': viewOf({ players: [player({ ...HALF, twos: 0 })], dice: DICE }),
   saved: viewOf({ seats: six, players: half, ...turn, rollsLeft: 0, withSavedRolls: true }),
   /** The next roll is a Yahtzee. */
   'yahtzee-comes': viewOf({ seats: [...you, dot], players: half, ...turn }),

@@ -12,7 +12,24 @@ Two looks show the same game. We do not want to fix every mistake twice.
 - **Passing the phone costs no tap.** The sign says to whom, and that person's first tap is the roll. There is nothing to hide in Yahtzee.
 - **Who is "you" does not change what the screen says.** Only who plays without other people is called "You": in sentences, and as a name if none was typed. See [0010](0010-menus.md).
 - **The screens fill the window and never scroll**, from 360 x 640. Dice take the room that is left. From 800 px wide and wider than high, the dice are on
-  the left. In Lounge the page scrolls when the bars of a phone or larger letters take so much that a die would get under 44 px. In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
+  the left. The page scrolls when the bars of a phone take so much that in Lounge a die would get under 44 px, or in Studio lie under the button. It also scrolls with [large text](#large-text). In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
+
+- **A game that opens puts the focus on the name of the player**, its title, as every page does. Then the status says whose turn it is. Not on the big
+  button: who holds Enter on "Play" would roll.
+- **With Tab the big button comes after the rows**, because that is the order of use. So in Studio with all cards it stands after them in the page, and a grid
+  puts it on the floor. In Studio on a smaller window the dice come between them.
+
+## Large text
+
+A phone or a browser can make text larger, and only text: everything else keeps its size. Nothing in CSS tells us. So `src/ui/large-text.ts` measures a
+hidden letter, and `.app` gets two classes and the size as `--text-scale`. All their rules are in `src/ui/large-text.css`, also those for the pages around the
+game. Without the classes none of them counts, so the normal layout cannot change by accident.
+
+- **Up to 130 %, a game keeps its layout.** It fits without scrolling. Names stay as large as they were, so that they are not cut shorter, and so do six cards
+  side by side. Points are never cut or broken into lines. On the other pages words break into lines.
+- **Above 130 % everything stands below each other, and the page scrolls.** The big button stays in view at the bottom, in Studio with the dice. In all
+  scorecards the name of a row stands above its points.
+- **Big titles and totals stay as large as they were.** They are larger than most text at 200 % already, and would not fit.
 
 ## Where dice lie in Lounge
 

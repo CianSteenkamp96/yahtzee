@@ -42,6 +42,7 @@ Use these words in code, tests and on screen.
 | Shared phone | A game in which people pass one device around. |
 | You | The one person whose statistics this device keeps. `you`. |
 | Look | How the game screen is laid out: Studio or Lounge. `look`. |
+| Large text | Text that the phone or the browser makes more than 130 % as large. The screens then have another layout. `large-text`. |
 | Theme | The colours of a look, such as Ember or Felt. `theme`. |
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
 | Skin | A dice colour and a dice material together. In code: `skin`. |

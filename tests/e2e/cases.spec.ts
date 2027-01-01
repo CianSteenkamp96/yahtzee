@@ -339,6 +339,53 @@ test('the first tap selects a row, and it can be taken back', async ({ page }) =
   expect(await asked(page)).toEqual([{ type: 'hold', held: [true, false, false, false, false] }]);
 });
 
+test('in Studio on a laptop the big button comes right after the rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await show(page, 'case=alone');
+  const score = button(page, 'Score 15');
+  await button(page, /^Fives, worth/).focus();
+  await page.keyboard.press('Enter');
+  for (let tabs = 0; tabs < 13; tabs++) {
+    await page.keyboard.press('Tab');
+    if (await score.evaluate((element) => element === document.activeElement)) break;
+    // Only the rows below it come first, and never a die or the menu.
+    await expect(page.locator('.cards :focus')).toHaveAttribute('aria-label', /, (scored|worth) /);
+  }
+  await expect(score).toBeFocused();
+});
+
+test('a long message about the last score and the dice are never under the big button', async ({
+  page,
+}) => {
+  const phone = await page.context().newCDPSession(page);
+  // The last one has the bars of a phone with Android.
+  for (const [width, height, top, bottom] of [
+    [360, 640, 0, 0],
+    [390, 844, 0, 0],
+    [360, 640, 24, 48],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+    for (const name of ['Christopher', 'W'.repeat(12)]) {
+      const where = `${name} at ${width} x ${height} with bars of ${top} and ${bottom}`;
+      const boxOf = async (part: string) => {
+        const { y, height } = (await page.locator(part).boundingBox()) as DOMRect;
+        return { top: y, bottom: y + height };
+      };
+      await show(page, `case=joker&oneTap&name=${name}`);
+      const dice = await boxOf('.studio-dice');
+      expect(dice.bottom, where).toBeLessThanOrEqual((await boxOf('.studio-button')).top);
+      await button(page, /^Large straight, worth/).click();
+      await expect(page.locator('.studio-sign')).toContainText(
+        `${name} scored 40 + 100 in Large straight`,
+      );
+      const sign = await boxOf('.studio-sign');
+      expect(sign.bottom, where).toBeLessThanOrEqual((await boxOf('.studio-button')).top);
+      expect(sign.top, where).toBeGreaterThanOrEqual((await boxOf('.studio-line')).bottom);
+    }
+  }
+});
+
 test('with one tap a row scores at once', async ({ page }) => {
   await show(page, 'case=alone&oneTap');
   await button(page, /^Fives, worth 15/).click();

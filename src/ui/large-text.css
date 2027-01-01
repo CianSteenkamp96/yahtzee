@@ -1,0 +1,517 @@
+/*
+ * The screens when the device makes text larger. `large-text.ts` measures that, and without these classes
+ * nothing here counts. They stand with `.app`, to win from the rules of the normal layout.
+ *
+ * - `larger-text`: any size above normal. Words may break into lines, and heights follow them.
+ * - `large-text`: above 130 %, where the normal layout of a game no longer fits. What stood side by side
+ *   stands below each other, and the page scrolls.
+ *
+ * `--text-scale` is how much larger text is. Dividing by it keeps a text at the size that fits.
+ */
+.text-ruler {
+  position: absolute;
+  top: 0;
+  visibility: hidden;
+  font-size: 20px;
+  line-height: 1;
+}
+.text-ruler::before {
+  content: "0";
+}
+
+/* What gets the focus stays clear of the part that stays in view at the bottom. */
+:root:has(.large-text .studio) {
+  scroll-padding-bottom: 260px;
+}
+:root:has(.large-text .lounge) {
+  scroll-padding-bottom: 130px;
+}
+
+.app.larger-text {
+  :is(.button, .start-name, .line, .link-line) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .button {
+    padding-block: 10px;
+    line-height: 1.15;
+  }
+  .page {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .page-hero {
+    flex: 1 0 auto;
+  }
+  .page-title {
+    font-size: calc(clamp(40px, 12vw, 76px) / var(--text-scale));
+  }
+  .page-buttons {
+    flex-wrap: wrap;
+  }
+  .menu-bar {
+    height: auto;
+    min-height: 60px;
+  }
+  .menu-bar .page-title {
+    font-size: min(24px, 36px / var(--text-scale));
+  }
+  .line {
+    padding-block: 8px;
+  }
+  .start .page-title {
+    font-size: calc(clamp(56px, 21vw, 104px) / var(--text-scale));
+  }
+  &.look-lounge .start .page-title {
+    font-size: calc(0.18 * var(--tray-size) / var(--text-scale));
+  }
+  .start-more {
+    flex-wrap: wrap;
+  }
+  .start-more button {
+    padding-block: 6px;
+  }
+  .credit,
+  .menu-body > .line {
+    flex-wrap: wrap;
+  }
+  .licence summary::after {
+    width: auto;
+  }
+  .menu-body .taps {
+    flex-wrap: wrap;
+  }
+  .steps li {
+    padding-left: calc(24px * var(--text-scale) + 12px);
+  }
+  .steps li::before {
+    width: calc(24px * var(--text-scale));
+    height: calc(24px * var(--text-scale));
+  }
+  .points-list li::before {
+    top: calc(0.95em * var(--text-scale));
+  }
+  .stats-highest b {
+    font-size: calc(min(84px, 22vw) / var(--text-scale));
+  }
+  .stats-highest-wide b {
+    font-size: calc(60px / var(--text-scale));
+  }
+  /* Some browsers make the numbers in a picture larger, and some do not. */
+  .last-games svg {
+    overflow: visible;
+  }
+  .stats-tiles {
+    flex-wrap: wrap;
+  }
+  .stats-tiles div {
+    flex: 1 0 auto;
+  }
+  .stats-lines dd {
+    flex: none;
+  }
+  /* What stands side by side here only fits with text at about its normal size. */
+  &:not(.large-text) {
+    .studio-total {
+      font-size: min(60px, 76px / var(--text-scale));
+    }
+    .studio-total-long {
+      font-size: min(46px, 52px / var(--text-scale));
+    }
+    /* A name is not cut shorter than at the normal size, and points stay on one line. */
+    .studio-top > span {
+      font-size: calc(17px / var(--text-scale));
+    }
+    .studio-top h1 {
+      font-size: min(17px, 20px / var(--text-scale));
+    }
+    .studio-bonus {
+      font-size: min(15px, 17px / var(--text-scale));
+      white-space: nowrap;
+    }
+    .lounge-pill {
+      font-size: calc(15px / var(--text-scale));
+    }
+    .lounge-pill b {
+      font-size: calc(20px / var(--text-scale));
+    }
+    .studio-others-tight,
+    .lounge-pills-many .lounge-pill {
+      font-size: calc(13px / var(--text-scale));
+    }
+    .studio-others .player {
+      height: calc(1.25em * var(--text-scale));
+    }
+    .lounge-top h1 {
+      font-size: calc(min(17px, 160px / var(--letters)) / var(--text-scale));
+    }
+    .studio-others-tight b {
+      font-size: min(17px, 19px / var(--text-scale));
+    }
+    .studio-button b {
+      font-size: min(20px, 23px / var(--text-scale));
+    }
+    .lounge-pills-many .lounge-pill b {
+      font-size: min(18px, 20px / var(--text-scale));
+    }
+    .stats-filter label > span {
+      font-size: calc(15px / var(--text-scale));
+    }
+    .stats-faces li,
+    .cards:not(.cards-live, .cards-roomy) {
+      font-size: calc(14px / var(--text-scale));
+    }
+    .cards:not(.cards-live, .cards-roomy) {
+      thead :is(th, td) {
+        font-size: calc(11px / var(--text-scale));
+      }
+      .cards-total :is(th, td) {
+        font-size: calc(15px / var(--text-scale));
+      }
+      &.cards-tight td {
+        font-size: calc(12px / var(--text-scale));
+      }
+    }
+  }
+}
+
+.app.large-text {
+  /* On a phone the top would take half of the screen. */
+  .menu-page-tall {
+    scroll-padding-top: 0;
+  }
+  .menu-page-tall .menu-head {
+    position: relative;
+  }
+
+  .seat {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+  .seat input {
+    flex: 1 0 calc(100% - 110px);
+    height: auto;
+    min-height: 44px;
+    /* The longest name fits. */
+    font-size: min(19px, 26px / var(--text-scale));
+  }
+  .seat .pick {
+    margin-left: auto;
+  }
+  .seats-add {
+    flex-wrap: wrap;
+  }
+  .pick {
+    max-width: 100%;
+  }
+  .pick select {
+    height: auto;
+    min-height: 44px;
+  }
+  .pick .icon {
+    top: calc(50% - 8px);
+  }
+
+  .themes,
+  .dice-choices.dice-materials,
+  .sounds {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .theme-picture {
+    max-width: 120px;
+  }
+
+  .examples .line {
+    flex-wrap: wrap;
+  }
+  .examples .line > span:first-child {
+    flex-basis: 100%;
+  }
+
+  /* The statistics. */
+  .stats-filter {
+    flex-direction: column;
+  }
+  .stats-faces {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .stats-faces li {
+    height: auto;
+  }
+  .stats-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+    padding-block: 8px;
+  }
+  .stats-table thead td {
+    display: none;
+  }
+  .stats-table tbody th {
+    grid-column: 1 / -1;
+  }
+  .stats-table :is(td, thead th) {
+    padding: 0;
+    text-align: left;
+  }
+
+  /* All scorecards: the name of a row above its points, which are as large as the columns allow. */
+  .cards {
+    display: block;
+    container-type: inline-size;
+  }
+  .cards :is(thead, tbody) {
+    display: block;
+  }
+  .cards tr {
+    display: grid;
+    grid-template-columns: repeat(var(--players), minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+  }
+  .cards :is(th, td),
+  .cards tr > :first-child {
+    width: auto;
+    height: auto;
+    padding: 3px 4px;
+    border: 0;
+  }
+  .cards tr > :first-child {
+    grid-column: 1 / -1;
+  }
+  .cards thead td:first-child {
+    display: none;
+  }
+  .cards tbody td {
+    min-height: 1lh;
+    font-size: min(16px, 42cqw / var(--players) / var(--text-scale));
+  }
+  /* Four digits. */
+  .cards-tight tbody td {
+    font-size: min(16px, 32cqw / var(--players) / var(--text-scale));
+  }
+  .cards thead th {
+    font-size: min(14px, 27cqw / var(--players) / var(--text-scale));
+  }
+
+  /* The game in Studio: one column of rows, and below it the dice and the button, always in view. */
+  .studio {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .studio-paper {
+    flex: 1 0 auto;
+  }
+  .studio-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    height: auto;
+    padding-top: 8px;
+  }
+  .studio-top > span {
+    grid-row: 2;
+  }
+  .studio-scores {
+    flex-wrap: wrap;
+    padding-top: 8px;
+  }
+  .studio-total {
+    flex: 1 0 auto;
+    font-size: calc(76px / var(--text-scale));
+  }
+  .studio-others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+  .studio-others .player {
+    height: auto;
+  }
+  .studio-card {
+    grid-template: none;
+    grid-auto-flow: row;
+  }
+  .studio-row {
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  .points-worth {
+    height: auto;
+    border-radius: 1em;
+  }
+  .studio-floor {
+    position: sticky;
+    z-index: 3;
+    bottom: 0;
+    flex: none;
+  }
+  .studio-line {
+    height: auto;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .studio-area {
+    flex: none;
+    padding-block: 8px 14px;
+    container-type: inline-size;
+  }
+  .studio-sign strong {
+    font-size: calc(min(44px, 190cqw / var(--letters)) / var(--text-scale));
+  }
+  .studio-button {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding-block: 8px;
+    line-height: 1.1;
+  }
+  .studio-button b {
+    white-space: normal;
+  }
+
+  /* The game in Lounge. The tray has a fixed size, and below it is room for what needs to be said. */
+  .lounge {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .lounge-pills {
+    grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
+  }
+  .lounge-pills .lounge-pill {
+    height: auto;
+    padding-block: 7px;
+  }
+  .lounge-top {
+    position: static;
+    align-items: center;
+  }
+  .lounge-top > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+    min-width: 0;
+  }
+  .lounge-top h1 {
+    max-width: 100%;
+    font-size: 17px;
+  }
+  .lounge-area {
+    flex: none;
+    container-type: inline-size;
+  }
+  .lounge-table {
+    --area-height: 340px;
+    height: auto;
+    padding-top: var(--area-height);
+  }
+  .lounge-sign {
+    font-size: min(16px, 22px / var(--text-scale));
+  }
+  .lounge-sign strong {
+    font-size: calc(
+      min(44px, 0.15 * var(--tray-size), 1.35 * var(--tray-size) / var(--letters)) /
+      var(--text-scale)
+    );
+  }
+  .lounge-line {
+    position: relative;
+    top: auto;
+    max-width: 100%;
+    margin-top: 8px;
+    padding-block: 4px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .lounge-upper {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lounge-lower {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lounge-tile {
+    padding-block: 6px;
+  }
+  .lounge-button {
+    isolation: isolate;
+    position: sticky;
+    z-index: 3;
+    bottom: 12px;
+    height: auto;
+    min-height: 54px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  /* What scrolls below the button disappears behind this. */
+  .lounge-button::before {
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--gap)) -12px -12px;
+    background: linear-gradient(transparent, var(--ground-dark) var(--gap));
+    content: "";
+  }
+  .lounge-button-main {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+  .lounge-saved {
+    width: auto;
+    padding: 4px 14px;
+  }
+
+  /* Too low to keep the dice in view. */
+  @media (max-height: 499px) {
+    .studio-floor {
+      position: relative;
+    }
+  }
+
+  /* A tablet, a laptop or a phone on its side: the left half stays, and the rest scrolls. */
+  @media (min-width: 800px) and (orientation: landscape) {
+    .page-hero {
+      position: sticky;
+      top: 0;
+      flex: 1;
+      min-width: 0;
+      height: 100dvh;
+    }
+    .page-body {
+      min-width: 0;
+    }
+    .menu-page .menu-head {
+      position: sticky;
+      justify-content: safe center;
+      overflow-y: auto;
+    }
+    .studio-paper {
+      flex: 1.15;
+    }
+    .studio-floor {
+      position: sticky;
+      top: 0;
+      bottom: auto;
+      flex: 1;
+      height: 100dvh;
+      padding: 16px 24px;
+    }
+    .studio-area {
+      flex: 1;
+    }
+    .lounge-area {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+    }
+    .lounge-table {
+      --area-height: clamp(315px, 100dvh - 120px, 620px);
+    }
+    .lounge-pills .lounge-pill {
+      flex-direction: column;
+      gap: 0;
+    }
+  }
+}

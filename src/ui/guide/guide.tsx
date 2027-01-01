@@ -83,7 +83,7 @@ export function Guide({ skin, onBack }: { skin: DiceSkin; onBack: () => void }) 
       <ul class="points-list">
         <li>Rolls that you do not use in a turn are saved for you.</li>
         <li>
-          After the {REGULAR_ROLLS} normal rolls of a turn you can use them, one at a time and as
+          After the {REGULAR_ROLLS} regular rolls of a turn you can use them, one at a time and as
           many as you have.
         </li>
         <li>There is no maximum. At the end they are worth nothing.</li>

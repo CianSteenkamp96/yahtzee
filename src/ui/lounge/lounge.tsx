@@ -11,6 +11,8 @@ import { PlayerName } from '../game/scorecards.tsx';
 import type { RowView } from '../game/table.ts';
 import { bonusOf } from '../game/words.ts';
 import { MenuIcon } from '../icons.tsx';
+import { useLargeText } from '../large-text.ts';
+import { useFocusOnOpen } from '../page.tsx';
 import { useMedia } from '../use-media.ts';
 import { lieOf, TRAY } from './lie.ts';
 import './lounge.css';
@@ -35,7 +37,9 @@ const lettersOf = (text: string, isBot = false) =>
 export function Lounge(props: LookProps) {
   const { table, onRow, onMenu } = props;
   const { player, rows, round } = table;
-  const isRoomy = useMedia(ROOMY);
+  const isLarge = useLargeText();
+  const isRoomy = useMedia(ROOMY) && !isLarge;
+  const title = useFocusOnOpen();
   const tiles = rows.map((row) => (
     <Tile
       key={row.row}
@@ -47,10 +51,10 @@ export function Lounge(props: LookProps) {
   const bonus = bonusOf(player.card);
   return (
     <main class="lounge">
-      <Pills {...props} short={!isRoomy && table.players.length > 3} />
+      <Pills {...props} short={isLarge || (!isRoomy && table.players.length > 3)} />
       <div class="lounge-top">
         <div>
-          <h1 style={lettersOf(player.name, player.isBot)}>
+          <h1 ref={title} tabIndex={-1} style={lettersOf(player.name, player.isBot)}>
             <PlayerName player={player} short={false} />
           </h1>
           <p class="lounge-round" aria-hidden="true">
@@ -88,7 +92,9 @@ export function Lounge(props: LookProps) {
 function Pills({ table, onCards, short }: LookProps & { short: boolean }) {
   const { players, player } = table;
   const isMany =
-    players.length > 3 || (players.length > 2 && players.some(({ name }) => name.length > SHORT));
+    useLargeText() ||
+    players.length > 3 ||
+    (players.length > 2 && players.some(({ name }) => name.length > SHORT));
   return (
     <button
       type="button"
@@ -108,7 +114,10 @@ function Pills({ table, onCards, short }: LookProps & { short: boolean }) {
 
 function Tile(props: { row: RowView; name: string; onTap: () => void }) {
   const { row, name, onTap } = props;
-  const kind = (row.selected && 'lounge-tile-selected') || (isGood(row) && 'lounge-tile-good');
+  const kind =
+    (row.selected && 'lounge-tile-selected') ||
+    (isGood(row) && 'lounge-tile-good') ||
+    (row.points === null && 'lounge-tile-open');
   return (
     <button
       type="button"

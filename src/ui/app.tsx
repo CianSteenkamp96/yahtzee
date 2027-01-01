@@ -6,6 +6,7 @@ import { Dialog } from './dialog.tsx';
 import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
+import { LargeTextProvider, useTextScale } from './large-text.ts';
 import './lounge/menus.css';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
@@ -170,6 +171,8 @@ export function App({ games, store, speaker, onReady }: Props) {
       ?.setAttribute('content', `${colours['--floor-top']}`);
   }, [settings.theme]);
 
+  const { ruler, scale, isLarge, classes } = useTextScale();
+
   const isHalted = halt !== null && (halt.at === null || halt.at === place);
   function page() {
     if (isHalted && halt.trouble) return <TroublePage {...halt.trouble} />;
@@ -238,8 +241,12 @@ export function App({ games, store, speaker, onReady }: Props) {
   }
 
   return (
-    <div class={`app look-${THEMES[settings.theme].look}`} style={colours}>
-      {page()}
+    <div
+      class={`app look-${THEMES[settings.theme].look} ${classes}`}
+      style={{ ...colours, '--text-scale': scale }}
+    >
+      <i class="text-ruler" ref={ruler} aria-hidden="true" />
+      <LargeTextProvider value={isLarge}>{page()}</LargeTextProvider>
       {place.dialog === 'end-game' && wanted && gameOn && !isHalted && (
         <Dialog label="End the game that is on?" onClose={pages.back} isSheet>
           <h2>End the game that is on?</h2>

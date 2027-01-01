@@ -26,9 +26,6 @@
   letter-spacing: -0.045em;
   line-height: 1;
 }
-.page-title:focus {
-  outline: none;
-}
 .page-text {
   max-width: 420px;
   margin-top: 10px;
