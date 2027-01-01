@@ -70,6 +70,18 @@ const faults = (page: Page) =>
       if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) {
         wrong.push(`outside: ${named(target)}`);
       }
+      // Where you tap it, nothing else gets the tap.
+      for (const [x, y] of [
+        [0.25, 0.25],
+        [0.75, 0.25],
+        [0.25, 0.75],
+        [0.75, 0.75],
+      ] as const) {
+        const hit = document.elementFromPoint(left + x * width, top + y * height);
+        if (hit && !target.contains(hit) && !hit.contains(target)) {
+          wrong.push(`covered: ${named(target)} by ${named(hit)}`);
+        }
+      }
       for (const other of targets) {
         if (other === target) continue;
         const box = other.getBoundingClientRect();
@@ -462,6 +474,26 @@ test('there is paper when a person wins, but not for a bot or a game that was ov
   await show(page, 'case=end');
   await expect(page.getByRole('heading', { name: 'Player 6 wins' })).toBeVisible();
   expect(await paper(page)).toBe(0);
+});
+
+test('a tap next to a die does not hold it', async ({ page }) => {
+  for (const theme of ['ember', 'wine']) {
+    await show(page, `case=turn&theme=${theme}`);
+    const wrong = await page.evaluate(() => {
+      const found: string[] = [];
+      for (let y = 2; y < innerHeight; y += 8) {
+        for (let x = 2; x < innerWidth; x += 8) {
+          const die = document.elementFromPoint(x, y)?.closest('.die');
+          const box = die?.getBoundingClientRect();
+          // A die that lies at an angle has corners outside its box.
+          if (!box || Math.abs(x - box.x - box.width / 2) < 0.8 * box.width) continue;
+          found.push(`${die?.ariaLabel} at ${x}, ${y}`);
+        }
+      }
+      return found;
+    });
+    expect(wrong, theme).toEqual([]);
+  }
 });
 
 test('two taps right after each other hold two dice', async ({ page }) => {
