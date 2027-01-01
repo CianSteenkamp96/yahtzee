@@ -1,18 +1,29 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Games, Session, Setup } from '../session/index.ts';
+import { AboutPage } from './about.tsx';
+import { Dialog } from './dialog.tsx';
 import { GameScreen } from './game/game-screen.tsx';
-import { Page, PageButtons } from './page.tsx';
+import { roundOf } from './game/words.ts';
+import { Guide } from './guide/guide.tsx';
+import { Page, PageButtons, PageTitle } from './page.tsx';
+import type { Place } from './pages.ts';
+import { pagesOn } from './pages.ts';
 import type { Settings } from './settings.ts';
 import { coloursOf, skinOf } from './settings.ts';
+import { SettingsPage } from './settings-page.tsx';
+import type { SettingsStore } from './settings-store.ts';
+import { setupIn } from './setup.ts';
+import { SetupPage } from './setup-page.tsx';
 import { Start } from './start.tsx';
 
+/** What the storage gave. `session` is the last game, also when it is over. */
+type Opened = { session: Session | null; note: string | null; key: number };
+/**
+ * Shows instead of the page: that we wait, or what is wrong. Only on the place where it was asked, so
+ * going back is always possible. `null` is everywhere, because no page works without an answer.
+ */
+type Halt = { at: Place | null; trouble: Trouble | null };
 type Trouble = { title: string; text: string; again: () => void };
-type Place =
-  | { at: 'opening' }
-  /** `gameOn` is the `id` of a game that can go on. */
-  | { at: 'start'; note: string | null; gameOn: string | null }
-  | { at: 'game'; session: Session; key: number }
-  | ({ at: 'trouble' } & Trouble);
 
 const NOTES = {
   none: null,
@@ -20,79 +31,177 @@ const NOTES = {
   newer: 'There is a game from a newer version of this app. It stays on this device.',
 };
 
-/** Decides what is on the screen: the start, a game, or what is wrong. */
-export function App({ games, settings }: { games: Games; settings: Settings }) {
-  const [place, setPlace] = useState<Place>({ at: 'opening' });
-  const opened = useRef(0);
+/** Decides what is on the screen, and is the only one that opens, starts and ends games. */
+export function App({ games, store }: { games: Games; store: SettingsStore }) {
+  const [pages] = useState(() => pagesOn(window));
+  const [place, setPlace] = useState(pages.place);
+  const [settings, setSettings] = useState(store.read);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [halt, setHalt] = useState<Halt | null>(null);
+  /** What waits for an answer about the game that is on. */
+  const [wanted, setWanted] = useState<Setup | null>(null);
+  const count = useRef(0);
 
-  const show = (session: Session) => setPlace({ at: 'game', session, key: ++opened.current });
-  const cannotSave = (again: () => void) =>
-    setPlace({
-      at: 'trouble',
-      title: 'Cannot save',
-      text: 'Your games are saved on this device, and that does not work now. Maybe this is a private window, or the device is full.',
-      again,
-    });
+  const session = opened?.session ?? null;
+  const gameOn = session?.view.state.turn ? session.view : null;
+  const last = session && setupIn(session.view);
+  const skin = skinOf(settings);
 
-  async function open(): Promise<void> {
-    setPlace({ at: 'opening' });
+  const have = (session: Session | null, note: string | null = null) => {
+    setOpened({ session, note, key: ++count.current });
+    setHalt(null);
+  };
+  const cannotSave = (again: () => void): Trouble => ({
+    title: 'Cannot save',
+    text: 'Your games are saved on this device, and that does not work now. Maybe this is a private window, or the device is full.',
+    again,
+  });
+
+  /** Reads the last game again, because another tab may have played on. */
+  async function open(thenPlay: boolean): Promise<void> {
+    const from = pages.place;
+    setHalt({ at: null, trouble: null });
     const result = await games.open();
-    if (result.status === 'ready') return show(result.session);
-    if (result.status === 'no-storage') return cannotSave(open);
-    setPlace({ at: 'start', note: NOTES[result.status], gameOn: null });
+    // Who went on to another page in the meantime stays there.
+    const play = () => thenPlay && pages.place === from;
+    if (result.status === 'no-storage') {
+      return setHalt({ at: null, trouble: cannotSave(() => open(play())) });
+    }
+    if (result.status !== 'ready') return have(null, NOTES[result.status]);
+    have(result.session);
+    if (play()) pages.enter('game');
   }
 
   async function start(setup: Setup, replaces: string | null): Promise<void> {
-    setPlace({ at: 'opening' });
+    const from = pages.place;
+    setHalt({ at: from, trouble: null });
     const result = await games.start(setup, replaces);
-    if (result.ok) return show(result.session);
+    const stays = () => pages.place === from;
+    if (result.ok) {
+      have(result.session);
+      if (stays()) pages.enter('game');
+      return;
+    }
     switch (result.reason) {
       case 'game-on':
-        return open();
+        // From another tab. The start shows it, and asks again.
+        await open(false);
+        if (stays()) pages.enter('start');
+        return;
       case 'no-storage':
-        return cannotSave(() => start(setup, replaces));
+        return setHalt({ at: from, trouble: cannotSave(() => start(setup, replaces)) });
       case 'newer':
-        return setPlace({
-          at: 'trouble',
-          title: 'Update first',
-          text: 'The games on this device are from a newer version of this app. They are all kept.',
-          again: open,
+        return setHalt({
+          at: from,
+          trouble: {
+            title: 'Update first',
+            text: 'The games on this device are from a newer version of this app. They are all kept.',
+            again: () => open(false),
+          },
         });
       case 'invalid':
-        throw new Error('The start made a game that is not allowed');
+        throw new Error('The setup page made a game that is not allowed');
     }
   }
 
-  /** The bots wait, because nobody listens to the session any more. Going on opens the game again. */
-  function leave(session: Session) {
-    const { id, state } = session.view;
-    setPlace({ at: 'start', note: null, gameOn: state.turn ? id : null });
+  /** The only way to end a game that is on, and it asks first. */
+  function play(setup: Setup) {
+    if (!gameOn) return start(setup, null);
+    setWanted(setup);
+    pages.openDialog('end-game');
   }
 
-  useEffect(() => void open(), []);
+  useEffect(() => {
+    const stop = pages.subscribe(setPlace);
+    void open(false);
+    return stop;
+  }, []);
+  useEffect(() => {
+    if (opened && !session && place.page === 'game') pages.enter('start');
+  }, [opened, place]);
+  const colours = coloursOf(settings);
+  useEffect(() => {
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', `${colours['--floor-top']}`);
+  }, [settings.theme]);
+
+  const isHalted = halt !== null && (halt.at === null || halt.at === place);
+  function page() {
+    if (isHalted && halt.trouble) return <TroublePage {...halt.trouble} />;
+    if (isHalted || !opened) return <Page hero={<p class="page-late">Opening your game</p>} />;
+    switch (place.page) {
+      case 'start':
+        return (
+          <Start
+            skin={skin}
+            last={last}
+            gameOn={gameOn}
+            note={opened.note}
+            onGoOn={() => open(true)}
+            onPlay={play}
+            onSetup={() => pages.enter('setup')}
+            onOpen={pages.open}
+          />
+        );
+      case 'setup':
+        return <SetupPage skin={skin} last={last} onBack={pages.back} onStart={play} />;
+      case 'game':
+        return (
+          session && (
+            <GameScreen
+              key={opened.key}
+              session={session}
+              settings={settings}
+              dialog={place.dialog}
+              onDialog={pages.openDialog}
+              onCloseDialog={pages.back}
+              onOpen={pages.open}
+              onReopen={() => open(true)}
+              onLeave={() => pages.enter('start')}
+              onAgain={(setup) => start(setup, null)}
+              onNew={() => pages.enter('setup')}
+            />
+          )
+        );
+      case 'settings':
+        return (
+          <SettingsPage
+            settings={settings}
+            onChange={(change: Partial<Settings>) => {
+              setSettings({ ...settings, ...change });
+              return store.keep(change);
+            }}
+            onBack={pages.back}
+            onAbout={() => pages.open('about')}
+          />
+        );
+      case 'guide':
+        return <Guide skin={skin} onBack={pages.back} />;
+      case 'about':
+        return <AboutPage skin={skin} onBack={pages.back} />;
+    }
+  }
 
   return (
-    <div class="app" style={coloursOf(settings)}>
-      {place.at === 'opening' && <Page hero={<p class="page-late">Opening your game</p>} />}
-      {place.at === 'start' && (
-        <Start
-          skin={skinOf(settings)}
-          note={place.note}
-          onStart={(setup) => start(setup, place.gameOn)}
-          onGoOn={place.gameOn === null ? null : open}
-        />
+    <div class="app" style={colours}>
+      {page()}
+      {place.dialog === 'end-game' && wanted && gameOn && !isHalted && (
+        <Dialog label="End the game that is on?" onClose={pages.back} isSheet>
+          <h2>End the game that is on?</h2>
+          <p>It is in round {roundOf(gameOn.state)}, and will not count.</p>
+          <button type="button" class="button" onClick={() => open(true)}>
+            Keep playing
+          </button>
+          <button
+            type="button"
+            class="button button-quiet"
+            onClick={() => start(wanted, gameOn.id)}
+          >
+            End it and start new
+          </button>
+        </Dialog>
       )}
-      {place.at === 'game' && (
-        <GameScreen
-          key={place.key}
-          session={place.session}
-          settings={settings}
-          onReopen={open}
-          onLeave={() => leave(place.session)}
-          onAgain={(setup) => start(setup, null)}
-        />
-      )}
-      {place.at === 'trouble' && <TroublePage {...place} />}
     </div>
   );
 }
@@ -101,7 +210,7 @@ const TroublePage = ({ title, text, again }: Trouble) => (
   <Page
     hero={
       <div role="alert">
-        <h1 class="page-title">{title}</h1>
+        <PageTitle>{title}</PageTitle>
         <p class="page-text">{text}</p>
       </div>
     }

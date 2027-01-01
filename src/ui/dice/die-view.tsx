@@ -72,6 +72,31 @@ export function DieView({ index, value, held, skin, angle = 0, move, onTap }: Pr
   );
 }
 
+/** A picture of a die, where nothing can be done with it. The text next to it says what it shows. */
+export function DiePicture({
+  value,
+  skin,
+  index = 0,
+  held = false,
+  angle = 0,
+}: Pick<Props, 'skin'> & Partial<Pick<Props, 'index' | 'held' | 'angle'>> & { value: Die }) {
+  return (
+    <span
+      class={`die die-picture ${held ? 'die-held' : ''}`}
+      aria-hidden="true"
+      style={{ '--angle': `${angle}deg`, '--tint': shadowTint(skin) } as CSSProperties}
+    >
+      <span class="die-shadow" />
+      <span class="die-bar" />
+      <span class="die-body">
+        <span class="die-angle">
+          <Face value={value} index={index} skin={skin} />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 const PIPS: Record<Die, readonly (readonly [number, number])[]> = {
   1: [[50, 50]],
   2: [

@@ -17,6 +17,11 @@
 .die:not([aria-disabled="true"]) {
   cursor: pointer;
 }
+.die.die-picture {
+  min-width: 0;
+  min-height: 0;
+  cursor: inherit;
+}
 
 .die span {
   display: block;
@@ -64,10 +69,10 @@
   z-index: 2;
 }
 
-.die[aria-pressed="true"] .die-body {
+.die:is([aria-pressed="true"], .die-held) .die-body {
   transform: translateY(-0.1em);
 }
-.die[aria-pressed="true"] .die-bar {
+.die:is([aria-pressed="true"], .die-held) .die-bar {
   opacity: 1;
 }
 

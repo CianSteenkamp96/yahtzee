@@ -33,6 +33,11 @@
   max-width: 420px;
   margin-top: 10px;
 }
+/* A name can be one long word. */
+.page-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 /* Opening is quick, so words would only flash. */
 .page-late {
   animation: page-appear 0.3s 0.3s backwards;
@@ -75,6 +80,128 @@
   color: var(--ink);
 }
 
+.menu-page {
+  --side: 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu-head {
+  position: relative;
+  flex: none;
+  padding-top: env(safe-area-inset-top);
+  background: linear-gradient(var(--floor-top), var(--floor-end));
+  color: var(--die-mark);
+}
+.menu-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 60px;
+  padding: 0 8px;
+}
+.menu-bar .page-title {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+.menu-hero {
+  --die-size: 52px;
+  display: none;
+}
+.menu-page-tall .menu-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+.menu-page-tall .menu-hero {
+  display: grid;
+  place-items: center;
+  padding: 6px 0 26px;
+}
+.menu-paper {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.menu-body,
+.menu-foot {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 8px var(--side) 28px;
+}
+.menu-body {
+  flex: 1;
+}
+.menu-body h2,
+.menu-body fieldset {
+  margin: 26px 0 8px;
+}
+.menu-body :is(h2, legend) {
+  padding: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.menu-body p {
+  margin-bottom: 10px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.menu-body b {
+  font-weight: 600;
+}
+.menu-body .lead {
+  padding-top: 12px;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.menu-foot {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding-block: 14px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--paper) 14px);
+}
+.menu-foot .button {
+  width: 100%;
+}
+
+.round-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.line small {
+  color: var(--soft-ink);
+  font-size: 14px;
+}
+.line > span > small {
+  display: block;
+}
+.dice-row {
+  display: flex;
+  gap: 0.23em;
+  font-size: var(--die-size);
+  isolation: isolate;
+}
+
 .dialog {
   width: min(600px, calc(100vw - 16px));
   max-width: none;
@@ -91,6 +218,21 @@
 .dialog .page-buttons {
   margin-top: 12px;
 }
+.dialog-sheet {
+  width: min(480px, 100vw);
+  margin-bottom: 0;
+  padding: 14px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+}
+.dialog-sheet .button {
+  width: 100%;
+  margin-top: 14px;
+}
+.dialog-sheet h2 {
+  margin: 10px 0 6px;
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
 
 @media (min-width: 800px) and (orientation: landscape) {
   .page {
@@ -102,6 +244,53 @@
     gap: 20px;
     max-width: none;
     padding: 24px max(24px, calc((50vw - 560px) / 2));
+  }
+
+  .menu-page {
+    flex-direction: row;
+    overflow: hidden;
+  }
+  .menu-head,
+  .menu-page-tall .menu-head {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding-bottom: 8vh;
+  }
+  .menu-bar {
+    display: contents;
+  }
+  .menu-bar .round-button {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+  }
+  .menu-head .page-title {
+    font-size: clamp(48px, 5vw, 76px);
+    letter-spacing: -0.05em;
+  }
+  .menu-hero,
+  .menu-page-tall .menu-hero {
+    --die-size: clamp(48px, 6vw, 84px);
+    display: grid;
+    padding: 0;
+  }
+  .menu-paper {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .menu-body {
+    padding-top: 28px;
+  }
+  .dialog-sheet {
+    margin-bottom: auto;
+    border-radius: 28px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

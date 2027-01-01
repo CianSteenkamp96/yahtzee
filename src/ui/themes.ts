@@ -126,3 +126,8 @@ export const THEMES = {
 } satisfies Record<string, Theme | StudioTheme>;
 
 export type ThemeId = keyof typeof THEMES;
+
+export const LOOK_NAMES = { studio: 'Studio', lounge: 'Lounge' } as const;
+
+/** The themes of the looks that this version of the app has. */
+export const THEME_IDS = (Object.keys(THEMES) as ThemeId[]).filter((id) => 'paper' in THEMES[id]);

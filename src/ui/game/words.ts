@@ -5,12 +5,14 @@ import {
   isJoker,
   isYahtzee,
   nextRoll,
+  ROWS,
   totals,
   UPPER_BONUS,
   UPPER_BONUS_FROM,
   UPPER_ROWS,
 } from '../../game/index.ts';
 import type { Seat, Step } from '../../session/index.ts';
+import { cut, isSame } from '../setup.ts';
 
 export const ROW_NAMES: Record<Row, string> = {
   ones: 'Ones',
@@ -39,9 +41,21 @@ const isYou = (seats: Seats, seat: number) =>
 export const nameOf = (seats: Seats, seat: number): string =>
   isYou(seats, seat) ? 'You' : (seats[seat]?.name ?? '');
 
-/** Where there is little room. Cutting these names off would make them all the same. */
-export const shortNameOf = (seats: Seats, seat: number): string =>
-  nameOf(seats, seat).replace(/^Player (\d)$/, 'P$1');
+/** How a sentence calls someone. People can name a bot themselves, so the name alone does not tell. */
+export const calledOf = (seats: Seats, seat: number): string =>
+  `${seats[seat]?.kind === 'bot' ? 'Bot ' : ''}${nameOf(seats, seat)}`;
+
+const SHORT = 5;
+/** Where there is little room. Two long names that start the same get the number of their seat. */
+export function shortNameOf(seats: Seats, seat: number): string {
+  const short = seats.map((_, each) => {
+    const name = nameOf(seats, each).replace(/^Player (\d)$/, 'P$1');
+    return cut(name, SHORT) === name ? name : `${cut(name, SHORT - 1)}…`;
+  });
+  const mine = short[seat] ?? '';
+  const isTwice = short.some((other, each) => each !== seat && isSame(other, mine));
+  return isTwice ? `${cut(mine, SHORT - 2)}${seat + 1}` : mine;
+}
 
 const LEVELS = { easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot' } as const;
 export const levelOf = (seat: Seat | undefined): string | null =>
@@ -51,8 +65,15 @@ export const levelOf = (seat: Seat | undefined): string | null =>
 export const fullNameOf = (seats: Seats, seat: number): string =>
   [nameOf(seats, seat), levelOf(seats[seat])?.toLowerCase()].filter(Boolean).join(', ');
 
-const list = (words: readonly string[]) =>
+export const list = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+/** The round that is on, from 1. */
+export function roundOf({ players, turn }: GameState): number {
+  const card = players[turn?.seat ?? 0]?.card;
+  const filled = ROWS.filter((row) => card && card.rows[row] !== null).length;
+  return Math.min(filled + 1, ROWS.length);
+}
 
 /** A score as it landed on a card. */
 export type Score = {
@@ -74,7 +95,7 @@ export const pointsOf = ({ points, extra }: Pick<Score, 'points' | 'extra'>) =>
   extra > 0 ? `${points} + ${extra}` : `${points}`;
 
 export const saysScore = (seats: Seats, score: Score) =>
-  `${nameOf(seats, score.seat)} scored ${pointsOf(score)} in ${ROW_NAMES[score.row]}`;
+  `${calledOf(seats, score.seat)} scored ${pointsOf(score)} in ${ROW_NAMES[score.row]}`;
 
 /** What is special about the dice on the table. */
 export function saysYahtzee({ players, turn }: GameState): string | null {
@@ -107,7 +128,7 @@ export function bonusOf(card: Scorecard): { text: string; label: string; earned:
 export function saysTurn(seats: Seats, { turn }: GameState): string {
   if (!turn) return 'The game is over';
   if (isYou(seats, turn.seat)) return 'Your turn';
-  const name = nameOf(seats, turn.seat);
+  const name = calledOf(seats, turn.seat);
   return seats[turn.seat]?.kind === 'bot' ? `${name} plays` : `Pass the phone to ${name}`;
 }
 
@@ -117,7 +138,7 @@ export function saysTurn(seats: Seats, { turn }: GameState): string {
  */
 export function saysStep(step: Step, seats: Seats, hurrying: boolean): string | null {
   const { seat, action, after } = step;
-  const name = nameOf(seats, seat);
+  const name = calledOf(seats, seat);
   const isBot = seats[seat]?.kind === 'bot';
   const score = scoreIn(step);
   if (score) {
@@ -151,12 +172,12 @@ export function saysEnd(
   const best = points[winner] ?? 0;
   if (seats.length === 1) return { big: `${best}`, small: 'points' };
   if (winning.length > 1) {
-    const names = winning.map((seat) => nameOf(seats, seat));
+    const names = winning.map((seat) => calledOf(seats, seat));
     return { big: 'Shared win', small: `${list(names)}, ${best} points` };
   }
   const second = Math.max(...points.filter((_, seat) => seat !== winner));
   return {
-    big: isYou(seats, winner) ? 'You win' : `${nameOf(seats, winner)} wins`,
+    big: isYou(seats, winner) ? 'You win' : `${calledOf(seats, winner)} wins`,
     small: `${best} points, ${best - second} ahead`,
   };
 }

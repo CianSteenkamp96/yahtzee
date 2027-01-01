@@ -1,0 +1,29 @@
+.licence summary {
+  cursor: pointer;
+  list-style: none;
+}
+.licence summary small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.licence summary::after {
+  width: 14px;
+  color: var(--soft-ink);
+  text-align: center;
+  content: "+";
+}
+.licence[open] summary::after {
+  content: "−";
+}
+.licence summary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.licence pre {
+  margin: 12px 0;
+  color: var(--soft-ink);
+  font: inherit;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

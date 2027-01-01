@@ -3,6 +3,7 @@ import { choices, EXTRA_YAHTZEE_POINTS, nextRoll, ROWS, totals } from '../../gam
 import type { View } from '../../session/index.ts';
 import type { Score } from './words.ts';
 import {
+  calledOf,
   fullNameOf,
   levelOf,
   nameOf,
@@ -151,7 +152,7 @@ function signOf(
   round: number,
 ): Table['sign'] {
   if (last && scoredBy === last.seat) {
-    const name = nameOf(seats, last.seat);
+    const name = calledOf(seats, last.seat);
     return { above: `${name} scored`, big: pointsOf(last), below: `in ${ROW_NAMES[last.row]}` };
   }
   const seat = state.turn?.seat;

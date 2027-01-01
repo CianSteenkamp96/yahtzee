@@ -169,7 +169,7 @@ describe('before the first roll', () => {
   test('and with a bot between them too', () => {
     const view = { seats: [...people(2), dot], players: started };
     const lastScore = { seat: 2, row: 'sixes', points: 24, extra: 0 } as const;
-    const below = 'Dot scored 24 in Sixes';
+    const below = 'Bot Dot scored 24 in Sixes';
     expect(big(view, { lastScore })).toEqual({
       above: 'Pass the phone to',
       big: 'Player 1',

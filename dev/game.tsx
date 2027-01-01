@@ -1,6 +1,7 @@
 /**
  * A page for developers: the screens in states that are hard to reach. For example
- * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all.
+ * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `page=settings`
+ * shows that page instead of the game.
  */
 import '@fontsource-variable/geist';
 import { render } from 'preact';
@@ -28,6 +29,15 @@ const six = people(6);
 const mixed: Seat[] = [...people(3), dot, pip, { kind: 'bot', name: 'Robin', level: 'medium' }];
 const half = six.map((_, seat) => player({ ...HALF, chance: 10 + seat }, 0, 12));
 const turn = { dice: DICE, held: HELD };
+/** As wide as names can be, and two that start the same. */
+const named: Seat[] = [
+  { kind: 'person', name: 'WWWWWWWWWWWW' },
+  { kind: 'person', name: 'Maximiliaan' },
+  { kind: 'bot', name: 'Maximiliaa 2', level: 'medium' },
+  { kind: 'person', name: 'Ömür' },
+  { kind: 'bot', name: 'MMMMMMMMMMMM', level: 'hard' },
+  { kind: 'person', name: 'Anna' },
+];
 
 const CASES: Record<string, View> = {
   first: viewOf({ seats: six }),
@@ -45,6 +55,17 @@ const CASES: Record<string, View> = {
   saved: viewOf({ seats: six, players: half, ...turn, rollsLeft: 0, withSavedRolls: true }),
   /** The next roll is a Yahtzee. */
   'yahtzee-comes': viewOf({ seats: [...you, dot], players: half, ...turn }),
+  'six-names': {
+    ...viewOf({ seats: named, players: half, ...turn, withSavedRolls: true }),
+    you: 3,
+  },
+  'six-names-pass': viewOf({ seats: named, players: half }),
+  'six-names-bot': viewOf({ seats: named, players: half, seat: 4 }),
+  'six-names-end': viewOf({
+    seats: named,
+    players: named.map((_, seat) => player(full({ chance: seat }))),
+    seat: null,
+  }),
   choose: viewOf({ players: half, ...turn, rollsLeft: 0 }),
   pass: viewOf({ seats: six, players: half, seat: 1, withSavedRolls: true }),
   'your-turn': viewOf({ seats: [...you, dot], players: half }),
@@ -156,7 +177,13 @@ const List = () => (
 
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
 const settings = { ...DEFAULT_SETTINGS, theme, oneTap: wanted.has('oneTap') };
+const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');
+if (page !== 'start' && history.state === null) {
+  history.replaceState({ page: 'start', dialog: null, depth: 0 }, '');
+  history.pushState({ page, dialog: null, depth: 1 }, '');
+}
+const store = { read: () => settings, keep: () => !wanted.has('full') };
 render(
-  found || opens.length > 0 ? <App games={games} settings={settings} /> : <List />,
+  found || wanted.size > 0 ? <App games={games} store={store} /> : <List />,
   document.getElementById('app') as HTMLElement,
 );

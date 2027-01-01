@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'preact/hooks';
 import { winners } from '../../game/index.ts';
 import type { View } from '../../session/index.ts';
-import { Page, PageButtons } from '../page.tsx';
+import { Page, PageButtons, PageTitle } from '../page.tsx';
 import { Celebration } from './celebration.tsx';
 import { Scorecards } from './scorecards.tsx';
 import type { Player } from './table.ts';
@@ -20,15 +19,11 @@ export function End({ view, players, justNow, onAgain, onNew }: Props) {
   const winning = winners(view.state);
   const { big, small } = saysEnd(view.seats, view.state, winning);
   const aPersonWins = winning.some((seat) => view.seats[seat]?.kind === 'person');
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
   return (
     <Page
       hero={
         <>
-          <h1 class="page-title" tabIndex={-1} ref={title}>
-            {big}
-          </h1>
+          <PageTitle>{big}</PageTitle>
           <p>{small}</p>
           {justNow && aPersonWins && <Celebration />}
         </>

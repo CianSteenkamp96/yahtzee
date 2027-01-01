@@ -50,3 +50,26 @@ export const LockIcon = ({ size = 15 }: Props) => (
     <path d="M4 5.5V3.8a2 2 0 0 1 4 0v1.7" />
   </svg>
 );
+
+const SHAPES = {
+  back: 'M13.5 4l-7 7 7 7',
+  next: 'M8.5 4l7 7-7 7',
+  up: 'M11 17V5M5.5 10.5L11 5l5.5 5.5',
+  down: 'M6 9l5 5 5-5',
+  add: 'M11 5v12M5 11h12',
+  remove: 'M6 6l10 10M16 6L6 16',
+} as const;
+
+export const Icon = ({ name, size = 20 }: Props & { name: keyof typeof SHAPES }) => (
+  <svg
+    {...common}
+    aria-hidden="true"
+    class="icon"
+    width={size}
+    height={size}
+    viewBox="0 0 22 22"
+    stroke-width="2"
+  >
+    <path d={SHAPES[name]} />
+  </svg>
+);
