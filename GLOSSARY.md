@@ -53,6 +53,10 @@ Use these words in code, tests and on screen.
 | Lie | The place and the angle of a die in the tray. They follow from the game and the number of rolls, never from the dice. `lie`. |
 | Rail | The row of five places for held dice in Lounge. |
 | Floor | The coloured lower part with the dice in Studio. |
+| Version | One state of the whole app. A browser stores it as a whole, or not at all. |
+| Service worker | The part of the web app that keeps its files on the device, so it works without a connection. |
+| Quiet moment | When a new version may take over: the start page is open, everything is saved and the app is hidden. In code: `isQuiet`. |
+| Publish | Putting a version of the web app online. |
 | Room | An online game with its players and settings. From step 2. |
 | Host | Who made the room and sets its rules. |
 | Backup | The copy of your data in your own Google Drive. From step 3. |

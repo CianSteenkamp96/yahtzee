@@ -26,8 +26,7 @@ games, and should work the same in the Android app, which #12 tests.
   last working version. If our stores are missing, that counts as `newer`. An app that must change the stores adds to them.
 - **Opening and starting give up after 10 seconds for each thing they wait for**, if the storage does not even answer that it stopped. If that write still
   comes through, the new game is simply there the next time, and `start` says `game-on`.
-- **We do not ask the browser yet to keep the storage for ever.** Firefox shows a question for that, and a first visit or a first game is a bad moment for it.
-  Putting the app on the home screen (#11) is a better one.
+- **The browser is asked to keep the storage only for an app on the home screen.** Firefox shows a question for that. See [0013](0013-offline-and-online.md).
 - It closes when another tab wants to change it, and opens again at the next use. Its name does not contain the name of the app.
 
 | Store | Key | Holds |
@@ -53,4 +52,4 @@ One shape, `SavedGame`, for a game that is on and a finished one: the seats, who
 - **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
   next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
 - **A game that is broken or newer is never removed.** `open` says so, and only after that a new game sets it aside. Nothing offers it again yet, also not after going
-  back to the version that can read it.
+  back to the version that can read it. That has to come before there is a version 2.

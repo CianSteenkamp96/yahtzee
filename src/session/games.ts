@@ -41,6 +41,8 @@ export type Games = {
   start(setup: Setup, replaces: string | null): Promise<StartResult>;
   /** Every finished game once, in no special order. */
   finished(): Promise<FinishedResult>;
+  /** Saves what is not saved yet. `false` if that does not work now, and then closing the app would lose it. */
+  settled(): Promise<boolean>;
 };
 
 export type Device = {
@@ -121,6 +123,7 @@ export function gamesOn(device: Device): Games {
     open: () => inTurn(open),
     start: (setup, replaces) => inTurn(() => start(setup, replaces)),
     finished,
+    settled: () => inTurn(settled),
   };
 }
 

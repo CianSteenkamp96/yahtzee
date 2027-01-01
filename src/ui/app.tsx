@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isSafariTab } from '../platform/keep-storage.ts';
 import type { Games, Session, Setup } from '../session/index.ts';
 import { AboutPage } from './about.tsx';
 import { Dialog } from './dialog.tsx';
@@ -36,10 +37,20 @@ const NOTES = {
   newer: 'There is a game from a newer version of this app. It stays on this device.',
 };
 
-type Props = { games: Games; store: SettingsStore; speaker: Speaker };
+/** Before the first game, because games in the tab do not move along. */
+const HOME_SCREEN_FIRST =
+  'First put this app on your home screen: tap Share, then Add to Home Screen. Safari deletes the games in a tab that you do not open for 7 days.';
+
+type Props = {
+  games: Games;
+  store: SettingsStore;
+  speaker: Speaker;
+  /** Gets a question, which tells if a new version may take over now. Without a game, a choice or a save to lose. */
+  onReady: (isQuiet: () => Promise<boolean>) => void;
+};
 
 /** Decides what is on the screen, and is the only one that opens, starts and ends games. */
-export function App({ games, store, speaker }: Props) {
+export function App({ games, store, speaker, onReady }: Props) {
   const [pages] = useState(() => pagesOn(window));
   const [place, setPlace] = useState(pages.place);
   const [settings, setSettings] = useState(store.read);
@@ -123,9 +134,14 @@ export function App({ games, store, speaker }: Props) {
     pages.openDialog('end-game');
   }
 
+  const isIdle = useRef((): boolean => false);
+  isIdle.current = () =>
+    pages.place.page === 'start' && !pages.place.dialog && opened !== null && halt === null;
+
   useEffect(() => {
     const stop = pages.subscribe(setPlace);
     void open(false);
+    onReady(async () => isIdle.current() && (await games.settled()) && isIdle.current());
     return stop;
   }, []);
   useEffect(() => {
@@ -151,7 +167,7 @@ export function App({ games, store, speaker }: Props) {
             skin={skin}
             last={last}
             gameOn={gameOn}
-            note={opened.note}
+            note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
             onGoOn={() => open(true)}
             onPlay={play}
             onSetup={() => pages.enter('setup')}

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'preact/hooks';
+import { worksOffline } from '../platform/updates.ts';
 import { APP_NAME } from './app-name.ts';
 import './about.css';
 import type { DiceSkin } from './dice/index.ts';
@@ -10,6 +12,7 @@ export const AboutPage = ({ skin, onBack }: { skin: DiceSkin; onBack: () => void
     <p class="lead">
       {APP_NAME} for friends. Version {version}
     </p>
+    <Connection />
     <p>
       Yahtzee is a trademark of Hasbro. This app has nothing to do with Hasbro: they did not make
       it, pay for it or approve it.
@@ -31,3 +34,11 @@ export const AboutPage = ({ skin, onBack }: { skin: DiceSkin; onBack: () => void
     )}
   </MenuPage>
 );
+
+/** So nobody finds out in a train. It is empty until we know. */
+function Connection() {
+  const [works, setWorks] = useState<boolean | null>(null);
+  useEffect(() => void worksOffline().then(setWorks), []);
+  const text = works ? 'Works without a connection.' : 'Needs a connection for now.';
+  return <p>{works === null ? '\u00a0' : text}</p>;
+}

@@ -213,6 +213,7 @@ const games: Games = {
     const unreadable = name === 'nobody' || name === 'unreadable' ? 2 : 0;
     return { ok: true, games: FINISHED[name] ?? [], unreadable };
   },
+  settled: async () => true,
 };
 
 const FINISHED: Record<string, SavedGame[]> = {
@@ -263,7 +264,7 @@ if (page !== 'start' && history.state === null) {
 const store = { read: () => settings, keep: () => !wanted.has('full') };
 render(
   found || wanted.size > 0 ? (
-    <App games={games} store={store} speaker={speakerOnThisDevice()} />
+    <App games={games} store={store} speaker={speakerOnThisDevice()} onReady={() => {}} />
   ) : (
     <List />
   ),

@@ -1,0 +1,34 @@
+/* For when the app cannot start. It stands in index.html, and has no theme. */
+#not-started {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 32px max(24px, 50vw - 280px);
+  background: #f43f18;
+  color: #141414;
+  font:
+    18px / 1.4 system-ui,
+    sans-serif;
+  /* Starting takes a moment. This is no motion: it shows all at once. */
+  animation: wait 5s step-end;
+}
+#app:not(:empty) + #not-started {
+  display: none;
+}
+#not-started h1 {
+  margin: 0 0 8px;
+  font-size: 40px;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+#not-started p {
+  max-width: 34ch;
+  margin: 8px 0 0;
+}
+@keyframes wait {
+  from {
+    visibility: hidden;
+  }
+}
