@@ -98,10 +98,18 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.route('**/*.js', (route) => route.abort());
     await page.goto('/');
     const text = page.getByRole('heading', { name: 'The app did not start' });
+    /** Puts the wait at this moment, so the test does not depend on how busy the computer is. */
+    const after = (ms: number) =>
+      page.locator('#not-started').evaluate((element, time) => {
+        const [wait] = element.getAnimations();
+        wait?.pause();
+        if (wait) wait.currentTime = time;
+        return wait?.effect?.getComputedTiming().duration;
+      }, ms);
+    expect(await after(4900)).toBe(5000);
     await expect(text).toBeHidden();
-    await page.waitForTimeout(3000);
-    await expect(text).toBeHidden();
-    await expect(text).toBeVisible({ timeout: 5000 });
+    await after(5000);
+    await expect(text).toBeVisible();
     await context.close();
   });
 }
