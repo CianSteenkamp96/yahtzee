@@ -1,0 +1,83 @@
+import type { Die } from '../../game/index.ts';
+
+/** How long a throw takes, until all dice lie still. The session keeps a game waiting just as long. */
+export const THROW_MS = 900;
+/** While it moves, the middle of a die stays within this distance of its resting place, in die sizes. */
+export const REACH = 2.5;
+
+/** Where a die is at one moment of a throw. Distances are in die sizes, from its resting place. */
+export type Pose = {
+  /** From 0, the start, to 1, the end. */
+  readonly at: number;
+  readonly x: number;
+  readonly y: number;
+  /** Above the table. */
+  readonly height: number;
+  /** Degrees that it still has to turn, around the z, x and y axis. */
+  readonly turn: readonly [number, number, number];
+  /** How it goes on from here to the next pose. */
+  readonly easing: string;
+};
+
+/** The path of one thrown die. It holds no number: a path cannot know or decide the result. */
+export type Move = { readonly ms: number; readonly poses: readonly Pose[] };
+
+/** How far each face is turned away from the one in front, in degrees around the x and y axis. */
+export const FACES: Readonly<Record<Die, readonly [number, number]>> = {
+  1: [0, 0],
+  2: [90, 0],
+  3: [0, -90],
+  4: [0, 90],
+  5: [-90, 0],
+  6: [0, 180],
+};
+
+const FALL = 'cubic-bezier(.5, 0, .9, .6)';
+const RISE = 'cubic-bezier(.2, .6, .5, 1)';
+
+/**
+ * Makes up a path: a die falls, bounces, rolls over onto a face and comes to rest. It rolls in the
+ * direction in which it travels, like a real one. `random` only makes throws look different.
+ */
+export function planMove(random: () => number): Move {
+  const between = (low: number, high: number) => low + (high - low) * random();
+  const side = random() < 0.5 ? -1 : 1;
+  const x = side * between(0.7, 1.3);
+  const y = -between(0.2, 0.5);
+  const spin = side * between(-35, 70);
+  // The last roll is over one edge: to the side or towards you.
+  const [lastX, lastY] = random() < 0.6 ? [0, side * 90] : [90, 0];
+  const turnX = lastX + between(40, 120);
+  const turnY = lastY + side * between(40, 120);
+  const firstHit = between(0.38, 0.44);
+  const secondHit = between(0.76, 0.82);
+  const bounce = between(0.35, 0.6);
+  return {
+    ms: between(680, THROW_MS - 100),
+    poses: [
+      {
+        at: 0,
+        x,
+        y,
+        height: between(1.45, 1.7),
+        turn: [spin * 2, turnX + between(200, 380), turnY + side * between(200, 380)],
+        easing: FALL,
+      },
+      { at: firstHit, x: x * 0.4, y: y * 0.4, height: 0, turn: [spin, turnX, turnY], easing: RISE },
+      {
+        at: (firstHit + secondHit) / 2,
+        x: x * 0.18,
+        y: y * 0.18,
+        height: bounce,
+        turn: [spin * 0.45, lastX * 0.75, lastY * 0.75],
+        easing: FALL,
+      },
+      { at: secondHit, x: 0, y: 0, height: 0, turn: [spin * 0.12, 0, 0], easing: RISE },
+      { at: 0.92, x: 0, y: 0, height: 0.05, turn: [spin * 0.03, 0, 0], easing: FALL },
+      { at: 1, x: 0, y: 0, height: 0, turn: [0, 0, 0], easing: 'linear' },
+    ],
+  };
+}
+
+/** Where the middle of the die is drawn. You look down on the table, a little from the front. */
+export const middle = ({ x, y, height }: Pose): [number, number] => [x, y - height * 0.95];

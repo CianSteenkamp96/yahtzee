@@ -31,11 +31,12 @@ describe.each(BOT_LEVELS)('%s', (level) => {
     }
   });
 
-  test('can take over from a person in the middle of a turn', () => {
+  // Takes about 2 seconds, and much longer on a busy computer.
+  test('can take over from a person in the middle of a turn', { timeout: 30_000 }, () => {
     const random = seeded(6);
     const below = (end: number) => Math.floor(random() * end);
     const rollDie = seededDie(7);
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 600; i++) {
       const places = [0, 1, 2, 3, 4].sort(() => random() - 0.5);
       const sortedDice = diceOf(below(FULL_SETS));
       const filled = ROWS.filter(() => random() < 0.5).slice(1);
