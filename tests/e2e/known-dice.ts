@@ -6,6 +6,9 @@ declare global {
   }
 }
 
+/** The page for developers, which the built app does not contain. See playwright.config.ts. */
+export const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/game.html`;
+
 /**
  * Lets the test choose the dice and shortens the waits, in its own browser only. The app has no way
  * to do this. Dice come from calls for one random byte; ids ask for 16, and stay random.
@@ -49,6 +52,17 @@ export async function startWith(
   }
   if (savedRolls) await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
   await page.getByRole('button', { name: 'Start' }).click();
+}
+
+/** From the start or from a game, and back again. */
+export async function chooseTheme(page: Page, theme: string) {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const settings = page.getByRole('button', { name: 'Settings' });
+  await menu.or(settings).waitFor();
+  if (await menu.isVisible()) await menu.click();
+  await settings.click();
+  await page.getByRole('radio', { name: new RegExp(`^${theme},`, 'i') }).check();
+  await page.getByRole('button', { name: 'Back' }).click();
 }
 
 /** What is saved on this device. */

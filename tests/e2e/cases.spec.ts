@@ -1,19 +1,26 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { button } from './known-dice.ts';
+import { button, DEV } from './known-dice.ts';
 
-/** Made-up states of the screens, on the page for developers, which the built app does not contain. */
-const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/game.html`;
+// Made-up states of the screens, on the page for developers.
+
+/** For each look a theme, and the sizes where something else changes. */
 const SIZES = [
-  [360, 640],
-  [390, 844],
-  [1000, 700],
-  [1024, 640],
-  [1024, 768],
-  [1280, 720],
-  [1280, 800],
+  ['ember', 360, 640],
+  ['ember', 390, 844],
+  ['ember', 1000, 700],
+  ['ember', 1024, 640],
+  ['ember', 1024, 768],
+  ['ember', 1280, 720],
+  ['ember', 1280, 800],
+  ['wine', 360, 640],
+  ['wine', 390, 844],
+  ['wine', 1000, 700],
+  ['wine', 1024, 640],
+  ['wine', 1280, 800],
 ] as const;
-const THEMES = ['ember', 'cobalt', 'citrus', 'blush', 'night'];
+const STUDIO = ['ember', 'cobalt', 'citrus', 'blush', 'night'];
+const LOUNGE = ['wine', 'felt', 'ocean', 'smoke'];
 
 // Every test sets its own size.
 test.beforeEach(({ browserName: _ }, info) => {
@@ -95,6 +102,10 @@ const faults = (page: Page) =>
       if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) {
         wrong.push(`text outside: ${named(element)}`);
       }
+      const holder = element.closest('.lounge-pill')?.getBoundingClientRect();
+      if (holder && (box.left < holder.left || box.right > holder.right)) {
+        wrong.push(`over the edge: ${named(element)}`);
+      }
       for (const other of boxes) {
         if (element.contains(other.element) || other.element.contains(element)) continue;
         const wide = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
@@ -104,7 +115,7 @@ const faults = (page: Page) =>
           wrong.push(`touch: ${named(element)}, ${named(other.element)}`);
       }
     }
-    for (const group of document.querySelectorAll('.studio-others, thead')) {
+    for (const group of document.querySelectorAll('.studio-others, .lounge-pills, thead')) {
       const names = [...group.querySelectorAll('.player-name')].map((name) => name.textContent);
       if (new Set(names).size < names.length) wrong.push(`the same name twice: ${names}`);
     }
@@ -117,29 +128,29 @@ const faults = (page: Page) =>
     return wrong;
   });
 
-for (const [width, height] of SIZES) {
-  test(`everything fits at ${width} x ${height}`, async ({ page }) => {
+for (const [theme, width, height] of SIZES) {
+  test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
-      await show(page, `case=${name}`);
+      await show(page, `case=${name}&theme=${theme}`);
       const found = await faults(page);
       // Twelve times the widest letter ends in dots in a narrow place. The sign has the whole name.
       const wrong =
         name === 'widest-names' ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
       expect.soft(wrong, name).toEqual([]);
     }
-    await show(page, 'case=joker');
+    await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
     for (const name of ['high-scores', 'joker']) {
-      await show(page, `case=${name}`);
+      await show(page, `case=${name}&theme=${theme}`);
       await openCards(page);
       expect.soft(await faults(page), `all scorecards of ${name}`).toEqual([]);
     }
-    await show(page, 'open=broken');
+    await show(page, `open=broken&theme=${theme}`);
     expect.soft(await faults(page), 'start').toEqual([]);
-    await show(page, 'open=no-storage');
+    await show(page, `open=no-storage&theme=${theme}`);
     expect.soft(await faults(page), 'trouble').toEqual([]);
   });
 }
@@ -151,7 +162,7 @@ const PAGES = ['start', 'setup', 'settings', 'guide', 'about'];
  * Shows a page on a screen that is high enough for all of it, because these pages scroll. Not on a
  * laptop: higher than wide it would get the layout of a phone.
  */
-async function showWhole(page: Page, name: string, width: number, height: number, theme = 'ember') {
+async function showWhole(page: Page, name: string, width: number, height: number, theme: string) {
   await page.setViewportSize({ width, height });
   await show(page, `case=six-names&page=${name}&theme=${theme}`);
   const all = await page.evaluate(() =>
@@ -162,23 +173,25 @@ async function showWhole(page: Page, name: string, width: number, height: number
   if (height > width) await page.setViewportSize({ width, height: Math.max(height, all) });
 }
 
-for (const [width, height] of [
-  [360, 640],
-  [390, 844],
-  [1280, 800],
+for (const [theme, width, height] of [
+  ['ember', 360, 640],
+  ['ember', 390, 844],
+  ['ember', 1280, 800],
+  ['wine', 360, 640],
+  ['wine', 1280, 800],
 ] as const) {
-  test(`the pages around the game fit at ${width} x ${height}`, async ({ page }) => {
+  test(`the pages around the game fit in ${theme} at ${width} x ${height}`, async ({ page }) => {
     for (const name of PAGES) {
-      await showWhole(page, name, width, height);
+      await showWhole(page, name, width, height, theme);
       const found = await faults(page);
       const wrong = width > height ? found.filter((each) => !/outside/.test(each)) : found;
       expect.soft(wrong, name).toEqual([]);
     }
     await page.setViewportSize({ width, height });
-    await show(page, 'case=six-names');
+    await show(page, `case=six-names&theme=${theme}`);
     await page.getByRole('button', { name: 'Menu' }).click();
     expect.soft(await faults(page), 'menu').toEqual([]);
-    await show(page, 'case=six-names&page=start');
+    await show(page, `case=six-names&page=start&theme=${theme}`);
     await page.getByRole('button', { name: 'New game' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect.soft(await faults(page), 'the question').toEqual([]);
@@ -233,16 +246,15 @@ const lowContrast = (page: Page) =>
     return [...wrong];
   });
 
-for (const [width, height] of [
-  [360, 640],
-  [1280, 800],
+for (const [themes, width, height] of [
+  [STUDIO, 360, 640],
+  [STUDIO, 1280, 800],
+  [LOUNGE, 360, 640],
 ] as const) {
-  test(`every text has enough contrast in every theme at ${width} x ${height}`, async ({
-    page,
-  }) => {
+  test(`every text has enough contrast in ${themes} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
-    for (const theme of THEMES) {
+    for (const theme of themes) {
       for (const name of ['turn', 'joker', 'pass', 'choose', 'end', 'end-shared']) {
         await show(page, `case=${name}&theme=${theme}`);
         if (name === 'joker') await button(page, /^Large straight, worth/).click();
@@ -257,15 +269,22 @@ for (const [width, height] of [
   });
 }
 
-test('the pages around the game have enough contrast in every theme', async ({ page }) => {
-  test.setTimeout(60_000);
-  for (const theme of THEMES) {
-    for (const name of PAGES) {
-      await showWhole(page, name, 390, 844, theme);
-      expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+] as const) {
+  test(`the pages around the game have enough contrast in every theme at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    for (const theme of [...STUDIO, ...LOUNGE]) {
+      for (const name of PAGES) {
+        await showWhole(page, name, width, height, theme);
+        expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
+      }
     }
-  }
-});
+  });
+}
 
 test('the first tap selects a row, and it can be taken back', async ({ page }) => {
   await show(page, 'case=alone');
@@ -328,7 +347,7 @@ test('the start opens when there is no game, and says so when one cannot be open
   page,
 }) => {
   await show(page, 'open=none');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
   await show(page, 'open=broken');
   await expect(line(page, 'There is an older game that cannot be opened.')).toBeVisible();
   await show(page, 'open=newer');
@@ -340,7 +359,7 @@ test('the start opens when there is no game, and says so when one cannot be open
 });
 
 test('a game that cannot start says why, and nobody loses what they chose', async ({ page }) => {
-  const play = () => page.getByRole('button', { name: 'Play' }).click();
+  const play = () => page.getByRole('button', { name: /^Play/ }).click();
   await show(page, 'open=none&start=no-storage');
   await play();
   await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
@@ -454,39 +473,45 @@ test('two taps right after each other hold two dice', async ({ page }) => {
   expect((await asked(page)).at(-1)).toEqual({ type: 'hold', held });
 });
 
-test('all scorecards open from the menu and from the others, and close again', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await show(page, 'case=turn');
-  const cards = page.getByRole('dialog', { name: 'All scorecards' });
-  for (const open of [
-    () => openCards(page),
-    () => page.getByRole('button', { name: /^All scorecards/ }).click(),
-  ]) {
-    await open();
-    await page.keyboard.press('Escape');
-    await expect(cards).toHaveCount(0);
-    await open();
-    await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
-    await cards.getByRole('button', { name: 'Back to the game' }).click();
-    await expect(cards).toHaveCount(0);
-  }
-});
-
-test('dice that fly in do not make the page wider', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  // The path of a throw is made up with this. Now every die comes from far on the right.
-  await page.addInitScript(() => Object.assign(Math, { random: () => 0.99 }));
-  await show(page, 'case=first');
-  await button(page, /^Roll/).click();
-  const widest = await page.evaluate(async () => {
-    let [most, flying] = [0, 0];
-    const end = performance.now() + 1000;
-    while (performance.now() < end) {
-      most = Math.max(most, document.documentElement.scrollWidth);
-      flying = Math.max(flying, document.querySelectorAll('.die-moving').length);
-      await new Promise(requestAnimationFrame);
+for (const theme of ['ember', 'wine']) {
+  test(`all scorecards open from the menu and from the others in ${theme}, and close again`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await show(page, `case=turn&theme=${theme}`);
+    const cards = page.getByRole('dialog', { name: 'All scorecards' });
+    for (const open of [
+      () => openCards(page),
+      () => page.getByRole('button', { name: /^All scorecards/ }).click(),
+    ]) {
+      await open();
+      await page.keyboard.press('Escape');
+      await expect(cards).toHaveCount(0);
+      await open();
+      await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
+      await cards.getByRole('button', { name: 'Back to the game' }).click();
+      await expect(cards).toHaveCount(0);
     }
-    return { most, flying };
   });
-  expect(widest).toEqual({ most: 360, flying: 5 });
-});
+}
+
+for (const theme of ['ember', 'wine']) {
+  test(`dice that fly in do not make the page wider in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    // The path of a throw is made up with this. Now every die comes from far on the right.
+    await page.addInitScript(() => Object.assign(Math, { random: () => 0.99 }));
+    await show(page, `case=first&theme=${theme}`);
+    await button(page, /^Roll/).click();
+    const widest = await page.evaluate(async () => {
+      let [most, flying] = [0, 0];
+      const end = performance.now() + 1000;
+      while (performance.now() < end) {
+        most = Math.max(most, document.documentElement.scrollWidth);
+        flying = Math.max(flying, document.querySelectorAll('.die-moving').length);
+        await new Promise(requestAnimationFrame);
+      }
+      return { most, flying };
+    });
+    expect(widest).toEqual({ most: 360, flying: 5 });
+  });
+}

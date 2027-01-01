@@ -12,7 +12,16 @@ Two looks show the same game. We do not want to fix every mistake twice.
 - **Passing the phone costs no tap.** The sign says to whom, and that person's first tap is the roll. There is nothing to hide in Yahtzee.
 - **Who is "you" does not change what the screen says.** Only someone who plays without other people is called "You". See [0010](0010-menus.md).
 - **The screens fill the window and never scroll**, from 360 x 640. Dice take the room that is left. From 800 px wide and wider than high, the dice are on
-  the left. From 1000 x 700 all cards stand side by side, with rows of 44 px.
+  the left. In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
+
+## Where dice lie in Lounge
+
+- **`lieOf` turns the `roll` of a `Table` into five places.** That text holds the id of the game, how many rows are filled, and the rolls that are left. So every roll gives other
+  places, and a reload, a hold or another look gives the same. Nothing extra is saved.
+- **The text holds no dice.** So a place can never tell a number, also not one that is still to come.
+- **Dice lie so far apart that they cannot touch, whatever their angle,** and the tray is always 5.2 dice wide, because the style sheet works out the dice from the tray. A layout that fits, fits on every screen.
+- **All five always have a place,** held or not. So a die that is let go has one.
+- **Tray and rail are one layer with the same five elements.** They move by `left` and `top`, never by `transform`: see decision 0008.
 
 ## Tests with known dice
 

@@ -1,0 +1,74 @@
+/* The pages around the game in Lounge: the same tray, ground and big button as in the game. */
+.look-lounge .button:not(.button-quiet) {
+  background: linear-gradient(var(--button-top), var(--button-end));
+  color: var(--on-worth);
+}
+.look-lounge .button-quiet {
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+/* The title and the dice lie in the tray, and their size follows from it. On a laptop on every page. */
+.look-lounge .start .menu-head {
+  container-type: size;
+  background: radial-gradient(closest-side, var(--ground-light), var(--paper));
+  isolation: isolate;
+}
+.look-lounge .start .menu-head::before,
+.look-lounge .start .menu-head::after {
+  content: "";
+}
+.look-lounge .menu-head > *,
+.look-lounge .menu-head::before,
+.look-lounge .menu-head::after {
+  --tray-size: min(100cqw - 24px, 100cqh - 28px, 620px);
+}
+.look-lounge .menu-head::before,
+.look-lounge .menu-head::after {
+  --rim: calc(0.036 * var(--tray-size));
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: calc(var(--tray-size) - 2 * var(--rim));
+  height: calc(var(--tray-size) - 2 * var(--rim));
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 55% 65%, var(--floor-top), var(--floor-end) 78%);
+  box-shadow: inset 0 18px 26px rgb(var(--die-shadow) / 0.6);
+}
+.look-lounge .menu-head::after {
+  z-index: -2;
+  width: var(--tray-size);
+  height: var(--tray-size);
+  background: linear-gradient(160deg, var(--rim-light), var(--rim-dark) 55%, var(--rim-end));
+  box-shadow: 0 14px 28px rgb(var(--die-shadow) / 0.5);
+}
+.look-lounge .start .menu-hero {
+  --die-size: calc(0.125 * var(--tray-size));
+}
+.look-lounge .start .page-title {
+  font-size: calc(0.18 * var(--tray-size));
+}
+@media (min-width: 800px) and (orientation: landscape) {
+  .look-lounge .menu-page {
+    background: radial-gradient(28% 75% at 25% 50%, var(--ground-light), var(--paper));
+  }
+  .look-lounge .menu-page .menu-head {
+    container-type: size;
+    padding-bottom: 0;
+    background: none;
+    isolation: isolate;
+  }
+  .look-lounge .menu-head::before,
+  .look-lounge .menu-head::after {
+    content: "";
+  }
+  .look-lounge .menu-page .menu-hero {
+    --die-size: calc(0.12 * var(--tray-size));
+  }
+  .look-lounge .menu-head .page-title {
+    font-size: calc(0.13 * var(--tray-size));
+  }
+  .look-lounge .start .menu-head .page-title {
+    font-size: calc(0.18 * var(--tray-size));
+  }
+}

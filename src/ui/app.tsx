@@ -5,6 +5,7 @@ import { Dialog } from './dialog.tsx';
 import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
+import './lounge/menus.css';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
 import { pagesOn } from './pages.ts';
@@ -15,6 +16,7 @@ import type { SettingsStore } from './settings-store.ts';
 import { setupIn } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
 import { Start } from './start.tsx';
+import { THEMES } from './themes.ts';
 
 /** What the storage gave. `session` is the last game, also when it is over. */
 type Opened = { session: Session | null; note: string | null; key: number };
@@ -184,7 +186,7 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
   }
 
   return (
-    <div class="app" style={colours}>
+    <div class={`app look-${THEMES[settings.theme].look}`} style={colours}>
       {page()}
       {place.dialog === 'end-game' && wanted && gameOn && !isHalted && (
         <Dialog label="End the game that is on?" onClose={pages.back} isSheet>

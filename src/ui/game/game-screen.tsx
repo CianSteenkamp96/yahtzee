@@ -1,15 +1,19 @@
 import type { Session, Setup } from '../../session/index.ts';
 import { Dialog } from '../dialog.tsx';
+import { Lounge } from '../lounge/lounge.tsx';
 import { PageButtons } from '../page.tsx';
 import type { DialogId } from '../pages.ts';
 import type { Settings } from '../settings.ts';
 import { skinOf } from '../settings.ts';
 import { setupIn } from '../setup.ts';
 import { Studio } from '../studio/studio.tsx';
+import { THEMES } from '../themes.ts';
 import { End } from './end.tsx';
 import { Menu } from './menu.tsx';
 import { Scorecards } from './scorecards.tsx';
 import { useGame } from './use-game.ts';
+
+const LOOKS = { studio: Studio, lounge: Lounge };
 
 type Props = {
   session: Session;
@@ -32,6 +36,7 @@ export function GameScreen(props: Props) {
   const { session, settings, dialog, onDialog, onCloseDialog, onReopen } = props;
   const game = useGame(session, { oneTap: settings.oneTap, onReopen });
   const { view, table, said } = game;
+  const Look = LOOKS[THEMES[settings.theme].look];
   const isOver = view.state.turn === null && view.scoredBy === null;
   return (
     <>
@@ -44,7 +49,7 @@ export function GameScreen(props: Props) {
           onNew={props.onNew}
         />
       ) : (
-        <Studio
+        <Look
           table={table}
           skin={skinOf(settings)}
           moves={game.moves}

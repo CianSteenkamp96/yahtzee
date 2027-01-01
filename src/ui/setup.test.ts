@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Setup } from '../session/index.ts';
+import { viewOf } from './game/testing.ts';
 import type { Draft } from './setup.ts';
 import {
   addPlayer,
@@ -10,6 +11,7 @@ import {
   isFull,
   moveUp,
   removePlayer,
+  setupIn,
   setupOf,
   shownNames,
 } from './setup.ts';
@@ -31,6 +33,15 @@ test('the first time it is you and a medium bot, without saved rolls', () => {
     you: 0,
     withSavedRolls: false,
   });
+});
+
+test.each([null, 0, 1])('playing again keeps whose statistics count: %s', (you) => {
+  const seats = [
+    { kind: 'person', name: 'Anna' },
+    { kind: 'person', name: 'Ben' },
+  ] as const;
+  const view = { ...viewOf({ seats, withSavedRolls: true }), you };
+  expect(setupIn(view)).toEqual({ seats, you, withSavedRolls: true });
 });
 
 test('the last setup comes back as it was', () => {

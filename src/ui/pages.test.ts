@@ -230,3 +230,26 @@ test('whoever listens gets each change once, and a new place', () => {
   pages.enter('game');
   expect(seen).toHaveLength(2);
 });
+
+test('what opens from a dialog takes its place', () => {
+  const tab = browser();
+  const pages = tab.load();
+  pages.enter('game');
+  pages.openDialog('menu');
+  const before = tab.steps().length;
+  pages.open('settings');
+  expect(at(pages)).toBe('settings');
+  expect(tab.steps()).toHaveLength(before);
+});
+
+test('a tap while the browser still goes back does nothing', () => {
+  const tab = browser();
+  const pages = tab.load();
+  pages.enter('game');
+  pages.back();
+  pages.open('settings');
+  pages.openDialog('menu');
+  tab.arrive();
+  expect(at(pages)).toBe('start');
+  expect(pages.place.depth).toBe(0);
+});

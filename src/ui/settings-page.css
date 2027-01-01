@@ -54,6 +54,27 @@
   margin-top: auto;
   background: linear-gradient(var(--floor-top), var(--floor-end));
 }
+/* In Lounge: the tray, a row and the big button. */
+.theme-picture-lounge > span {
+  order: -1;
+  width: 52px;
+  height: 52px;
+  margin: 6px auto 0;
+  border: 3px solid var(--rim-light);
+  border-radius: 50%;
+}
+.theme-picture-lounge i,
+.theme-picture-lounge i:first-child {
+  width: auto;
+  height: 5px;
+  margin: 5px 8px 0;
+  border-radius: 3px;
+  background: var(--line);
+}
+.theme-picture-lounge i + i {
+  margin-top: 4px;
+  background: var(--worth);
+}
 .theme :checked + .theme-picture {
   outline: 3px solid var(--mine);
   outline-offset: 2px;

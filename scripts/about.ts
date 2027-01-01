@@ -28,6 +28,19 @@ const rowsOf = (markdown: string) =>
         .map((cell) => cell.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()),
     );
 
+/** `licences` has the text for each package in the app. Each needs a line in `CREDITS.md`. */
+export function creditsOf(markdown: string, licences: ReadonlyMap<string, string>): Credit[] {
+  const texts = new Map(licences);
+  const credits = rowsOf(markdown).map(([name = '', licence = '']): Credit => {
+    const word = name.toLowerCase().match(/^\w+/)?.[0] ?? '';
+    const text = texts.get(word) ?? null;
+    texts.delete(word);
+    return { name, licence, text };
+  });
+  if (texts.size > 0) throw new Error(`Not in CREDITS.md: ${[...texts.keys()]}`);
+  return credits;
+}
+
 export function readAbout(): About {
   const { version, dependencies } = JSON.parse(read('package.json')) as {
     version: string;
@@ -39,12 +52,5 @@ export function readAbout(): About {
       read(`node_modules/${name}/LICENSE`).trim(),
     ]),
   );
-  const credits = rowsOf(read('CREDITS.md')).map(([name = '', licence = '']): Credit => {
-    const word = name.toLowerCase().match(/^\w+/)?.[0] ?? '';
-    const text = texts.get(word) ?? null;
-    texts.delete(word);
-    return { name, licence, text };
-  });
-  if (texts.size > 0) throw new Error(`Not in CREDITS.md: ${[...texts.keys()]}`);
-  return { version, credits };
+  return { version, credits: creditsOf(read('CREDITS.md'), texts) };
 }

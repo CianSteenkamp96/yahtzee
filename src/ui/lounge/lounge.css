@@ -1,0 +1,537 @@
+.lounge {
+  --gap: 8px;
+  --side: 12px;
+  --tile: 44px;
+  --shade: rgb(0 0 0 / 0.25);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  height: 100dvh;
+  min-height: 632px;
+  padding: calc(8px + env(safe-area-inset-top)) var(--side) calc(12px + env(safe-area-inset-bottom));
+  /* Dice fly in from outside, and must not make the page wider. */
+  overflow: clip;
+  background: radial-gradient(
+    135% 55% at 50% 36%,
+    var(--ground-light),
+    var(--paper) 75%,
+    var(--ground-dark)
+  );
+}
+.lounge > :is(.lounge-pills, .lounge-tiles, .lounge-button) {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.lounge-pills {
+  display: grid;
+  grid-template-columns: repeat(var(--players), minmax(0, 1fr));
+  gap: 6px;
+  border-radius: 22px;
+}
+.lounge-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--shade);
+  font-size: 15px;
+}
+.lounge-pill .player {
+  min-width: 0;
+}
+.lounge-pill b {
+  font-size: 20px;
+  font-weight: 500;
+}
+.lounge-pill-lit {
+  background: var(--worth);
+  color: var(--on-worth);
+  font-weight: 500;
+}
+.lounge-pill-lit b {
+  font-weight: 600;
+}
+.lounge-pills-many {
+  gap: 4px;
+}
+.lounge-pills-many .lounge-pill {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.lounge-pills-many .player {
+  gap: 1px;
+}
+.lounge-pills-many .lounge-pill b {
+  font-size: 18px;
+}
+
+/* In the corners that the round tray leaves free. */
+.lounge-top {
+  position: absolute;
+  z-index: 1;
+  top: calc(60px + env(safe-area-inset-top));
+  right: var(--side);
+  left: var(--side);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.lounge-top h1 {
+  max-width: 92px;
+  font-size: min(17px, 160px / var(--letters));
+  font-weight: 600;
+}
+.lounge-round {
+  color: var(--soft-ink);
+  font-size: 18px;
+  font-weight: 500;
+}
+.lounge-round span {
+  display: none;
+  font-weight: 400;
+}
+.lounge-menu {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--shade);
+  pointer-events: auto;
+}
+
+/* The tray takes the room that is left. Its size gives the one of the dice, so they always fit. */
+.lounge-area {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+.lounge-table {
+  --between: 14px;
+  --rail-width: min(100cqw, 460px);
+  --rail-die: clamp(44px, min(13cqh, (var(--rail-width) - 36px) / 5), var(--rail-most, 54px));
+  --rail-height: calc(var(--rail-die) + 10px);
+  --tray-size: min(100cqw, 100cqh - var(--rail-height) - var(--between));
+  --rim: calc(0.036 * var(--tray-size));
+  --tray-die: calc((var(--tray-size) / 2 - var(--rim)) / var(--tray));
+  --spare: calc((100cqh - var(--rail-height) - var(--between) - var(--tray-size)) / 2);
+  --middle: calc(var(--spare) + var(--tray-size) / 2);
+  --rail-bottom: 0px;
+  position: relative;
+  height: 100%;
+}
+.lounge-tray {
+  position: absolute;
+  top: var(--spare);
+  left: calc(50% - var(--tray-size) / 2);
+  width: var(--tray-size);
+  height: var(--tray-size);
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--rim-light), var(--rim-dark) 55%, var(--rim-end));
+  box-shadow: 0 20px 32px rgb(var(--die-shadow) / 0.5);
+}
+.lounge-tray::before {
+  position: absolute;
+  inset: var(--rim);
+  border-radius: 50%;
+  background: radial-gradient(circle at 55% 65%, var(--floor-top), var(--floor-end) 78%);
+  box-shadow: inset 0 18px 26px rgb(var(--die-shadow) / 0.6);
+  content: "";
+}
+.lounge-rail {
+  position: absolute;
+  bottom: var(--rail-bottom);
+  left: calc(50% - var(--rail-width) / 2);
+  display: flex;
+  gap: 6px;
+  width: var(--rail-width);
+  height: var(--rail-height);
+  padding: 4px 6px;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.28);
+}
+.lounge-rail i {
+  flex: 1;
+  border-radius: 13px;
+  background: rgb(255 220 205 / 0.07);
+}
+
+.lounge-dice {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.lounge-dice-away {
+  visibility: hidden;
+}
+/* Placed without `transform`, which would put the shadow of one die on another. */
+.lounge-die {
+  --die-size: var(--tray-die);
+  position: absolute;
+  top: calc(var(--middle) + (var(--y) - 0.5) * var(--tray-die));
+  left: calc(50% + (var(--x) - 0.5) * var(--tray-die));
+  display: grid;
+  line-height: 0;
+}
+.lounge-die-held {
+  --die-size: var(--rail-die);
+  --die-bar: transparent;
+  /* A held die is drawn a tenth higher than it lies. */
+  top: calc(100% - var(--rail-bottom) - var(--rail-height) / 2 - 0.4 * var(--rail-die));
+  left: calc(50% + (var(--place) - 2) * (var(--rail-width) - 6px) / 5 - 0.5 * var(--rail-die));
+}
+.lounge-dice:not(.lounge-dice-slide) :is(.die-angle, .die-shadow::before, .die-body) {
+  transition: none;
+}
+
+.lounge-sign {
+  position: absolute;
+  top: var(--middle);
+  left: 50%;
+  width: calc(0.84 * var(--tray-size));
+  color: var(--soft-ink);
+  font-size: 16px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.lounge-sign strong {
+  display: block;
+  color: var(--ink);
+  font-size: min(64px, 0.15 * var(--tray-size), 1.35 * var(--tray-size) / var(--letters));
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* On the lower rim, below the lowest place of a die. */
+.lounge-line {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--spare) + var(--tray-size) - var(--rim));
+  left: 50%;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--ground-dark);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.lounge-line-big {
+  background: var(--worth);
+  color: var(--on-worth);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.lounge-tiles {
+  display: grid;
+  gap: 6px;
+}
+.lounge-upper {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lounge-lower {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lounge > .lounge-lower {
+  margin-top: -2px;
+}
+.lounge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--tile);
+  border-radius: 12px;
+  background: var(--shade);
+  line-height: 1.15;
+}
+.lounge-tile-name {
+  color: var(--soft-ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lounge-tile-points {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.15em;
+  font-size: 18px;
+}
+.lounge-tile .points {
+  font-weight: 500;
+}
+.lounge-tile :is(.points-worth, .points-none) {
+  display: block;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.lounge-tile-good {
+  background: var(--worth);
+  color: var(--on-worth);
+}
+.lounge-tile-selected {
+  background: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+  color: var(--paper);
+}
+/* Around the line of a selected tile, or nobody would see where the keyboard is. */
+.lounge-tile-selected:focus-visible {
+  outline-offset: 6px;
+}
+:is(.lounge-tile-good, .lounge-tile-selected) .lounge-tile-name {
+  color: inherit;
+}
+.lounge-bonus {
+  background: none;
+}
+.lounge-bonus .lounge-tile-points {
+  font-size: 16px;
+}
+
+.lounge-button {
+  display: flex;
+  gap: 8px;
+  height: 54px;
+  border-radius: 31px;
+  white-space: nowrap;
+}
+.lounge-button-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 31px;
+  background: linear-gradient(var(--button-top), var(--button-end));
+  color: var(--on-worth);
+  font-size: 20px;
+}
+.lounge-button b {
+  font-weight: 600;
+}
+.lounge-button-passive .lounge-button-main {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--edge);
+  color: var(--ink);
+}
+.lounge-saved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  border: 2px solid var(--edge);
+  border-radius: 31px;
+  color: var(--soft-ink);
+  font-size: 13px;
+  line-height: 1.1;
+}
+.lounge-saved b {
+  color: var(--ink);
+  font-size: 19px;
+}
+
+@media (min-height: 760px) {
+  .lounge {
+    --gap: 12px;
+    --side: 16px;
+    --tile: 56px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .lounge-pill,
+  .lounge-pills-many .lounge-pill {
+    height: 52px;
+  }
+  .lounge-pill {
+    border-radius: 26px;
+    font-size: 16px;
+  }
+  .lounge-pill b {
+    font-size: 22px;
+  }
+  .lounge-top {
+    top: calc(72px + env(safe-area-inset-top));
+  }
+  .lounge-round {
+    font-size: 21px;
+  }
+  .lounge-tile-name {
+    font-size: 14px;
+  }
+  .lounge-tile-points {
+    font-size: 20px;
+  }
+  .lounge-button {
+    height: 62px;
+  }
+  .lounge-button-main {
+    font-size: 21px;
+  }
+}
+@media (min-width: 600px) {
+  .lounge-top h1 {
+    max-width: none;
+    font-size: 20px;
+  }
+  .lounge-round span {
+    display: inline;
+  }
+}
+
+/* A laptop, or a tablet on its side: tray left, the rest right. */
+@media (min-width: 800px) and (orientation: landscape) {
+  .lounge {
+    --tile: clamp(56px, 10vh, 84px);
+    display: grid;
+    grid-template:
+      "dice ." 1fr
+      "dice top"
+      "dice pills"
+      "dice upper"
+      "dice lower"
+      "dice button"
+      "dice ." 1fr / 1fr 1.15fr;
+    gap: 14px clamp(24px, 4vw, 56px);
+    padding: 24px clamp(20px, 4vw, 56px);
+    background: radial-gradient(
+      70% 100% at 26% 42%,
+      var(--ground-light),
+      var(--paper) 75%,
+      var(--ground-dark)
+    );
+  }
+  .lounge > :is(.lounge-pills, .lounge-tiles, .lounge-button) {
+    max-width: none;
+  }
+  .lounge-area {
+    grid-area: dice;
+  }
+  .lounge-table {
+    --between: 28px;
+    --rail-most: 74px;
+    --rail-bottom: var(--spare);
+  }
+  .lounge-sign {
+    font-size: 19px;
+  }
+  .lounge-top {
+    position: static;
+    grid-area: top;
+    align-items: center;
+  }
+  .lounge-top > div {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .lounge-top h1 {
+    font-size: 24px;
+  }
+  .lounge-round {
+    font-size: 18px;
+  }
+  .lounge-pills {
+    grid-area: pills;
+  }
+  .lounge-pill {
+    height: 64px;
+    padding: 0 22px;
+    border-radius: 32px;
+    font-size: 18px;
+  }
+  .lounge-pill b {
+    font-size: 28px;
+  }
+  .lounge-pills-many {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .lounge-pills-many .lounge-pill {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    height: 46px;
+    padding: 0 clamp(8px, 4.5vw - 37px, 16px);
+    border-radius: 23px;
+    font-size: clamp(13px, 1.3vw, 16px);
+  }
+  .lounge-pills-many .lounge-pill b {
+    font-size: clamp(18px, 1.75vw, 22px);
+  }
+  .lounge-upper {
+    grid-area: upper;
+  }
+  .lounge-lower {
+    grid-area: lower;
+  }
+  .lounge-tile-name {
+    font-size: 15px;
+  }
+  .lounge-tile-points {
+    font-size: 24px;
+  }
+  .lounge-button {
+    grid-area: button;
+    height: 62px;
+  }
+}
+@media (min-width: 1000px) and (min-height: 700px) and (orientation: landscape) {
+  .lounge-upper {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lounge-tiles {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lounge-dice-slide :is(.lounge-die, .die) {
+    transition:
+      top 0.2s,
+      left 0.2s,
+      font-size 0.2s;
+  }
+  .lounge-button:not([aria-disabled="true"]):active {
+    transform: scale(0.98);
+  }
+  .lounge-sign {
+    animation: lounge-appear 0.25s ease-out;
+  }
+  .lounge-line-big {
+    animation: lounge-pop 0.5s;
+  }
+}
+@keyframes lounge-appear {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+}
+@keyframes lounge-pop {
+  from {
+    transform: translateX(-50%) scale(0.5);
+  }
+  60% {
+    transform: translateX(-50%) scale(1.5);
+  }
+}

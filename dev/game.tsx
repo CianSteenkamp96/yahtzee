@@ -4,6 +4,7 @@
  * shows that page instead of the game.
  */
 import '@fontsource-variable/geist';
+import '@fontsource-variable/outfit';
 import { render } from 'preact';
 import type { Action, Dice } from '../src/game/index.ts';
 import { play, ROWS } from '../src/game/index.ts';
@@ -46,6 +47,8 @@ const named: Seat[] = [
   { kind: 'bot', name: 'Wilhelmina W', level: 'hard' },
   { kind: 'person', name: 'Anna' },
 ];
+/** Cut short, these would be the same. */
+const alike = [...'ABCDEF'].map((last): Seat => ({ kind: 'person', name: `Wilhelmina ${last}` }));
 const widest = named.map((seat): Seat => ({ ...seat, name: 'W'.repeat(12) }));
 const { chance: _, ...allButChance } = full();
 const lastTurn = player(allButChance);
@@ -71,6 +74,9 @@ const CASES: Record<string, View> = {
     you: 3,
   },
   'six-names-pass': viewOf({ seats: named, players: half }),
+  'six-alike': viewOf({ seats: alike, players: half, ...turn }),
+  'three-alike': viewOf({ seats: alike.slice(0, 3), players: half.slice(0, 3), ...turn }),
+  'two-alike': viewOf({ seats: alike.slice(0, 2), players: half.slice(0, 2), ...turn }),
   'widest-names': viewOf({ seats: widest, players: half }),
   'six-names-bot': viewOf({ seats: named, players: half, seat: 4 }),
   'six-names-end': viewOf({
@@ -120,9 +126,14 @@ const CASES: Record<string, View> = {
   }),
 };
 
+const wanted = new URLSearchParams(location.search);
+
 /** What was asked of the session, and which games were started. For tests. */
 const asked: unknown[] = [];
 Object.assign(window, { asked });
+
+/** How long a throw takes, in milliseconds. */
+const THROW = wanted.has('slow') ? 3000 : 900;
 
 /** Plays by the rules without waits or storage, and every die falls on 5. Bots only roll when they hurry. */
 function simple(first: View): Session {
@@ -141,7 +152,7 @@ function simple(first: View): Session {
     const canAct = state.turn !== null && now.seats[state.turn.seat]?.kind === 'person';
     const step = { seat: before.turn.seat, action, before, after: state };
     tell({ state, rolling, hurrying, canAct: canAct && !rolling }, step);
-    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : 900);
+    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : THROW);
     return { ok: true };
   }
   return {
@@ -167,9 +178,8 @@ function simple(first: View): Session {
 
 /**
  * `?open=broken&start=no-storage` gives these answers, one after the other, and then it works. With
- * `slow` a start waits until a test calls `answer()`.
+ * `slow` a start waits until a test calls `answer()`, and a throw takes long.
  */
-const wanted = new URLSearchParams(location.search);
 const opens = wanted.getAll('open');
 const starts = wanted.getAll('start');
 const found = CASES[wanted.get('case') ?? ''];
@@ -194,18 +204,23 @@ const List = () => (
   <ul>
     {Object.keys(CASES).map((name) => (
       <li key={name}>
-        {Object.entries(THEMES)
-          .filter(([, { look }]) => look === 'studio')
-          .map(([theme]) => (
-            <a key={theme} href={`?case=${name}&theme=${theme}`}>
-              {name} {theme},{' '}
-            </a>
-          ))}
+        {Object.keys(THEMES).map((theme) => (
+          <a key={theme} href={`?case=${name}&theme=${theme}`}>
+            {name} {theme},{' '}
+          </a>
+        ))}
       </li>
     ))}
   </ul>
 );
 
+/** Another `id` gives the dice other places in the tray. `name` is for everyone. */
+if (found && wanted.has('id')) Object.assign(found, { id: wanted.get('id') });
+if (found && wanted.has('name')) {
+  Object.assign(found, {
+    seats: found.seats.map((seat) => ({ ...seat, name: wanted.get('name') })),
+  });
+}
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
 const settings = { ...DEFAULT_SETTINGS, theme, oneTap: wanted.has('oneTap') };
 const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');

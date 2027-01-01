@@ -248,19 +248,7 @@
 .studio-rolls {
   display: flex;
   align-items: center;
-  gap: 5px;
-}
-.studio-rolls i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.studio-rolls .studio-roll-used {
-  opacity: 0.28;
-}
-.studio-saved {
-  margin-left: 8px;
+  gap: 13px;
 }
 
 @media (min-height: 760px) {

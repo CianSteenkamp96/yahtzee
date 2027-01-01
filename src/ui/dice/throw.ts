@@ -37,11 +37,12 @@ const RISE = 'cubic-bezier(.2, .6, .5, 1)';
 
 /**
  * Makes up a path: a die falls, bounces, rolls over onto a face and comes to rest. It rolls in the
- * direction in which it travels, like a real one. `random` only makes throws look different.
+ * direction in which it travels, like a real one. `random` only makes throws look different. `side` is
+ * where it comes from, and is the same for all dice of a throw. It hits the table close to its
+ * resting place, so that dice do not land on each other.
  */
-export function planMove(random: () => number): Move {
+export function planMove(random: () => number, side: 1 | -1): Move {
   const between = (low: number, high: number) => low + (high - low) * random();
-  const side = random() < 0.5 ? -1 : 1;
   const x = side * between(0.7, 1.3);
   const y = -between(0.2, 0.5);
   const spin = side * between(-35, 70);
@@ -63,11 +64,18 @@ export function planMove(random: () => number): Move {
         turn: [spin * 2, turnX + between(200, 380), turnY + side * between(200, 380)],
         easing: FALL,
       },
-      { at: firstHit, x: x * 0.4, y: y * 0.4, height: 0, turn: [spin, turnX, turnY], easing: RISE },
+      {
+        at: firstHit,
+        x: x * 0.15,
+        y: y * 0.15,
+        height: 0,
+        turn: [spin, turnX, turnY],
+        easing: RISE,
+      },
       {
         at: (firstHit + secondHit) / 2,
-        x: x * 0.18,
-        y: y * 0.18,
+        x: x * 0.07,
+        y: y * 0.07,
         height: bounce,
         turn: [spin * 0.45, lastX * 0.75, lastY * 0.75],
         easing: FALL,

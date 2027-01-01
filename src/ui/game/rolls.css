@@ -1,0 +1,13 @@
+.rolls {
+  display: flex;
+  gap: 5px;
+}
+.rolls i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rolls .rolls-used {
+  opacity: 0.28;
+}
