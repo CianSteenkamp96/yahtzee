@@ -21,11 +21,16 @@ body {
   font: inherit;
 }
 
-/* One stacking context for all five dice: see decision 0007. */
+/* One stacking context for all five dice: see decision 0008. */
 .row,
 .tray,
 .all {
   isolation: isolate;
+}
+/* A die in flight must not make the page wider. */
+.row,
+.around {
+  overflow-x: clip;
 }
 .row {
   display: flex;
