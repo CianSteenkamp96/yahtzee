@@ -12,7 +12,7 @@ Two looks show the same game. We do not want to fix every mistake twice.
 - **Passing the phone costs no tap.** The sign says to whom, and that person's first tap is the roll. There is nothing to hide in Yahtzee.
 - **Who is "you" does not change what the screen says.** Only who plays without other people is called "You": in sentences, and as a name if none was typed. See [0010](0010-menus.md).
 - **The screens fill the window and never scroll**, from 360 x 640. Dice take the room that is left. From 800 px wide and wider than high, the dice are on
-  the left. In Lounge the page scrolls when the bars of a phone take so much that a die would get under 44 px. In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
+  the left. In Lounge the page scrolls when the bars of a phone or larger letters take so much that a die would get under 44 px. In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
 
 ## Where dice lie in Lounge
 
