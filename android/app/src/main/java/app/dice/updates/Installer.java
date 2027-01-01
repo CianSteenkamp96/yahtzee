@@ -20,6 +20,7 @@ import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.content.pm.PackageInfoCompat;
@@ -51,17 +52,18 @@ final class Installer {
         List<PublicKey> keys = new ArrayList<>();
         try {
             CertificateFactory certificates = CertificateFactory.getInstance("X.509");
-            for (Signature each : now(own())) {
+            for (Signature each : now(own(flags()))) {
                 keys.add(certificates.generateCertificate(new ByteArrayInputStream(each.toByteArray())).getPublicKey());
             }
-        } catch (CertificateException problem) {
-            throw new IllegalStateException(problem);
+        } catch (CertificateException | RuntimeException problem) {
+            // The app opens without them, and the update key still works.
+            Log.w("Updates", problem);
         }
         return keys;
     }
 
     long version() {
-        return PackageInfoCompat.getLongVersionCode(own());
+        return PackageInfoCompat.getLongVersionCode(own(0));
     }
 
     /** Android checks this again. We do it first, so that nobody gets a question about a wrong app. */
@@ -72,7 +74,7 @@ final class Installer {
         long code = PackageInfoCompat.getLongVersionCode(info);
         if (code != version || code <= version()) throw new Refused("Another version: " + code);
         // A new key is fine when the old one vouches for it.
-        if (!ever(info).containsAll(now(own()))) throw new Refused("Another key");
+        if (!ever(info).containsAll(now(own(flags())))) throw new Refused("Another key");
     }
 
     boolean isAllowed() {
@@ -104,8 +106,9 @@ final class Installer {
                 @Override
                 public void onReceive(Context context, Intent answer) {
                     int status = answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-                    if (status == STATUS_PENDING_USER_ACTION) {
-                        screen.startActivity(IntentCompat.getParcelableExtra(answer, Intent.EXTRA_INTENT, Intent.class));
+                    Intent question = IntentCompat.getParcelableExtra(answer, Intent.EXTRA_INTENT, Intent.class);
+                    if (status == STATUS_PENDING_USER_ACTION && question != null) {
+                        screen.startActivity(question);
                         return;
                     }
                     app.unregisterReceiver(this);
@@ -126,15 +129,15 @@ final class Installer {
     /** One of the words in `src/platform/android-updates.ts`. */
     private static String nameOf(int status) {
         return switch (status) {
-            case STATUS_FAILURE_ABORTED -> "no";
-            case STATUS_FAILURE_STORAGE -> "space";
+            case STATUS_FAILURE_ABORTED -> "declined";
+            case STATUS_FAILURE_STORAGE -> "full";
             default -> "not-installed";
         };
     }
 
-    private PackageInfo own() {
+    private PackageInfo own(int flags) {
         try {
-            return app.getPackageManager().getPackageInfo(app.getPackageName(), flags());
+            return app.getPackageManager().getPackageInfo(app.getPackageName(), flags);
         } catch (PackageManager.NameNotFoundException problem) {
             throw new IllegalStateException(problem);
         }

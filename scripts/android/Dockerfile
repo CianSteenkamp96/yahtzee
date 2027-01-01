@@ -35,3 +35,11 @@ RUN set -e; cd /tmp; image="$ANDROID_HOME/system-images/android-37.0/default"; m
     unzip -q x86_64-37.0_r06.zip -d "$image"; rm -rf /tmp/*
 COPY start-emulator.sh /usr/local/bin/start-emulator
 ENV PATH=$PATH:/opt/android/platform-tools:/opt/android/emulator ANDROID_SDK_ROOT=/opt/android ANDROID_AVD_HOME=/home/app/avd
+
+# The same with an older Android, see phone.sh.
+FROM emulator AS older
+ARG API FILE SUM
+ADD --checksum=sha256:$SUM https://dl.google.com/android/repository/sys-img/android/$FILE /tmp/
+RUN set -e; image="$ANDROID_HOME/system-images/android-$API/default"; mkdir -p "$image"; \
+    unzip -q "/tmp/$FILE" -d "$image"; rm -rf /tmp/*
+ENV ANDROID_API=$API

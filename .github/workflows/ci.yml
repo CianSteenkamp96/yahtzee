@@ -52,25 +52,33 @@ jobs:
         with: { name: test-results, path: test-results, retention-days: 7 }
 
   android:
-    name: Android app
+    name: ${{ matrix.name }}
     # Builds and runs code of a pull request, also of a stranger. So it has no secrets, no key and nothing it can write to.
     # Not while the web app goes online: it is not part of that, and what it runs comes from many places.
     if: ${{ !inputs.keep-app }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: # side by side, each with its own phone
+        include:
+          - { name: Android app, tests: app.spec apk.spec }
+          - { name: Android updates, tests: updates.spec }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the phone in the background # if this fails, "Start a phone" does it again and says why
+        run: nohup docker build --quiet --tag yahtzee-android-emulator --target emulator scripts/android >/dev/null 2>&1 &
       - run: npm run android
       - name: Start a phone
         run: scripts/android/phone.sh || scripts/android/phone.sh # only this may be tried twice
-      - run: npm run test:android
+      - run: npm run test:android -- ${{ matrix.tests }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: android-test-results, path: test-results, retention-days: 7 }
+        with: { name: '${{ matrix.name }} test results', path: test-results, retention-days: 7 }
 
   safety:
     name: Secrets and dependencies

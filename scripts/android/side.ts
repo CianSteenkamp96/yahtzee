@@ -4,17 +4,18 @@
  *   node scripts/android/side.ts          every phone gets a new APK
  *   node scripts/android/side.ts --same   the page does not notice the change, so phones may keep what they have
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 type Side = { readonly side: number; readonly fingerprint: string };
 
 const ROOT = join(import.meta.dirname, '../..');
 const FILE = join(ROOT, 'android/side.json');
-/** What is made, what only a test uses, and the list of hashes, which also changes for the tools. */
+/** What only a test uses, and the list of hashes, which also changes for the tools. */
 const LEFT_OUT =
-  /^android\/(build|\.gradle|app\/build|app\/src\/(test|trial)|side\.json|gradle\/verification-metadata\.xml)(\/|$)/;
+  /^android\/(app\/src\/(test|trial)\/|side\.json$|gradle\/verification-metadata\.xml$)/;
 
 /** One line for all of the code and settings of the Android side. */
 export function fingerprintOf(files: ReadonlyMap<string, string | Buffer>): string {
@@ -26,18 +27,21 @@ export function fingerprintOf(files: ReadonlyMap<string, string | Buffer>): stri
 }
 
 /** What is written down, and what the fingerprint is now. */
-export function readSide(): { written: Side; fingerprint: string } {
+export function readSide(): { written: Side; fingerprint: string; names: string[] } {
+  // Git knows what is ours, and leaves out what is made or belongs to one computer.
+  const list = ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'android'];
+  const names = execFileSync('git', list, { cwd: ROOT, encoding: 'utf8' }).split('\0');
   const files = new Map<string, string | Buffer>();
-  for (const entry of globSync('android/**/*', { cwd: ROOT, withFileTypes: true })) {
-    const path = join(entry.parentPath, entry.name);
-    const name = path.slice(ROOT.length + 1);
-    if (entry.isFile() && !LEFT_OUT.test(name)) files.set(name, readFileSync(path));
+  for (const name of names) {
+    const path = join(ROOT, name);
+    if (name && !LEFT_OUT.test(name) && existsSync(path)) files.set(name, readFileSync(path));
   }
   const { dependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  files.set('Capacitor', dependencies['@capacitor/android']);
+  for (const name of ['@capacitor/android', '@capacitor/core']) files.set(name, dependencies[name]);
   return {
     written: JSON.parse(readFileSync(FILE, 'utf8')),
     fingerprint: fingerprintOf(files),
+    names: [...files.keys()],
   };
 }
 

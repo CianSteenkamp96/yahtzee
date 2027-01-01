@@ -7,7 +7,7 @@ The first time needs the owner's yes: see the issue "Put the web app online for 
 **Before the key goes in,** set this up on GitHub. No file here can do it, and nothing warns when it is missing:
 
 - The environment `web` exists, and only the branch `main` may use it. Look at this also when it is there already: GitHub makes one without any rule when the workflow runs before it exists.
-- `main` takes changes only through a pull request with passed checks, also from administrators.
+- `main` takes changes only through a pull request with five passed checks, also from administrators: "Lint, types, unit tests and build", "Browser tests", "Android app", "Android updates" and "Secrets and dependencies". A new check does not count until it is added there.
 - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are secrets of that environment, never of the repository. Every workflow on every branch here could read those.
 
 **Each time:**

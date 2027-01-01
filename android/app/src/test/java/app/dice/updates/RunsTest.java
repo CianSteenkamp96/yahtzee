@@ -26,6 +26,7 @@ public class RunsTest {
     private File root;
     private Folders folders;
     private boolean isFull;
+    private int problems;
     private Runs app;
 
     @Before
@@ -37,7 +38,7 @@ public class RunsTest {
 
     /** The app after Android started it from nothing. */
     private Runs process(int apk) {
-        return new Runs(folders, apk, this::page);
+        return new Runs(folders, apk, this::page, problem -> problems++);
     }
 
     private void page(File target) throws IOException {
@@ -199,6 +200,11 @@ public class RunsTest {
         // Something in the way, so that the memory cannot be written.
         assertTrue(new File(root, "new-memory/in-the-way").mkdirs());
         assertEquals(OLD, app.start(true).version());
+        // And it did not fail either.
+        assertTrue(new File(root, "new-memory/in-the-way").delete() && new File(root, "new-memory").delete());
+        app.searched(1);
+        process(OLD);
+        assertEquals(0, folders.memory().failuresOf(NEW));
     }
 
     @Test
@@ -239,5 +245,129 @@ public class RunsTest {
         app = process(OLD);
         assertEquals(NEW, app.start(true).version());
         assertFalse(app.isOnTrial());
+    }
+
+    @Test
+    public void aFalseVersionOnTheScreenCannotTakeTheRepairAway() throws IOException {
+        int stolen = 999_000_000;
+        app.start(true);
+        app.answered(name(OLD), "ready");
+        download(stolen);
+        app = process(OLD);
+        assertEquals(stolen, app.start(true).version());
+        app.answered(name(stolen), "ready");
+
+        // While it is on the screen, the app key puts it right.
+        folders.distrustFrom(REPAIR);
+        folders.add(REPAIR, true, this::page);
+        List<Folder> right = List.of(new Folder(REPAIR, false, false));
+        assertEquals(right, folders.all());
+        for (int time = 0; time < 3; time++) {
+            app.resumed();
+            app.answered(name(stolen), "ready");
+            app.paused(1);
+            app.answered(name(stolen), "none");
+            assertEquals(right, folders.all());
+        }
+        assertEquals(REPAIR, app.next());
+        assertEquals(REPAIR, process(OLD).start(true).version());
+    }
+
+    @Test
+    public void aPageThatSaysItAtOddMomentsChangesOnlyTheVersionThatWeStarted() throws IOException {
+        app.answered(name(OLD), "ready");
+        assertEquals(List.of(), folders.all());
+        oldWorksAndNewIsThere();
+        List<Folder> before = folders.all();
+        app.start(true);
+        for (String other : new String[] { name(OLD), name(REPAIR), "", "x", "2.0.1.0" }) assertFalse(app.answered(other, "ready"));
+        assertEquals(before, folders.all());
+        assertTrue(app.fail());
+        // The page that failed is still there for a moment.
+        assertFalse(app.answered(name(NEW), "ready"));
+        app.start(false);
+        assertFalse(app.answered(name(NEW), "ready"));
+        assertEquals(before, folders.all());
+        assertEquals(1, folders.memory().failuresOf(NEW));
+    }
+
+    @Test
+    public void oneTimeThatTheStorageDoesNotWorkSaysNothingAboutTheNextVersion() throws IOException {
+        app.start(true);
+        app.answered(name(OLD), "ready");
+        app.answered(name(OLD), "no-storage");
+        assertEquals(2, folders.memory().worth());
+        // When it opens like that, it is broken.
+        app = process(OLD);
+        app.start(true);
+        app.answered(name(OLD), "no-storage");
+        assertEquals(0, folders.memory().worth());
+        app.answered(name(OLD), "ready");
+        assertEquals(2, folders.memory().worth());
+        app.start(true);
+        app.answered(name(OLD), "no-storage");
+        assertEquals(0, folders.memory().worth());
+    }
+
+    @Test
+    public void aRepairHasAllItsTime() throws IOException {
+        oldWorksAndNewIsThere();
+        app.start(true);
+        app.resumed();
+        app.paused(29_000);
+        download(REPAIR);
+        app = process(OLD);
+        assertEquals(REPAIR, app.start(true).version());
+        assertEquals(Runs.TIME, app.resumed());
+    }
+
+    @Test
+    public void whatWasCutOffGoesAtTheStart() throws IOException {
+        assertTrue(new File(root, "new-7/web").mkdirs());
+        process(OLD);
+        assertFalse(new File(root, "new-7").exists());
+    }
+
+    @Test
+    public void whateverIsWrongTheAppOpensWithTheFilesInTheApk() {
+        folders = new Folders(root) {
+            @Override
+            List<Folder> all() {
+                throw new IllegalStateException();
+            }
+
+            @Override
+            Memory memory() {
+                throw new IllegalStateException();
+            }
+
+            @Override
+            boolean remember(Memory memory) {
+                throw new IllegalStateException();
+            }
+        };
+        app = process(OLD);
+        Choice.Run run = app.start(true);
+        assertEquals(OLD, run.version());
+        assertTrue(run.isApk());
+        assertEquals(Runs.NEVER, app.resumed());
+        assertFalse(app.answered(name(OLD), "ready"));
+        app.searched(5);
+        assertEquals(5, app.searched());
+        assertEquals(0, app.next());
+        assertFalse(app.fail());
+        assertTrue(problems > 2);
+    }
+
+    @Test
+    public void anUnreadableMemoryOrFolderStopsNothing() throws IOException {
+        oldWorksAndNewIsThere();
+        assertTrue(new File(root, "memory").setReadable(false));
+        assertTrue(new File(root, "" + NEW).setExecutable(false));
+        app = process(OLD);
+        assertEquals(OLD, app.start(true).version());
+        download(REPAIR);
+        assertEquals(REPAIR, process(OLD).start(true).version());
+        assertTrue(new File(root, "" + NEW).setExecutable(true));
     }
 }

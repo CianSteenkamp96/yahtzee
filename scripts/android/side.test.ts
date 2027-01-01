@@ -1,3 +1,4 @@
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { fingerprintOf, readSide } from './side.ts';
 
@@ -21,4 +22,22 @@ test('every change of a file, its name or its place gives another fingerprint', 
     { 'a.java': 'two', 'b.java': 'one' },
   ];
   for (const other of changed) expect(of(other)).not.toBe(now);
+});
+
+test('only our own code and settings count, and both parts of Capacitor', () => {
+  // As Android Studio makes it, with a place on that computer.
+  const own = new URL('../../android/local.properties', import.meta.url);
+  const isThere = existsSync(own);
+  if (!isThere) writeFileSync(own, 'sdk.dir=/somewhere\n');
+  try {
+    const { names } = readSide();
+    expect(names).toContain('@capacitor/core');
+    expect(names).toContain('@capacitor/android');
+    expect(names).toContain('android/app/src/main/AndroidManifest.xml');
+    const strange =
+      /local\.properties|\/build\/|src\/(test|trial)\/|side\.json|verification-metadata/;
+    expect(names.filter((name) => strange.test(name))).toEqual([]);
+  } finally {
+    if (!isThere) rmSync(own);
+  }
 });

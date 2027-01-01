@@ -111,15 +111,40 @@ async function expectVersion(page: Page, version: string) {
   await expect(page.getByText(`Version ${version}`, { exact: false }).first()).toBeVisible();
   await toStart(page);
 }
-/** Asks for a new version, and waits for what it says. */
-async function look(page: Page, answer: string | RegExp) {
+/** Asks for a new version, and waits for the answer to this and not to something before. `asked`: what it wants from the site. */
+async function search(page: Page, answer: string, asked: string[] = ['latest', 'web']) {
   await about(page);
+  const news = page.locator('.new-version [role=status]');
+  await news.evaluate((element) => {
+    const said: (string | null)[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => said.push(element.textContent)).observe(element, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  site.asked();
   await page.getByRole('button', { name: 'Look for a new version' }).click();
-  await expect(page.getByText(answer)).toBeVisible();
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  await expect.poll(said).toEqual(['Looking…', expect.stringContaining(answer)]);
+  expect(site.asked()).toEqual(asked);
   await toStart(page);
 }
 async function again() {
   phone.kill(id);
+  return phone.openApp(id);
+}
+/** Waits until Android installed this version, and opens it. */
+async function installed(version: string) {
+  await expect.poll(() => phone.versionCode(id), { timeout: 60_000 }).toBe(codeOf(version));
+  // Android 14 is not ready then: it ends the app once more, or a tap on the icon does nothing yet.
+  await expect
+    .poll(() => {
+      phone.start(id);
+      return phone.hasPage(id);
+    })
+    .toBe(true);
   return phone.openApp(id);
 }
 const news = 'There is a new version.';
@@ -163,9 +188,9 @@ test('it finds a new version by itself and uses it after a restart, never in a g
   expect(await kept(page)).toEqual(then);
 
   // The button uses it at once.
-  await look(page, 'You have the newest version.');
+  await search(page, 'You have the newest version.', ['latest']);
   site.publish({ more: 2 });
-  await look(page, `Version ${later(2)} is here. You can use it from the start.`);
+  await search(page, `Version ${later(2)} is here. You can use it from the start.`);
   await page.getByRole('button', { name: 'Restart now' }).click();
   page = await phone.pageOf(id);
   await expectVersion(page, later(2));
@@ -178,7 +203,11 @@ test('a new Android side comes through the question of Android itself, and "No" 
   phone.kill(id);
   site.publish({ more: 5, apk: NEWER });
   page = await phone.openApp(id);
-  await expect(page.getByText(/^There is a new version. Android first asks/)).toBeVisible();
+  await expect(page.getByText(/^There is a new version. First let this app/)).toBeVisible();
+  await page.getByRole('button', { name: 'Allow updates' }).click();
+  // Someone who does not want that can come back later.
+  await expect.poll(() => phone.isInFront(id)).toBe(false);
+  phone.pressBack();
   await page.getByRole('button', { name: 'Allow updates' }).click();
   await phone.tap();
   phone.pressBack();
@@ -190,11 +219,10 @@ test('a new Android side comes through the question of Android itself, and "No" 
   expect(phone.versionCode(id)).toBe(codeOf(later(0)));
   await page.getByRole('button', { name: 'Update', exact: true }).click();
   await phone.tap('Update');
-  await expect.poll(() => phone.versionCode(id), { timeout: 60_000 }).toBe(codeOf(later(5)));
-  page = await phone.openApp(id);
+  page = await installed(later(5));
   await expectVersion(page, later(5));
   expect(await kept(page)).toEqual(before);
-  await look(page, 'You have the newest version.');
+  await search(page, 'You have the newest version.', ['latest']);
 });
 
 const codeOf = (version: string) =>
@@ -206,35 +234,35 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   const notRight = 'The new version is not right';
   const notThere = 'Could not look.';
 
-  await look(page, notThere);
+  await search(page, notThere, ['latest']);
   site.publish({ more: 1, key: 'other' });
-  await look(page, notRight);
+  await search(page, notRight, ['latest']);
   site.publish({ more: 1, isSpoiled: true });
-  await look(page, notRight);
+  await search(page, notRight);
   site.publish({ more: 5, apk: 'newer/other-key.apk' });
-  await look(page, notRight);
+  await search(page, notRight, ['latest', 'apk']);
   // Our file, but another version than the list says.
   site.publish({ more: 4, apk: NEWER });
-  await look(page, notRight);
+  await search(page, notRight, ['latest', 'apk']);
   for (const more of [0, -1]) {
     site.publish({ more });
-    await look(page, 'You have the newest version.');
+    await search(page, 'You have the newest version.', ['latest']);
   }
 
   site.publish({ more: 1 });
   site.setSite('cut', true);
-  await look(page, notThere);
+  await search(page, notThere);
   site.setSite('cut', false);
   site.setSite('elsewhere', true);
-  await look(page, notThere);
+  await search(page, notThere, ['latest']);
   site.setSite('elsewhere', false);
   site.connect(false);
   // Afresh, because the connection of just now is still open.
   page = await again();
-  await look(page, notThere);
+  await search(page, notThere, []);
   site.connect();
   phone.setDate('010100002001');
-  await look(page, notThere);
+  await search(page, notThere, []);
   phone.resetDate();
 
   await expect(page.getByText(news)).toBeHidden();
@@ -243,7 +271,7 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   expect(await kept(page)).toEqual(before);
   // With the lost update key replaced by the one of the app, it still comes in.
   site.publish({ more: 1, key: 'app' });
-  await look(page, `Version ${later(1)} is here.`);
+  await search(page, `Version ${later(1)} is here.`);
   page = await again();
   await expectVersion(page, later(1));
   expect(await kept(page)).toEqual(before);
@@ -253,7 +281,7 @@ test('a version that never starts goes back by itself, and a repair comes in wit
   let page = await phone.openApp(id);
   const before = await play(page);
   site.publish({ more: 1, fault: 'never starts' });
-  await look(page, `Version ${later(1)} is here.`);
+  await search(page, `Version ${later(1)} is here.`);
   phone.kill(id);
   for (let times = 0; times < 2; times++) {
     phone.start(id);
@@ -267,7 +295,7 @@ test('a version that never starts goes back by itself, and a repair comes in wit
 
   // Nothing in the broken version helps: Java looks by itself.
   site.publish({ more: 2 });
-  await look(page, `Version ${later(2)} is here.`);
+  await search(page, `Version ${later(2)} is here.`);
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);
@@ -277,7 +305,7 @@ test('a version that stops the app goes back after two times, and one whose page
   let page = await phone.openApp(id);
   const before = await play(page);
   site.publish({ more: 1, fault: 'never starts' });
-  await look(page, `Version ${later(1)} is here.`);
+  await search(page, `Version ${later(1)} is here.`);
   for (let times = 0; times < 2; times++) {
     phone.kill(id);
     phone.start(id);
@@ -289,11 +317,11 @@ test('a version that stops the app goes back after two times, and one whose page
   expect(await kept(page)).toEqual(before);
 
   site.publish({ more: 2, fault: 'never starts' });
-  await look(page, `Version ${later(2)} is here.`);
+  await search(page, `Version ${later(2)} is here.`);
   phone.kill(id);
   phone.start(id);
   await expect.poll(() => phone.hasPage(id)).toBe(true);
-  phone.crashPage();
+  await phone.crashPage();
   // Long before the 30 seconds are over.
   const failure = `failed.${codeOf(later(2))}=1`;
   await expect.poll(() => phone.memoryOf(id), { timeout: 10_000 }).toContain(failure);
@@ -306,7 +334,7 @@ test('a game that a newer version saved before it failed stays, and its repair o
   let page = await phone.openApp(id);
   const before = await play(page);
   site.publish({ more: 1, fault: 'new games' });
-  await look(page, `Version ${later(1)} is here.`);
+  await search(page, `Version ${later(1)} is here.`);
   phone.kill(id);
   phone.start(id);
   page = await wentBack(later(1));
@@ -315,7 +343,7 @@ test('a game that a newer version saved before it failed stays, and its repair o
   expect(await kept(page)).toEqual({ ...before, game: { ...before.game, version: 2 } });
 
   site.publish({ more: 2, fault: 'knows new games' });
-  await look(page, `Version ${later(2)} is here.`);
+  await search(page, `Version ${later(2)} is here.`);
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);
@@ -328,7 +356,7 @@ test('an APK put on top by hand keeps everything, and goes back when its page do
   const before = await play(page);
   // The files of a later version than the APK that someone finds somewhere.
   site.publish({ more: 9 });
-  await look(page, `Version ${later(9)} is here.`);
+  await search(page, `Version ${later(9)} is here.`);
   page = await again();
   await expectVersion(page, later(9));
   phone.installOnTop(join(TRIALS, NEWER));
@@ -345,26 +373,70 @@ test('an APK put on top by hand keeps everything, and goes back when its page do
   page = await wentBack(later(5));
   await expectVersion(page, later(0));
   expect(await kept(page)).toEqual(other);
+  // The same version, but a good one.
   phone.installOnTop(join(TRIALS, NEWER));
+  page = await phone.openApp(id);
+  await expectVersion(page, later(5));
+  expect(await kept(page)).toEqual(other);
 });
 
-test('a phone whose storage does not work still gets a new version, and then its repair', async () => {
-  site.publish({ more: 1, fault: 'no storage' });
+test('after the update key was stolen, an APK with the app key takes the false version away', async () => {
   let page = await phone.openApp(id);
   const before = await play(page);
-  await expect(page.getByText(news)).toBeVisible();
-  // Something on the phone broke, so the version that worked says so too.
-  await page.addInitScript(() => {
-    IDBFactory.prototype.open = () => {
-      throw new Error('No storage');
-    };
-  });
-  await page.reload();
-  await expect(page.getByText('Cannot save')).toBeVisible();
-  phone.kill(id);
+  site.publish({ more: 900 });
+  await search(page, `Version ${later(900)} is here.`);
+  page = await again();
+  await expectVersion(page, later(900));
+
+  site.publish({ more: 5, apk: NEWER, key: 'app' });
+  await search(page, 'You have the newest version.', ['latest']);
+  site.publish({ more: 5, apk: NEWER, key: 'app', isReset: true });
+  await search(page, `Version ${later(5)} is here.`, ['latest', 'apk']);
+  page = await again();
+  await expectVersion(page, later(0));
+  await page.getByRole('button', { name: 'Allow updates' }).click();
+  await phone.tap();
+  phone.pressBack();
   page = await phone.openApp(id);
-  await expect(page.getByText('Cannot save')).toBeVisible();
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await phone.tap('Update');
+  page = await installed(later(5));
+  await expectVersion(page, later(5));
+  expect(await kept(page)).toEqual(before);
+});
+
+test('when the folder with versions cannot be read, the app opens and still gets a new one', async () => {
+  let page = await phone.openApp(id);
+  const before = await play(page);
+  const versions = `/data/user/0/${id}/no_backup/versions`;
+  phone.kill(id);
+  phone.shell(
+    `su 0 sh -c 'echo nonsense > ${versions}/memory; chmod 000 ${versions}/* ${versions}'`,
+  );
+  page = await phone.openApp(id);
+  await expectVersion(page, later(0));
+  site.publish({ more: 1 });
+  await search(page, `Version ${later(1)} is here.`);
+  page = await again();
+  await expectVersion(page, later(1));
+  expect(await kept(page)).toEqual(before);
+});
+
+test('a phone whose storage does not work still gets a new version, and keeps its games', async () => {
+  let page = await phone.openApp(id);
+  const before = await play(page);
+  phone.kill(id);
+  const games = `$(su 0 find /data/user/0/${id} -type d -name IndexedDB)`;
+  phone.shell(`su 0 chmod 000 ${games}`);
+
+  site.publish({ more: 1 });
+  page = await phone.openApp(id);
+  await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
+  await page.getByRole('button', { name: 'Restart now' }).click();
+  // Also this version cannot save, but that is nothing new.
   await expect.poll(() => phone.versionsOf(id)).toEqual([`${codeOf(later(1))}`]);
+  page = await phone.pageOf(id);
+  await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
 
   // Nobody can look by hand there. After six hours the app does it.
   site.publish({ more: 2 });
@@ -372,6 +444,7 @@ test('a phone whose storage does not work still gets a new version, and then its
   page = await again();
   await expect.poll(() => phone.versionsOf(id)).toContain(`${codeOf(later(2))}`);
   phone.resetDate();
+  phone.shell(`su 0 chmod 700 ${games}`);
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);

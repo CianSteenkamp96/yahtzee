@@ -217,7 +217,7 @@ test('a page that crashes comes back with its game', async () => {
   await startWith(page, {});
   await roll(page, 6, 6, 6, 5, 5);
   await expect(button(page, 'Full house, worth 25')).toBeVisible();
-  phone.crashPage();
+  await phone.crashPage();
   page = await phone.pageOf(id);
   await page.getByRole('button', { name: /^Go on/ }).click();
   await expect(button(page, 'Full house, worth 25')).toBeVisible();
@@ -228,9 +228,9 @@ test('a page that crashes again at once does not go round for ever', async () =>
   await startWith(page, {});
   await roll(page, 6, 6, 6, 5, 5);
   await expect(button(page, 'Full house, worth 25')).toBeVisible();
-  phone.crashPage();
+  await phone.crashPage();
   await phone.pageOf(id);
-  phone.crashPage();
+  await phone.crashPage();
   await expect.poll(() => phone.isRunning(id)).toBe(false);
 
   page = await phone.openApp(id);

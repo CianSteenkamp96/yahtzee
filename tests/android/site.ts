@@ -41,7 +41,14 @@ export async function openSite() {
 export const connect = (isOn = true) =>
   void (isOn ? adb('reverse', 'tcp:8443', 'tcp:8443') : adb('reverse', '--remove-all'));
 /** Nobody put a new version there. */
-export const clearSite = () => void sh('rm -rf /tmp/site && mkdir /tmp/site');
+export const clearSite = () =>
+  void sh('rm -rf /tmp/site && mkdir /tmp/site && touch /tmp/site-asked');
+/** What the app asked for since the last time, such as `latest` and `web`. */
+export const asked = () =>
+  sh('cat /tmp/site-asked; : > /tmp/site-asked')
+    .split('\n')
+    .filter(Boolean)
+    .map((name) => name.replace(/-.*/, ''));
 /** See Site.java. */
 export const setSite = (word: 'cut' | 'elsewhere', isSo: boolean) =>
   void sh(isSo ? `touch /tmp/site/${word}` : `rm -f /tmp/site/${word}`);
@@ -69,8 +76,6 @@ export const FAULTS = {
       read.onsuccess = () => read.result && store.put({ ...read.result, version: 1 }, 'game');
       change.oncomplete = () => { request.result.close(); START(); };
     };`,
-  /** The storage of the phone does not work. */
-  'no storage': `IDBFactory.prototype.open = () => { throw new Error('No storage'); }; START();`,
 } as const;
 export type Fault = keyof typeof FAULTS;
 
@@ -120,12 +125,21 @@ type Release = {
   /** An APK, for when the Android side has to change too. */
   apk?: string;
   key?: 'update' | 'app' | 'other';
+  /** Says that the update key was stolen. */
+  isReset?: boolean;
   /** Changes one byte of the file after signing. */
   isSpoiled?: boolean;
 };
 
 /** Puts a version on the site. Gives its name. */
-export function publish({ more, fault = 'none', apk, key = 'update', isSpoiled }: Release): string {
+export function publish({
+  more,
+  fault = 'none',
+  apk,
+  key = 'update',
+  isReset,
+  isSpoiled,
+}: Release): string {
   const version = later(more);
   const side = JSON.parse(readFileSync('android/side.json', 'utf8')).side + (apk ? 1 : 0);
   const files = {
@@ -144,6 +158,7 @@ export function publish({ more, fault = 'none', apk, key = 'update', isSpoiled }
     'android=26',
     lineOf('web'),
     lineOf('apk'),
+    ...(isReset ? ['reset=yes'] : []),
     '',
   ].join('\n');
   const taken = files[apk ? 'apk' : 'web'];

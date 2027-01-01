@@ -56,7 +56,6 @@ final class Unpack {
                         if (size > MOST_BYTES) throw new Refused("Too big");
                         out.write(buffer, 0, count);
                     }
-                    out.getFD().sync();
                 }
             }
         }

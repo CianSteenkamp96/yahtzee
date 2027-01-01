@@ -2,10 +2,13 @@ package app.dice.updates;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardOpenOption.READ;
+import static java.nio.file.StandardOpenOption.WRITE;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,19 +16,31 @@ import java.util.List;
 
 /**
  * The versions on this phone. Each has a folder with its number: its files are in `web`, `key` says who signed it, and `ready`
- * is there when it has worked. A folder gets its number in one step, when everything is in it.
+ * is there when it has worked. A folder gets its number in one step, when everything is in it and will still be there after the
+ * phone lost its power.
  */
-final class Folders {
+class Folders {
 
     interface Filling {
         void fill(File target) throws IOException;
     }
 
+    /** Waits until a file, or the list of files in a folder, is really written. */
+    interface Disk {
+        void sync(File file) throws IOException;
+    }
+
     private static final String NEW = "new-";
     private final File root;
+    private final Disk disk;
 
     Folders(File root) {
+        this(root, Folders::sync);
+    }
+
+    Folders(File root, Disk disk) {
         this.root = root;
+        this.disk = disk;
     }
 
     List<Folder> all() {
@@ -53,31 +68,44 @@ final class Folders {
         filling.fill(web);
         if (!new File(web, "index.html").isFile()) throw new Refused("No page in it");
         write(new File(fresh, "key"), isByAppKey ? "app" : "update");
+        syncAll(fresh);
         File place = new File(root, String.valueOf(version));
         remove(place);
         Files.move(fresh.toPath(), place.toPath(), ATOMIC_MOVE);
+        disk.sync(root);
     }
 
     void markReady(int version) throws IOException {
         write(new File(root, version + "/ready"), "");
+        disk.sync(new File(root, String.valueOf(version)));
     }
 
     void removeBelow(int version) {
         for (Folder folder : all()) if (folder.version() < version) remove(new File(root, String.valueOf(folder.version())));
     }
 
-    /** Takes away the number of versions that came with a stolen update key. Their files go at the next start. */
-    void distrustAbove(int version) throws IOException {
+    /** Takes their number away from this version and higher ones that came with a stolen update key. Their files go at the next start. */
+    void distrustFrom(int version) throws IOException {
         for (Folder folder : all()) {
-            if (folder.version() > version && folder.isByUpdateKey()) write(new File(root, folder.version() + "/false"), "");
+            if (folder.version() >= version && folder.isByUpdateKey()) write(new File(root, folder.version() + "/false"), "");
         }
     }
 
-    /** Clears what was cut off. Only when none of it can be in use. */
-    void tidy() {
+    /** Clears what was cut off, and every APK that is not waiting to be installed. Only when none of it can be in use. */
+    void tidy(int installed) {
+        open();
+        int waiting = waitingApk(installed);
         for (File each : filesIn(root)) {
-            if (each.getName().startsWith(NEW) || new File(each, "false").exists()) remove(each);
+            boolean isOldApk = each.getName().endsWith(".apk") && !(waiting != 0 && each.equals(apkOf(waiting)));
+            if (each.getName().startsWith(NEW) || new File(each, "false").exists() || isOldApk) remove(each);
         }
+    }
+
+    /** When something is wrong with the folder itself, nothing new could ever come in. */
+    private void open() {
+        if (!root.exists() || root.listFiles() != null) return;
+        boolean isOpen = root.setReadable(true) & root.setWritable(true) & root.setExecutable(true) && root.listFiles() != null;
+        if (!isOpen) root.renameTo(new File(root.getParentFile(), root.getName() + "-broken"));
     }
 
     /** Where to put a file that is not complete yet. */
@@ -95,16 +123,16 @@ final class Folders {
         Files.move(file.toPath(), apkOf(version).toPath(), ATOMIC_MOVE);
     }
 
-    /** The highest APK that was downloaded and is not installed yet, or 0. Lower ones go. */
+    void removeApk(int version) {
+        remove(apkOf(version));
+    }
+
+    /** The highest APK that was downloaded and is not installed yet, or 0. */
     int waitingApk(int installed) {
         int highest = 0;
         for (File each : filesIn(root)) {
             if (!each.getName().matches("app-\\d{1,9}\\.apk")) continue;
             highest = Math.max(highest, Integer.parseInt(each.getName().replaceAll("\\D", "")));
-        }
-        for (File each : filesIn(root)) {
-            boolean isOld = each.getName().endsWith(".apk") && !(highest > installed && each.equals(apkOf(highest)));
-            if (isOld) remove(each);
         }
         return highest > installed ? highest : 0;
     }
@@ -143,6 +171,21 @@ final class Folders {
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(text.getBytes(UTF_8));
             out.getFD().sync();
+        }
+    }
+
+    private void syncAll(File file) throws IOException {
+        for (File each : filesIn(file)) syncAll(each);
+        disk.sync(file);
+    }
+
+    private static void sync(File file) throws IOException {
+        boolean isFolder = file.isDirectory();
+        try (FileChannel channel = FileChannel.open(file.toPath(), isFolder ? READ : WRITE)) {
+            channel.force(true);
+        } catch (IOException problem) {
+            // Not every system can do this for a folder, and the files are what counts.
+            if (!isFolder) throw problem;
         }
     }
 

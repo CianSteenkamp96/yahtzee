@@ -31,7 +31,7 @@ import org.json.JSONObject;
  */
 public final class Updates {
 
-    /** Not right after a look that failed, such as on a train. */
+    /** Not right after a search that failed, such as on a train. */
     private static final long PAUSE = 15 * 60_000;
     /** Below this, and below a tenth of the phone, Chromium gives pages much less room. */
     private static final long LITTLE_ROOM = 2_000_000_000;
@@ -50,7 +50,7 @@ public final class Updates {
     private Runnable listener = () -> {};
     private long shownAt;
     private long triedAt = -PAUSE;
-    private volatile boolean isLooking;
+    private volatile boolean isSearching;
     private volatile String result;
 
     public static synchronized Updates of(Activity screen) {
@@ -64,7 +64,7 @@ public final class Updates {
         folders = new Folders(new File(app.getNoBackupFilesDir(), "versions"));
         installer = new Installer(app);
         apk = (int) installer.version();
-        runs = new Runs(folders, apk, this::copyPageOfApk);
+        runs = new Runs(folders, apk, this::copyPageOfApk, Updates::log);
         int side = app.getResources().getInteger(R.integer.side);
         Search.Phone phone = new Search.Phone(app.getPackageName(), apk, side, Build.VERSION.SDK_INT, this::room, installer::check);
         search = new Search(folders, new Site(app.getString(R.string.update_address)), phone, updateKey(), installer.keys());
@@ -90,7 +90,7 @@ public final class Updates {
             main.postDelayed(giveUp, left);
         }
         boolean isLongAgo = SystemClock.elapsedRealtime() - triedAt >= PAUSE;
-        if (isLongAgo && Search.isTime(runs.looked(), System.currentTimeMillis())) look(false);
+        if (isLongAgo && Search.isTime(runs.searched(), System.currentTimeMillis())) search(false);
         // Someone may come back from the settings of Android.
         listener.run();
     }
@@ -134,12 +134,12 @@ public final class Updates {
         JSObject status = new JSObject();
         status.put("next", orNull(next > runs.version() ? Version.nameOf(next) : null));
         status.put("isApk", next == waiting);
-        status.put("isAllowed", installer.isAllowed());
-        status.put("isLooking", isLooking);
+        status.put("mayInstall", installer.isAllowed());
+        status.put("isSearching", isSearching);
         status.put("result", orNull(result));
         status.put("failed", orNull(failed > 0 ? Version.nameOf(failed) : null));
-        status.put("isJustBack", runs.hasGoneBack());
-        status.put("isLow", room < LITTLE_ROOM || room < app.getNoBackupFilesDir().getTotalSpace() / 10);
+        status.put("hasGoneBack", runs.hasGoneBack());
+        status.put("isAlmostFull", room < LITTLE_ROOM || room < app.getNoBackupFilesDir().getTotalSpace() / 10);
         return status;
     }
 
@@ -149,50 +149,50 @@ public final class Updates {
     }
 
     /** `isAsked`: a person wants it now, also for a version that failed before. */
-    synchronized void look(boolean isAsked) {
-        if (isLooking) return;
-        isLooking = true;
+    synchronized void search(boolean isAsked) {
+        if (isSearching) return;
+        isSearching = true;
         triedAt = SystemClock.elapsedRealtime();
         if (isAsked) runs.forgive();
         listener.run();
         worker.execute(() -> {
-            result = lookNow(isAsked);
-            isLooking = false;
+            result = searchNow(isAsked);
+            isSearching = false;
             listener.run();
         });
     }
 
-    private String lookNow(boolean isAsked) {
+    private String searchNow(boolean isAsked) {
         try {
-            look();
+            search();
         } catch (Search.NoRoom problem) {
-            return "space";
+            return "full";
         } catch (Search.TooOld problem) {
-            runs.looked(System.currentTimeMillis());
-            return "too-old";
+            runs.searched(System.currentTimeMillis());
+            return "old-android";
         } catch (Refused problem) {
             // Trying it again at every start would change nothing.
-            runs.looked(System.currentTimeMillis());
+            runs.searched(System.currentTimeMillis());
             return "refused";
         } catch (IOException | RuntimeException problem) {
             return isAsked ? "connection" : null;
         }
-        runs.looked(System.currentTimeMillis());
+        runs.searched(System.currentTimeMillis());
         return "newest";
     }
 
     /** Says in the log of the phone what was wrong. It never says who plays or what. */
-    private void look() throws IOException {
+    private void search() throws IOException {
         try {
-            search.look();
+            search.search();
         } catch (IOException | RuntimeException problem) {
-            Log.w("Updates", problem);
+            log(problem);
             throw problem;
         }
     }
 
     /** Uses the newest that is here. The page saved everything first. */
-    void use() {
+    void useNext() {
         int waiting = folders.waitingApk(apk);
         if (waiting <= runs.next()) {
             main.post(() -> {
@@ -204,20 +204,28 @@ public final class Updates {
         }
         worker.execute(() -> {
             try {
-                installer.ask(screen, folders.apkOf(waiting), this::tell);
+                installer.check(folders.apkOf(waiting), waiting);
+                installer.ask(screen, folders.apkOf(waiting), how -> worker.execute(() -> tell(how, waiting)));
             } catch (IOException | RuntimeException problem) {
-                tell("not-installed");
+                log(problem);
+                tell("not-installed", waiting);
             }
         });
     }
 
-    void allow() {
+    void askPermission() {
         main.post(() -> installer.allow(screen));
     }
 
-    private void tell(String how) {
+    /** What Android does not want would be offered for ever. So the next search takes it afresh, or a newer one. */
+    private void tell(String how, int version) {
+        if (how.equals("not-installed")) folders.removeApk(version);
         result = how;
         listener.run();
+    }
+
+    private static void log(Exception problem) {
+        Log.w("Updates", problem);
     }
 
     private long room() {
@@ -232,6 +240,7 @@ public final class Updates {
             return KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.decode(key, Base64.DEFAULT)));
         } catch (GeneralSecurityException | IllegalArgumentException problem) {
             // The app must open, and can still be updated with its own key.
+            log(problem);
             return null;
         }
     }

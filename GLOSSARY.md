@@ -62,6 +62,8 @@ Use these words in code, tests and on screen.
 | Android side | What only an APK can change: our Java, Capacitor and their settings. It has its own number. `side`. |
 | Update key, app key | What signs a new version, and what signs the APK. The second can take the place of the first. |
 | `latest` | The signed list on our site with the newest version. |
+| Reset | What a list says after the update key was stolen: what came with that key goes. Only the app key can sign it. `reset=yes`. |
+| Search | Asking our site for a new version. On the screen it is "look for", but in code Look is how the app looks. `search`. |
 | Service worker | The part of the web app that keeps its files on the device, so it works without a connection. |
 | Quiet moment | When a new version may take over: the start page is open with nothing going on, and every game and setting is saved. In code: `isQuiet`. The app also has to be hidden, and the only tab. |
 | Publish | Putting a version of the web app online. |

@@ -17,8 +17,9 @@ import java.util.Map;
  *
  * @param side    the lowest number of the Android side that can carry its web files
  * @param android the lowest Android that can carry its APK
+ * @param isReset the update key was stolen: what came with it goes, and this APK has another one. Only the app key can say so
  */
-record Latest(int version, int side, int android, Item web, Item apk, boolean isByAppKey) {
+record Latest(int version, int side, int android, Item web, Item apk, boolean isByAppKey, boolean isReset) {
 
     static final int MOST_BYTES = 4096;
     /** Far more than we need, and little enough for every phone. */
@@ -43,13 +44,16 @@ record Latest(int version, int side, int android, Item web, Item apk, boolean is
             if (parts.length != 2 || lines.put(parts[0], parts[1]) != null) throw new Refused("A strange line: " + line);
         }
         if (!id.equals(lines.get("app"))) throw new Refused("For another app");
+        String reset = lines.get("reset");
+        if (reset != null && (isByUpdateKey || !reset.equals("yes"))) throw new Refused("A strange reset");
         return new Latest(
             Version.of(valueOf(lines, "version")),
             (int) number(valueOf(lines, "side"), 1_000_000),
             (int) number(valueOf(lines, "android"), 1_000),
             item(valueOf(lines, "web")),
             item(valueOf(lines, "apk")),
-            !isByUpdateKey
+            !isByUpdateKey,
+            reset != null
         );
     }
 

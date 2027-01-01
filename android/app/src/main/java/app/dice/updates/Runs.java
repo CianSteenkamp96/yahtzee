@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Follows a version from the start of the app until it is ready, and goes back if it is not. One for each process. */
 final class Runs {
@@ -15,35 +16,44 @@ final class Runs {
     private final Folders folders;
     private final int apk;
     private final Folders.Filling pageOfApk;
+    private final Consumer<Exception> log;
     /** What failed in this process. */
     private final Set<Integer> avoid = new HashSet<>();
     private Memory memory;
     private Choice.Run run;
     private boolean isOnTrial;
+    private boolean hasAnswered;
     private boolean hasGoneBack;
 
-    Runs(Folders folders, int apk, Folders.Filling pageOfApk) {
+    Runs(Folders folders, int apk, Folders.Filling pageOfApk, Consumer<Exception> log) {
         this.folders = folders;
         this.apk = apk;
         this.pageOfApk = pageOfApk;
-        folders.tidy();
-        Memory before = folders.memory();
+        this.log = log;
+        Memory before = Memory.EMPTY;
+        try {
+            folders.tidy(apk);
+            before = folders.memory();
+        } catch (RuntimeException problem) {
+            log.accept(problem);
+        }
         memory = before.afterProcessStart();
         hasGoneBack = before.running() != 0 && memory.failuresOf(before.running()) >= Choice.TRIES;
-        if (!memory.equals(before)) folders.remember(memory);
+        if (!memory.equals(before)) remember(memory);
     }
 
     /** Which version to show. `isOpened`: someone opened the app. If not, Android only makes the same screen again. */
     synchronized Choice.Run start(boolean isOpened) {
         if (run != null && !isOpened) return run;
         run = choice();
-        while (run.isTrial() && run.canGoBack() && !folders.remember(memory.withRunning(run.version()))) {
+        hasAnswered = false;
+        while (run.isTrial() && run.canGoBack() && !remember(memory.withRunning(run.version()))) {
             // What we cannot write down, we would try for ever.
             avoid.add(run.version());
             run = choice();
         }
         isOnTrial = run.isTrial() && run.canGoBack();
-        if (isOnTrial) memory = memory.withRunning(run.version());
+        if (!isOnTrial) memory = memory.withRunning(0);
         return run;
     }
 
@@ -56,12 +66,14 @@ final class Runs {
     synchronized long resumed() {
         if (!isOnTrial) return NEVER;
         remember(memory.withRunning(run.version()));
-        return Math.max(0, TIME - memory.waited());
+        return Math.max(0, TIME - memory.waitedOf(run.version()));
     }
 
     /** It was on the screen for so long. Someone who leaves did not see a failure. */
     synchronized void paused(long time) {
-        if (isOnTrial) remember(memory.withRunning(0).withWaited(memory.waited() + time));
+        if (!isOnTrial) return;
+        int version = run.version();
+        remember(memory.withRunning(0).withWaited(version, memory.waitedOf(version) + time));
     }
 
     /** It crashed, or took too long. `true` if the next {@link #start} shows another version. */
@@ -75,31 +87,50 @@ final class Runs {
         return true;
     }
 
-    /** The page is there, and says what the storage answered. `true` if it has to go back, as with {@link #fail}. */
+    /**
+     * The page is there, and says what the storage answered. `true` if it has to go back, as with {@link #fail}. A page can say this
+     * whenever it likes, so it changes nothing but the version that we started ourselves, and only while that one may be here.
+     */
     synchronized boolean answered(String version, String answer) {
-        if (run == null || !version.equals(Version.nameOf(run.version()))) return false;
+        if (run == null || !version.equals(Version.nameOf(run.version())) || !isHere()) return false;
         int worth = Choice.worthOf(answer);
         if (isOnTrial && worth < memory.worth()) return fail();
+        // One time that the storage did not work says nothing about the next version. Only the first answer after a start does.
+        if (hasAnswered && worth == 0) return false;
+        hasAnswered = true;
         isOnTrial = false;
-        Memory ready = memory.withRunning(0).withWaited(0).withWorth(worth).withoutFailuresUpTo(run.version());
+        Memory ready = memory.withRunning(0).withWaited(0, 0).withWorth(worth).withoutFailuresUpTo(run.version());
         boolean isKept = keep();
         // Without room the older ones stay, and the next start tries again.
         if (run.isApk()) ready = ready.withApkReady(isKept ? 0 : run.version());
         if (!ready.equals(memory)) remember(ready);
-        if (isKept) folders.removeBelow(run.version());
         return false;
     }
 
-    /** Gives the version that works a folder with the mark. */
+    /** Not any more when it came with a stolen key, see {@link Folders#distrustFrom}. */
+    private boolean isHere() {
+        return run.isApk() || folderOfRun() != null;
+    }
+
+    private Folder folderOfRun() {
+        return folders.all().stream().filter(one -> one.version() == run.version()).findAny().orElse(null);
+    }
+
+    /**
+     * Gives the version that works a folder with the mark, and only then takes the older ones away. Of the APK it is a copy, to go back
+     * to after the next APK.
+     */
     private boolean keep() {
-        int version = run.version();
-        List<Folder> all = folders.all();
-        if (all.stream().anyMatch(one -> one.version() == version && one.isReady())) return true;
         try {
-            if (all.stream().noneMatch(one -> one.version() == version)) folders.add(version, true, pageOfApk);
-            folders.markReady(version);
+            Folder folder = folderOfRun();
+            if (folder == null || !folder.isReady()) {
+                if (run.isApk()) folders.add(run.version(), true, pageOfApk);
+                folders.markReady(run.version());
+            }
+            folders.removeBelow(run.version());
             return true;
-        } catch (IOException problem) {
+        } catch (IOException | RuntimeException problem) {
+            log.accept(problem);
             return false;
         }
     }
@@ -110,26 +141,27 @@ final class Runs {
         remember(memory.withoutFailuresUpTo(Integer.MAX_VALUE));
     }
 
-    synchronized void looked(long time) {
-        remember(memory.withLooked(time));
+    synchronized void searched(long time) {
+        remember(memory.withSearched(time));
     }
 
-    synchronized long looked() {
-        return memory.looked();
+    synchronized long searched() {
+        return memory.searched();
     }
 
     synchronized boolean isOnTrial() {
         return isOnTrial;
     }
 
+    /** What a new version has to be higher than. */
     synchronized int version() {
-        return run == null ? 0 : run.version();
+        return run == null || !isHere() ? 0 : run.version();
     }
 
     /** What a restart would show instead of this version, or 0. */
     synchronized int next() {
         int next = choice().version();
-        return run != null && next > run.version() ? next : 0;
+        return run != null && next > version() ? next : 0;
     }
 
     /** A higher version that is here and did not start, or 0. */
@@ -143,13 +175,24 @@ final class Runs {
         return hasGoneBack && failed() != 0;
     }
 
+    /** Whatever is wrong with the folders, the app opens with what is in the APK. Then it can still get a repair. */
     private Choice.Run choice() {
-        return Choice.of(apk, folders.all(), memory, avoid);
+        try {
+            return Choice.of(apk, folders.all(), memory, avoid);
+        } catch (RuntimeException problem) {
+            log.accept(problem);
+            return new Choice.Run(apk, true, false, false);
+        }
     }
 
-    /** Without room it is still right until the process ends. */
-    private void remember(Memory next) {
+    /** `false` without room. Then it is still right until the process ends. */
+    private boolean remember(Memory next) {
         memory = next;
-        folders.remember(next);
+        try {
+            return folders.remember(next);
+        } catch (RuntimeException problem) {
+            log.accept(problem);
+            return false;
+        }
     }
 }

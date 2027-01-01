@@ -43,7 +43,8 @@ public class ChoiceTest {
 
     @Test
     public void theHighestVersionThatWasReadyRunsAndAHigherOneIsOnTrial() {
-        assertRuns(choose(5, Memory.EMPTY, ready(5)), 5, false, false, false);
+        // Its folder is a copy, and the files in the APK cannot be damaged.
+        assertRuns(choose(5, Memory.EMPTY, ready(5)), 5, true, false, false);
         assertRuns(choose(5, Memory.EMPTY, ready(5), fresh(6)), 6, false, true, true);
         assertRuns(choose(5, Memory.EMPTY, ready(7), ready(5), fresh(6)), 7, false, false, false);
     }
@@ -57,9 +58,9 @@ public class ChoiceTest {
     @Test
     public void afterOneFailureItIsTriedOnceMoreAndNotInTheSameRun() {
         Folder[] both = { ready(5), fresh(6) };
-        assertRuns(Choice.of(5, Arrays.asList(both), failed(6, 1), Set.of(6)), 5, false, false, false);
+        assertRuns(Choice.of(5, Arrays.asList(both), failed(6, 1), Set.of(6)), 5, true, false, false);
         assertRuns(choose(5, failed(6, 1), both), 6, false, true, true);
-        assertRuns(choose(5, failed(6, 2), both), 5, false, false, false);
+        assertRuns(choose(5, failed(6, 2), both), 5, true, false, false);
     }
 
     @Test
@@ -76,7 +77,9 @@ public class ChoiceTest {
     @Test
     public void anApkPutOnTopByHandDoesNotBringBackItsOlderFiles() {
         assertRuns(choose(5, Memory.EMPTY, ready(6)), 6, false, false, false);
-        assertRuns(choose(6, Memory.EMPTY, ready(6)), 6, false, false, false);
+        assertRuns(choose(6, Memory.EMPTY, ready(6)), 6, true, false, false);
+        // That one was downloaded before, and never started.
+        assertRuns(choose(6, Memory.EMPTY, ready(5), fresh(6)), 6, true, true, true);
     }
 
     @Test
@@ -105,20 +108,9 @@ public class ChoiceTest {
     @Test
     public void onlyAHigherVersionIsNew() {
         List<Folder> folders = List.of(ready(5), fresh(7));
-        assertFalse(Choice.isNew(7, false, 5, folders));
-        assertFalse(Choice.isNew(6, false, 5, folders));
-        assertTrue(Choice.isNew(8, false, 5, folders));
-        assertFalse(Choice.isNew(5, false, 5, List.of()));
-        assertFalse(Choice.isNew(4, true, 5, List.of()));
-    }
-
-    @Test
-    public void theAppKeyGoesBeforeAFalseHighVersionOfAStolenUpdateKey() {
-        Folder stolen = new Folder(999, true, true);
-        Folder ours = new Folder(6, true, false);
-        assertFalse(Choice.isNew(8, false, 5, List.of(stolen)));
-        assertTrue(Choice.isNew(8, true, 5, List.of(stolen)));
-        assertFalse(Choice.isNew(6, true, 5, List.of(stolen, ours)));
-        assertFalse(Choice.isNew(5, true, 5, List.of(stolen)));
+        assertFalse(Choice.isNew(7, 5, folders));
+        assertFalse(Choice.isNew(6, 5, folders));
+        assertTrue(Choice.isNew(8, 5, folders));
+        assertFalse(Choice.isNew(5, 5, List.of()));
     }
 }

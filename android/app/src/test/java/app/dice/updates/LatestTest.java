@@ -53,6 +53,14 @@ public class LatestTest {
     }
 
     @Test
+    public void onlyTheAppKeyCanSayThatTheUpdateKeyWasStolen() throws Exception {
+        assertFalse(read(signed(APP, LINES)).isReset());
+        assertTrue(read(signed(APP, LINES + "reset=yes\n")).isReset());
+        refuses(signed(UPDATE, LINES + "reset=yes\n"));
+        refuses(signed(APP, LINES + "reset=no\n"));
+    }
+
+    @Test
     public void anotherKeyIsRefused() throws Exception {
         refuses(signed(pair("EC"), LINES));
         refuses(signed(pair("RSA"), LINES));

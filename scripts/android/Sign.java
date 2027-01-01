@@ -21,6 +21,7 @@ class Sign {
         PrivateKey key = (PrivateKey) store.getKey(store.aliases().nextElement(), password);
         byte[] lines = System.in.readAllBytes();
         // As in Latest.java: the kind of key decides.
+        if (!new String(lines, US_ASCII).endsWith("\n")) throw new IllegalArgumentException("The last line has no end");
         Signature signature = Signature.getInstance(key.getAlgorithm().equals("RSA") ? "SHA256withRSA" : "SHA256withECDSA");
         signature.initSign(key);
         signature.update(lines);
@@ -28,6 +29,5 @@ class Sign {
         System.out.write('\n');
         System.out.write(lines);
         System.out.flush();
-        if (!new String(lines, US_ASCII).endsWith("\n")) throw new IllegalArgumentException("The last line has no end");
     }
 }

@@ -11,7 +11,7 @@ final class Choice {
     static final int TRIES = 2;
 
     /**
-     * @param isApk     its files are the ones in the APK
+     * @param isApk     its files are the ones in the APK, which nothing can damage
      * @param isTrial   it was never ready on this phone
      * @param canGoBack there is something else to run when it does not start
      */
@@ -27,7 +27,6 @@ final class Choice {
             if (folder.isReady()) working = Math.max(working, folder.version());
             else others.add(folder.version());
         }
-        boolean isApkWorking = working == apk && folders.stream().noneMatch(one -> one.isReady() && one.version() == apk);
 
         for (int version : others.descendingSet()) {
             if (version <= working) break;
@@ -35,10 +34,9 @@ final class Choice {
             boolean isLast = working == 0 && version == apk;
             if (isLast) return new Run(apk, true, true, false);
             boolean isSkipped = avoid.contains(version) || memory.failuresOf(version) >= TRIES;
-            boolean isApk = version == apk && folders.stream().noneMatch(one -> one.version() == apk);
-            if (!isSkipped) return new Run(version, isApk, true, true);
+            if (!isSkipped) return new Run(version, version == apk, true, true);
         }
-        return working == 0 ? new Run(apk, true, true, false) : new Run(working, isApkWorking, false, false);
+        return working == 0 ? new Run(apk, true, true, false) : new Run(working, working == apk, false, false);
     }
 
     /**
@@ -53,8 +51,8 @@ final class Choice {
         };
     }
 
-    /** Only something higher than all we have is new. The app key does not count what came with the update key, which can be stolen. */
-    static boolean isNew(int version, boolean isByAppKey, int apk, List<Folder> folders) {
-        return version > apk && folders.stream().noneMatch(one -> one.version() >= version && !(isByAppKey && one.isByUpdateKey()));
+    /** Only something higher than all we have is new, whoever signed it. */
+    static boolean isNew(int version, int apk, List<Folder> folders) {
+        return version > apk && folders.stream().noneMatch(one -> one.version() >= version);
     }
 }

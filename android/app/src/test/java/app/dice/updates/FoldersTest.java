@@ -12,9 +12,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.Before;
@@ -73,7 +75,7 @@ public class FoldersTest {
         // Without its page it is no version.
         assertThrows(Refused.class, () -> folders.add(6, false, target -> {}));
         assertEquals(List.of(), folders.all());
-        folders.tidy();
+        folders.tidy(5);
         assertEquals(0, new File(disk.getRoot(), "versions").list().length);
     }
 
@@ -101,13 +103,66 @@ public class FoldersTest {
     public void falseVersionsOfAStolenKeyAreGoneAtTheNextStart() throws Exception {
         add(6, false);
         add(999, false);
+        add(998, false);
         add(1000, true);
-        folders.distrustAbove(8);
+        folders.distrustFrom(999);
         // Its files stay until then, because it can be on the screen.
         assertTrue(new File(folders.pageOf(999), "index.html").exists());
-        assertEquals(List.of(new Folder(6, false, true), new Folder(1000, false, false)), folders.all());
-        folders.tidy();
+        assertEquals(List.of(new Folder(6, false, true), new Folder(998, false, true), new Folder(1000, false, false)), folders.all());
+        folders.tidy(5);
         assertFalse(folders.pageOf(999).exists());
+    }
+
+    @Test
+    public void everythingIsWrittenBeforeAVersionHasItsNumberOrItsMark() throws Exception {
+        File root = new File(disk.getRoot(), "versions");
+        List<String> written = new ArrayList<>();
+        folders = new Folders(root, file -> written.add(root.toPath().relativize(file.toPath()).toString()));
+        folders.add(6, false, target -> Unpack.zip(zip(new TreeMap<>(Map.of("index.html", "page", "assets/a.js", "code"))), target));
+        List<String> inside = List.of("new-6/web/assets/a.js", "new-6/web/assets", "new-6/web/index.html", "new-6/web", "new-6/key", "new-6");
+        assertEquals(new TreeSet<>(inside), new TreeSet<>(written.subList(0, inside.size())));
+        assertEquals(List.of(""), written.subList(inside.size(), written.size()));
+        folders.markReady(6);
+        assertEquals("6", written.get(written.size() - 1));
+
+        folders = new Folders(root, file -> {
+            throw new IOException("Full");
+        });
+        assertThrows(IOException.class, () -> add(7, false));
+        assertEquals(List.of(6), folders.all().stream().map(Folder::version).toList());
+    }
+
+    @Test
+    public void askingForTheApkTakesNothingAway() throws Exception {
+        File root = new File(disk.getRoot(), "versions");
+        for (int version : new int[] { 7, 9, 8 }) {
+            Files.write(folders.forDownload().toPath(), new byte[1]);
+            folders.addApk(version, folders.forDownload());
+        }
+        assertEquals(9, folders.waitingApk(5));
+        assertEquals(0, folders.waitingApk(9));
+        assertEquals(3, root.list().length);
+        // That is for the next start.
+        folders.tidy(5);
+        assertEquals(List.of("app-9.apk"), List.of(root.list()));
+        folders.tidy(9);
+        assertEquals(0, root.list().length);
+    }
+
+    @Test
+    public void aFolderThatCannotBeOpenedIsOpenedOrReplaced() throws Exception {
+        add(6, false);
+        File root = new File(disk.getRoot(), "versions");
+        assertTrue(root.setExecutable(false) && root.setWritable(false) && root.setReadable(false));
+        assertEquals(List.of(), folders.all());
+        folders.tidy(5);
+        assertEquals(1, folders.all().size());
+
+        folders = new Folders(new File(disk.getRoot(), "others"));
+        assertTrue(new File(disk.getRoot(), "others").createNewFile());
+        folders.tidy(5);
+        add(6, false);
+        assertEquals(1, folders.all().size());
     }
 
     @Test

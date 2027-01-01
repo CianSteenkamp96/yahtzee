@@ -71,7 +71,7 @@ npm run publish:web  # puts `main` online, on GitHub: docs/releasing.md
 
 npm run android            # builds the Android app and checks it. The first time it downloads 1 GB
 node scripts/android/side.ts  # after a change in `android/`, when `npm run check` asks for it. See decision 0015
-scripts/android/phone.sh   # starts an Android phone without a window. The first time it downloads 3 GB
+scripts/android/phone.sh   # starts an Android phone without a window. The first time it downloads 3 GB. `phone.sh 34` is an older one
 npm run test:android       # tests the app on that phone
 scripts/android/phone.sh stop
 ```

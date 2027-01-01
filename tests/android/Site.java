@@ -1,3 +1,6 @@
+import static java.nio.file.StandardOpenOption.APPEND;
+import static java.nio.file.StandardOpenOption.CREATE;
+
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import java.io.FileInputStream;
@@ -16,6 +19,9 @@ import javax.net.ssl.SSLContext;
  */
 class Site {
 
+    /** Every file that someone asked for. */
+    private static final Path ASKED = Path.of("/tmp/site-asked");
+
     public static void main(String[] words) throws Exception {
         Path folder = Path.of(words[0]);
         char[] password = words[2].toCharArray();
@@ -32,6 +38,7 @@ class Site {
         server.createContext("/", exchange -> {
             String name = exchange.getRequestURI().getPath().substring(1);
             Path file = folder.resolve(name);
+            Files.writeString(ASKED, name + "\n", CREATE, APPEND);
             if (Files.exists(folder.resolve("elsewhere")) && !name.startsWith("moved-")) {
                 exchange.getResponseHeaders().add("Location", "/moved-" + name);
                 exchange.sendResponseHeaders(302, -1);

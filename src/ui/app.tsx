@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppUpdates, Update } from '../platform/android-updates.ts';
 import { matchBars } from '../platform/bars.ts';
@@ -9,7 +10,7 @@ import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
 import './lounge/menus.css';
-import { LookForVersion, NewVersion } from './new-version.tsx';
+import { NewVersion, SearchVersion } from './new-version.tsx';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
 import { pagesOn } from './pages.ts';
@@ -172,7 +173,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
   // After drawing it, because a version that cannot show this has to go.
-  useEffect(() => void (answer && updates?.answered(VERSION, answer.status)), [answer]);
+  useEffect(() => void (answer && updates?.report(VERSION, answer.status)), [answer]);
   useEffect(() => updates?.watch(setUpdate), []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
   const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
@@ -184,14 +185,19 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     matchBars({ ink: `${colours['--ink']}`, behind: `${colours['--floor-top']}` });
   }, [settings.theme]);
 
-  /** Never in a game, and only when everything is saved. */
+  /** Only when everything is saved, and not for someone who went on to a game or another page in the meantime. */
   const useUpdate = async () => {
-    if ((await games.settled()) && pages.place.page === 'start') updates?.use();
+    const from = pages.place;
+    if ((await games.settled()) && pages.place === from) updates?.useNext();
   };
+  const news = (
+    <NewVersion update={update} onUse={useUpdate} onAllow={() => updates?.askPermission()} />
+  );
 
   const isHalted = halt !== null && (halt.at === null || halt.at === place);
   function page() {
-    if (isHalted && halt.trouble) return <TroublePage {...halt.trouble} />;
+    // The new version may be what puts this right.
+    if (isHalted && halt.trouble) return <TroublePage {...halt.trouble} news={news} />;
     if (isHalted || !opened) return <Page hero={<p class="page-late">Opening your game</p>} />;
     switch (place.page) {
       case 'start':
@@ -201,7 +207,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
             last={last}
             gameOn={gameOn}
             note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
-            news={<NewVersion update={update} onUse={useUpdate} onAllow={() => updates?.allow()} />}
+            news={news}
             onGoOn={() => open(true)}
             onPlay={play}
             onSetup={() => pages.enter('setup')}
@@ -256,7 +262,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
         return (
           <AboutPage
             skin={skin}
-            look={updates && <LookForVersion updates={updates} update={update} />}
+            search={updates && <SearchVersion updates={updates} update={update} />}
             onBack={pages.back}
           />
         );
@@ -286,7 +292,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   );
 }
 
-const TroublePage = ({ title, text, again }: Trouble) => (
+const TroublePage = ({ title, text, again, news }: Trouble & { news: ComponentChildren }) => (
   <Page
     hero={
       <div role="alert">
@@ -295,6 +301,7 @@ const TroublePage = ({ title, text, again }: Trouble) => (
       </div>
     }
   >
+    {news}
     <PageButtons>
       <button type="button" class="button" onClick={again}>
         Try again

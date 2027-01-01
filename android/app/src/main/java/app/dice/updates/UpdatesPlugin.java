@@ -25,28 +25,28 @@ public class UpdatesPlugin extends Plugin {
         call.resolve(updates.status());
     }
 
-    /** The page is there. */
+    /** The page is there, and this is what the storage said. */
     @PluginMethod
-    public void ready(PluginCall call) {
-        updates.answered(call.getString("version", ""), call.getString("answer", ""));
+    public void report(PluginCall call) {
+        updates.answered(call.getString("version", ""), call.getString("storage", ""));
         call.resolve();
     }
 
     @PluginMethod
-    public void look(PluginCall call) {
-        updates.look(true);
+    public void search(PluginCall call) {
+        updates.search(true);
         call.resolve();
     }
 
     @PluginMethod
-    public void use(PluginCall call) {
-        updates.use();
+    public void useNext(PluginCall call) {
+        updates.useNext();
         call.resolve();
     }
 
     @PluginMethod
-    public void allow(PluginCall call) {
-        updates.allow();
+    public void askPermission(PluginCall call) {
+        updates.askPermission();
         call.resolve();
     }
 }

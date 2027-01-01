@@ -13,16 +13,16 @@ export const VERSION = version;
 type Props = {
   skin: DiceSkin;
   /** In the Android app: the button to look for a new version. */
-  look: ComponentChildren;
+  search: ComponentChildren;
   onBack: () => void;
 };
 
-export const AboutPage = ({ skin, look, onBack }: Props) => (
+export const AboutPage = ({ skin, search, onBack }: Props) => (
   <MenuPage title="About" hero={<DiceRow dice={SOME_DICE} skin={skin} />} onBack={onBack}>
     <p class="lead">
       {APP_NAME} for friends. Version {version}
     </p>
-    {look}
+    {search}
     <Connection />
     <p>
       Yahtzee is a trademark of Hasbro. This app has nothing to do with Hasbro: they did not make

@@ -15,25 +15,25 @@ declare global {
 const NOTHING: Update = {
   next: null,
   isApk: false,
-  isAllowed: true,
-  isLooking: false,
+  mayInstall: true,
+  isSearching: false,
   result: null,
   failed: null,
-  isJustBack: false,
-  isLow: false,
+  hasGoneBack: false,
+  isAlmostFull: false,
 };
 
-async function open(page: Page, update: Partial<Update> = {}) {
+async function open(page: Page, update: Partial<Update> = {}, first = 'Settings') {
   await page.addInitScript(
-    (first) => {
+    (now) => {
       window.calls = [];
-      let update = first;
+      let update = now;
       const listeners: ((update: Update) => void)[] = [];
       window.tell = (next) => {
         update = next;
         for (const listener of listeners) listener(next);
       };
-      const methods = ['status', 'look', 'use', 'allow', 'ready'];
+      const methods = ['status', 'search', 'useNext', 'askPermission', 'report'];
       // What the Android side puts there before the page starts.
       Object.assign(window, {
         androidBridge: { postMessage: () => {} },
@@ -63,7 +63,7 @@ async function open(page: Page, update: Partial<Update> = {}) {
     { ...NOTHING, ...update },
   );
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: first })).toBeVisible();
 }
 const tell = (page: Page, update: Partial<Update>) =>
   page.evaluate((next) => window.tell(next), { ...NOTHING, ...update });
@@ -84,14 +84,14 @@ test('it says what the storage answered, each time and with its own version', as
     .textContent();
   const version = text?.match(/\d+\.\d+\.\d+/)?.[0];
   await expect
-    .poll(() => calls(page, 'ready'))
-    .toEqual([{ method: 'ready', options: { version, answer: 'none' } }]);
+    .poll(() => calls(page, 'report'))
+    .toEqual([{ method: 'report', options: { version, storage: 'none' } }]);
   await page.goBack();
   await page.goBack();
   await startWith(page, {});
   await expect
-    .poll(async () => (await calls(page, 'ready')).at(-1)?.options)
-    .toEqual({ version, answer: 'ready' });
+    .poll(async () => (await calls(page, 'report')).at(-1)?.options)
+    .toEqual({ version, storage: 'ready' });
 });
 
 test('a storage that does not work is told too', async ({ page }) => {
@@ -100,10 +100,10 @@ test('a storage that does not work is told too', async ({ page }) => {
       throw new Error('No storage');
     };
   });
-  await open(page).catch(() => {});
+  await open(page, {}, 'Try again');
   await expect
-    .poll(async () => (await calls(page, 'ready')).at(-1)?.options)
-    .toMatchObject({ answer: 'no-storage' });
+    .poll(async () => (await calls(page, 'report')).at(-1)?.options)
+    .toMatchObject({ storage: 'no-storage' });
 });
 
 test('a new version waits on the start, and never shows in a game', async ({ page }) => {
@@ -118,7 +118,7 @@ test('a new version waits on the start, and never shows in a game', async ({ pag
   await expect(news(page)).toHaveText(/There is a new version\./);
   await page.getByRole('button', { name: 'Restart now' }).focus();
   await page.keyboard.press('Enter');
-  await expect.poll(() => calls(page, 'use')).toHaveLength(1);
+  await expect.poll(() => calls(page, 'useNext')).toHaveLength(1);
 });
 
 test('a roll that is not saved yet holds the restart back', async ({ page }) => {
@@ -135,7 +135,7 @@ test('a roll that is not saved yet holds the restart back', async ({ page }) => 
   await page.goBack();
   await page.getByRole('button', { name: 'Restart now' }).click();
   await page.waitForTimeout(1500);
-  expect(await calls(page, 'use')).toEqual([]);
+  expect(await calls(page, 'useNext')).toEqual([]);
 });
 
 test('someone who is on another page by then is not taken away from it', async ({ page }) => {
@@ -149,28 +149,35 @@ test('someone who is on another page by then is not taken away from it', async (
   });
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await page.waitForTimeout(500);
-  expect(await calls(page, 'use')).toEqual([]);
+  expect(await calls(page, 'useNext')).toEqual([]);
 });
 
 const ON_THE_START: [string, Partial<Update>, RegExp, string | null][] = [
   [
     'an app that may not install',
-    { next: '9.0.0', isApk: true, isAllowed: false },
-    /asks, only once/,
+    { next: '9.0.0', isApk: true, mayInstall: false },
+    /First let this app install its own updates/,
     'Allow updates',
   ],
   ['an app to install', { next: '9.0.0', isApk: true }, /closes the app/, 'Update'],
-  ['a "No"', { next: '9.0.0', isApk: true, result: 'no' }, /^Not updated/, 'Update'],
+  ['a "No"', { next: '9.0.0', isApk: true, result: 'declined' }, /^Not updated/, 'Update'],
+  ['a refusal of Android', { result: 'not-installed' }, /did not install.* in About/, null],
+  ['a full phone', { result: 'full' }, /too full/, null],
   [
-    'a refusal of Android',
-    { next: '9.0.0', isApk: true, result: 'not-installed' },
-    /did not install/,
+    'an app that is here on a full phone',
+    { next: '9.0.0', isApk: true, result: 'full' },
+    /too full.* try again/,
     'Update',
   ],
-  ['a full phone', { result: 'space' }, /too full/, null],
+  [
+    'a version that is here on a full phone',
+    { next: '9.0.0', result: 'full' },
+    /^There is a new version/,
+    'Restart now',
+  ],
   [
     'a version that failed',
-    { failed: '9.0.0', isJustBack: true },
+    { failed: '9.0.0', hasGoneBack: true },
     /^Version 9.0.0 did not start/,
     null,
   ],
@@ -185,7 +192,22 @@ for (const [name, update, text, press] of ON_THE_START) {
     await expect(buttons).toHaveText(press);
     expect((await buttons.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await buttons.click();
-    const method = press === 'Allow updates' ? 'allow' : 'use';
+    const method = press === 'Allow updates' ? 'askPermission' : 'useNext';
+    await expect.poll(() => calls(page, method)).toHaveLength(1);
+  });
+}
+
+for (const press of ['Update', 'Allow updates']) {
+  test(`when nothing can be saved, "${press}" is there too`, async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = () => {
+        throw new Error('No storage');
+      };
+    });
+    await open(page, { next: '9.0.0', isApk: true, mayInstall: press === 'Update' }, 'Try again');
+    await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
+    await page.getByRole('button', { name: press }).click();
+    const method = press === 'Update' ? 'useNext' : 'askPermission';
     await expect.poll(() => calls(page, method)).toHaveLength(1);
   });
 }
@@ -196,14 +218,16 @@ test('a version that failed long ago is no news on the start', async ({ page }) 
 });
 
 const IN_ABOUT: [Partial<Update>, RegExp][] = [
-  [{ isLooking: true }, /^Looking/],
+  [{ isSearching: true }, /^Looking/],
   [{ result: 'newest' }, /^You have the newest version/],
   [{ next: '9.0.0', result: 'newest' }, /^Version 9.0.0 is here/],
   [{ result: 'connection' }, /date of this phone/],
   [{ result: 'refused' }, /not right/],
-  [{ result: 'space' }, /too full/],
-  [{ result: 'too-old' }, /needs a newer Android/],
+  [{ result: 'full' }, /too full/],
+  [{ result: 'old-android' }, /needs a newer Android/],
   [{ failed: '9.0.0' }, /did not start. Look again/],
+  [{ failed: '9.0.0', result: 'newest' }, /did not start. Look again/],
+  [{ result: 'not-installed' }, /did not install.* Look again/],
   [{}, /^$/],
 ];
 test('About has a button to look, and says how it went', async ({ page }) => {
@@ -212,16 +236,16 @@ test('About has a button to look, and says how it went', async ({ page }) => {
   const look = page.getByRole('button', { name: 'Look for a new version' });
   await look.focus();
   await page.keyboard.press('Enter');
-  await expect.poll(() => calls(page, 'look')).toHaveLength(1);
+  await expect.poll(() => calls(page, 'search')).toHaveLength(1);
   for (const [update, text] of IN_ABOUT) {
     await tell(page, update);
     await expect(news(page)).toHaveText(text);
   }
-  await tell(page, { isLooking: true });
+  await tell(page, { isSearching: true });
   await expect(look).toHaveAttribute('aria-disabled', 'true');
   await look.click({ force: true });
-  expect(await calls(page, 'look')).toHaveLength(1);
-  await tell(page, { isLow: true });
+  expect(await calls(page, 'search')).toHaveLength(1);
+  await tell(page, { isAlmostFull: true });
   await expect(page.getByText(/almost full/)).toBeVisible();
 });
 

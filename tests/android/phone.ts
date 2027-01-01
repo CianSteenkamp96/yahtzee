@@ -29,6 +29,9 @@ export function installOnTop(apk: string) {
   adb('install', '-r', '/tmp/app.apk');
 }
 
+/** Which Android it is, such as 37 for Android 17. */
+export const android = () => Number(shell('getprop ro.build.version.sdk'));
+
 /** Waits until the phone can be used. */
 export async function isOn() {
   await expect
@@ -80,11 +83,31 @@ const socketOf = (id: string) => `webview_devtools_remote_${pidOf(id)}`;
 export const hasPage = (id: string) =>
   `${shell('cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
 
+/** What is in the folder with versions. */
+export const filesOf = (id: string) =>
+  shell(`su 0 ls /data/user/0/${id}/no_backup/versions`).split('\n');
 /** The versions that the app keeps, apart from the one in its APK. */
-export const versionsOf = (id: string) =>
-  shell(`su 0 ls /data/user/0/${id}/no_backup/versions`)
-    .split('\n')
-    .filter((name) => /^\d+$/.test(name));
+export const versionsOf = (id: string) => filesOf(id).filter((name) => /^\d+$/.test(name));
+
+/** What Java said in the log about updates. */
+export const warnings = () => shell('logcat -d -s Updates:W');
+/** As if someone switched it on in the settings of Android. */
+export const allowInstalling = (id: string) =>
+  shell(`appops set ${id} REQUEST_INSTALL_PACKAGES allow`);
+/** Calls `UpdatesPlugin.java` from a page that cannot do it itself. Playwright does not know browsers this old. */
+export async function tellJava(method: string) {
+  const id = shell('pm list packages -3').replace('package:', '');
+  adb('forward', 'tcp:9222', `localabstract:${socketOf(id)}`);
+  const [page] = await (await fetch(`${PAGES}/json`)).json();
+  const socket = new WebSocket(new URL(new URL(page.webSocketDebuggerUrl).pathname, PAGES));
+  await new Promise((resolve) => socket.addEventListener('open', resolve));
+  const call = JSON.stringify({ callbackId: '1', pluginId: 'Updates', methodName: method });
+  const expression = `androidBridge.postMessage(${JSON.stringify(call)})`;
+  const answered = new Promise((resolve) => socket.addEventListener('message', resolve));
+  socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } }));
+  await answered;
+  socket.close();
+}
 
 /** What the app wrote down about the versions, such as failures. */
 export const memoryOf = (id: string) =>
@@ -149,8 +172,8 @@ export const isOffline = () =>
 
 /** Kills only the page in the app, as Android does when it has too little memory. */
 export const crashPage = () =>
-  // Android keeps only the end of `...SandboxedProcessService0:0`.
-  shell('su 0 pkill -9 ocessService0:');
+  // Android keeps only the end of `...SandboxedProcessService0:0`. It can start a moment later than the app.
+  expect.poll(() => shell('su 0 pkill -9 ocessService0:; echo $?')).toBe('0');
 
 export async function restart() {
   adb('reboot');
@@ -186,9 +209,10 @@ export const text = () =>
     .join(' ');
 
 /** Taps something of Android, as a finger does. Without `text` it is the switch on the screen. */
-export async function tap(text?: string) {
-  const wanted = () =>
-    parts().find((part) => (text ? part.text.toLowerCase() === text.toLowerCase() : part.isSwitch));
+export async function tap(text?: string | RegExp) {
+  const isIt = (found: string) =>
+    text instanceof RegExp ? text.test(found) : found.toLowerCase() === text?.toLowerCase();
+  const wanted = () => parts().find((part) => (text ? isIt(part.text) : part.isSwitch));
   await expect.poll(wanted, { timeout: 30_000 }).toBeTruthy();
   const { x, y } = wanted() ?? { x: 0, y: 0 };
   shell(`input tap ${x} ${y}`);

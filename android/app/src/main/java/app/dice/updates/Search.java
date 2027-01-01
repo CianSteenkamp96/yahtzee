@@ -10,7 +10,7 @@ import java.security.PublicKey;
 import java.util.List;
 import java.util.function.LongSupplier;
 
-/** Looks for a higher version, and puts it with the others. It starts nothing. */
+/** Searches for a higher version, and puts it with the others. It starts nothing. */
 final class Search {
 
     /** Gives a file of our site, or fails. */
@@ -48,18 +48,25 @@ final class Search {
         this.appKeys = appKeys;
     }
 
-    /** If it has to look by itself. A last time in the future comes from a wrong clock. */
-    static boolean isTime(long looked, long now) {
-        return looked > now || now - looked >= SIX_HOURS;
+    /** If it has to search by itself. A last time in the future comes from a wrong clock. */
+    static boolean isTime(long searched, long now) {
+        return searched > now || now - searched >= SIX_HOURS;
     }
 
     /** `true` if something new came in. */
-    boolean look() throws IOException {
+    boolean search() throws IOException {
         Latest latest = Latest.read(list(), phone.id(), updateKey, appKeys);
-        boolean isNew = Choice.isNew(latest.version(), latest.isByAppKey(), phone.apk(), folders.all());
+        // Also a reset that was installed already. Anyone can send an old list again.
+        if (latest.version() <= phone.apk()) return false;
+        boolean isWeb = phone.side() >= latest.side();
+        if (latest.isReset()) {
+            // Without an APK the stolen key would stay, and nothing would stop this list from being sent again.
+            if (isWeb) throw new Refused("A reset without an APK");
+            folders.distrustFrom(latest.version());
+        }
+        boolean isNew = Choice.isNew(latest.version(), phone.apk(), folders.all());
         if (!isNew || folders.waitingApk(phone.apk()) >= latest.version()) return false;
 
-        boolean isWeb = phone.side() >= latest.side();
         if (!isWeb && phone.android() < latest.android()) throw new TooOld();
         Latest.Item item = isWeb ? latest.web() : latest.apk();
         // The file, what comes out of it, and as much again.
@@ -84,7 +91,6 @@ final class Search {
         } finally {
             file.delete();
         }
-        if (latest.isByAppKey()) folders.distrustAbove(latest.version());
         return true;
     }
 

@@ -13,46 +13,48 @@ export type Update = {
   /** If Android has to install it. Otherwise it only needs a restart. */
   readonly isApk: boolean;
   /** If Android lets this app install something. */
-  readonly isAllowed: boolean;
-  readonly isLooking: boolean;
-  /** How the last look went, or the last try to install. */
+  readonly mayInstall: boolean;
+  readonly isSearching: boolean;
+  /** How the last search went, or the last try to install. */
   readonly result: UpdateResult | null;
   /** A version that did not start here. */
   readonly failed: string | null;
   /** If that was just now. */
-  readonly isJustBack: boolean;
+  readonly hasGoneBack: boolean;
   /** If the phone is so full that Android may delete things. */
-  readonly isLow: boolean;
+  readonly isAlmostFull: boolean;
 };
 export type UpdateResult =
   | 'newest'
   | 'connection'
   | 'refused'
-  | 'space'
-  | 'too-old'
+  /** There is no room for the new version. */
+  | 'full'
+  /** The new version needs a newer Android. */
+  | 'old-android'
   /** Someone said no to Android. */
-  | 'no'
+  | 'declined'
   /** Android did not want it. */
   | 'not-installed';
 
 export type AppUpdates = {
   /** Tells what there is, now and at every change. Gives a way to stop. */
   watch(tell: (update: Update) => void): () => void;
-  look(): void;
+  search(): void;
   /** Starts the app again with the new version, or lets Android ask. Save everything first. */
-  use(): void;
+  useNext(): void;
   /** Opens the place where Android asks if this app may install its own updates. */
-  allow(): void;
+  askPermission(): void;
   /** The page is there, and this is what the storage said. Without it, an older version comes back. */
-  answered(version: string, answer: string): void;
+  report(version: string, storage: string): void;
 };
 
 type Plugin = {
   status(): Promise<Update>;
-  look(): Promise<void>;
-  use(): Promise<void>;
-  allow(): Promise<void>;
-  ready(options: { version: string; answer: string }): Promise<void>;
+  search(): Promise<void>;
+  useNext(): Promise<void>;
+  askPermission(): Promise<void>;
+  report(options: { version: string; storage: string }): Promise<void>;
   addListener(event: 'change', tell: (update: Update) => void): Promise<PluginListenerHandle>;
 };
 
@@ -69,9 +71,9 @@ export function updatesOfThisApp(): AppUpdates | null {
       ask(plugin.status().then(tell));
       return () => ask(listener.then((handle) => handle.remove()));
     },
-    look: () => ask(plugin.look()),
-    use: () => ask(plugin.use()),
-    allow: () => ask(plugin.allow()),
-    answered: (version, answer) => ask(plugin.ready({ version, answer })),
+    search: () => ask(plugin.search()),
+    useNext: () => ask(plugin.useNext()),
+    askPermission: () => ask(plugin.askPermission()),
+    report: (version, storage) => ask(plugin.report({ version, storage })),
   };
 }
