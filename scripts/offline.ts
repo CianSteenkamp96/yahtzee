@@ -19,15 +19,15 @@ export const pathsIn = (folder: string): string[] =>
     .map((entry) => `/${relative(folder, join(entry.parentPath, entry.name)).replaceAll(sep, '/')}`)
     .sort();
 
-/** Writes `sw.js`. Any change in any file gives another version. */
-export async function writeWorker(folder: string): Promise<void> {
+/** Writes `sw.js`. Any change in any file, or in the worker itself, gives another version. */
+export async function writeWorker(folder: string, source: URL | string = SOURCE): Promise<void> {
   const hashes = pathsIn(folder)
     .filter((path) => !NOT_STORED.test(path))
     .map((path) => [path, `sha256-${hashOf(readFileSync(join(folder, path)))}`]);
   const files = hashes
     .filter(([path]) => path !== HEADERS)
     .map(([path, hash]) => [path === '/index.html' ? '/' : path, hash]);
-  const { code } = await transformWithOxc(readFileSync(SOURCE, 'utf8'), 'service-worker.ts');
+  const { code } = await transformWithOxc(readFileSync(source, 'utf8'), 'service-worker.ts');
   const version = hashOf(Buffer.from(JSON.stringify(hashes) + code)).replace(/\W/g, '');
   const top = [
     `const VERSION = ${JSON.stringify(version.slice(0, 12))};`,

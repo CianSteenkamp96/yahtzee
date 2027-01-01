@@ -8,8 +8,10 @@ import { join } from 'node:path';
 import { pathsIn } from './offline.ts';
 
 /** Cloudflare says that a new version can take some seconds to reach every place. */
-const TRIES = 24;
+const LIMIT = 2 * 60_000;
 const PAUSE = 5_000;
+/** A file that takes longer does not answer. */
+const PATIENCE = 10_000;
 
 /** The headers of `public/_headers`, with names in small letters. */
 export function headersIn(text: string): Record<string, string> {
@@ -25,7 +27,11 @@ export function headersIn(text: string): Record<string, string> {
 }
 
 /** What is not the same online, in words. */
-export async function differences(folder: string, address: string): Promise<string[]> {
+export async function differences(
+  folder: string,
+  address: string,
+  patience = PATIENCE,
+): Promise<string[]> {
   const headers = Object.entries(headersIn(readFileSync(join(folder, '_headers'), 'utf8')));
   const paths = pathsIn(folder).filter((path) => path !== '/_headers');
   const found = await Promise.all(
@@ -33,7 +39,10 @@ export async function differences(folder: string, address: string): Promise<stri
       // Cloudflare leaves out `index` and `.html`.
       const path = file.replace(/(index)?\.html$/, '');
       try {
-        const answer = await fetch(new URL(path, address), { redirect: 'manual' });
+        const answer = await fetch(new URL(path, address), {
+          redirect: 'manual',
+          signal: AbortSignal.timeout(patience),
+        });
         if (answer.status !== 200) return [`${path} gives ${answer.status}`];
         const isSame = readFileSync(join(folder, file)).equals(
           Buffer.from(await answer.arrayBuffer()),
@@ -53,15 +62,16 @@ export async function differences(folder: string, address: string): Promise<stri
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Looks again until there are no differences. Gives those that are left after the last try. */
+/** Looks again until there are no differences, or the time is over. Gives those that are left then. */
 export async function waitFor(
   look: () => Promise<string[]>,
-  tries = TRIES,
+  now: () => number = Date.now,
   pause: (ms: number) => Promise<void> = sleep,
 ): Promise<string[]> {
-  for (let left = tries; ; left--) {
+  const end = now() + LIMIT;
+  for (;;) {
     const found = await look();
-    if (found.length === 0 || left <= 1) return found;
+    if (found.length === 0 || now() + PAUSE > end) return found;
     await pause(PAUSE);
   }
 }

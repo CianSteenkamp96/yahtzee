@@ -19,7 +19,7 @@ type Scope = {
   addEventListener(type: 'fetch', then: (event: Asked) => void): void;
   addEventListener(type: 'message', then: (event: Told) => void): void;
   skipWaiting(): Promise<void>;
-  readonly registration: { readonly installing: unknown };
+  readonly registration: { readonly installing: unknown; readonly waiting: unknown };
   readonly clients: {
     claim(): Promise<void>;
     matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<unknown[]>;
@@ -55,9 +55,10 @@ async function fill(): Promise<void> {
   throw problems[0];
 }
 
-/** Removes older versions. Not while a newer one is coming in, because this cannot tell them apart. */
+/** Removes older versions. Not while there is a newer one, because this cannot tell them apart. */
 async function takeOver(): Promise<void> {
-  if (!scope.registration.installing) {
+  const { installing, waiting } = scope.registration;
+  if (!installing && !waiting) {
     const old = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== STORE);
     await Promise.all(old.map((name) => caches.delete(name)));
   }

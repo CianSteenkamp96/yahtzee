@@ -134,14 +134,28 @@ export function App({ games, store, speaker, onReady }: Props) {
     pages.openDialog('end-game');
   }
 
+  /** Settings that could not be saved. They stay until the page loads again, so that has to wait. */
+  const unkept = useRef<Partial<Settings>>({});
+  function change(changed: Partial<Settings>): boolean {
+    setSettings({ ...settings, ...changed });
+    const all = { ...unkept.current, ...changed };
+    const isKept = store.keep(all);
+    unkept.current = isKept ? {} : all;
+    return isKept;
+  }
+
   const isIdle = useRef((): boolean => false);
   isIdle.current = () =>
-    pages.place.page === 'start' && !pages.place.dialog && opened !== null && halt === null;
+    pages.place.page === 'start' &&
+    !pages.place.dialog &&
+    halt === null &&
+    Object.keys(unkept.current).length === 0;
 
   useEffect(() => {
     const stop = pages.subscribe(setPlace);
     void open(false);
-    onReady(async () => isIdle.current() && (await games.settled()) && isIdle.current());
+    // In this order: someone can come back and go to another page while the game is saved.
+    onReady(async () => (await games.settled()) && isIdle.current());
     return stop;
   }, []);
   useEffect(() => {
@@ -202,10 +216,7 @@ export function App({ games, store, speaker, onReady }: Props) {
             settings={settings}
             speaker={speaker}
             shaking={shaking}
-            onChange={(change: Partial<Settings>) => {
-              setSettings({ ...settings, ...change });
-              return store.keep(change);
-            }}
+            onChange={change}
             onBack={pages.back}
             onAbout={() => pages.open('about')}
           />

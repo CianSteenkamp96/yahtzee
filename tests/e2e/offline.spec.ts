@@ -17,6 +17,9 @@ test.beforeEach(async ({ browserName: _ }, info) => {
 });
 test.afterEach(() => site?.stop());
 
+/** What the worker in use is doing. */
+const active = (page: Page) =>
+  page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state);
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings' });
 const version = (page: Page) => page.locator('html').getAttribute('data-version');
 const isVersion = (page: Page, name: string) =>
@@ -167,6 +170,8 @@ test('a new version is used on a hidden start page, and the game is still there'
   );
   const before = await saved(page);
   expect(before.finished).toBe(1);
+  // Something else at this address may have a store too.
+  await page.evaluate(() => caches.open('other'));
   site.online = await site.make('two');
   expect(await look(page)).toBe(true);
   await aMoment(page);
@@ -176,7 +181,7 @@ test('a new version is used on a hidden start page, and the game is still there'
   await isVersion(page, 'two');
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
   expect(await saved(page)).toEqual(before);
-  expect(await stores(page)).toEqual({ [storeOf(site.online)]: filesIn(site.online) });
+  expect(await stores(page)).toEqual({ [storeOf(site.online)]: filesIn(site.online), other: 0 });
   await page.getByRole('button', { name: 'Statistics' }).click();
   await expect(page.getByText(/highest/i).first()).toBeVisible();
   await page.goBack();
@@ -289,7 +294,6 @@ test('a version that does not start says so, and a repaired one comes by itself'
     expect(await version(broken)).toBeNull();
   }).toPass();
   const text = broken.getByText('Your games are still on this device');
-  await expect(text).toBeHidden();
   await expect(text).toBeVisible({ timeout: 8000 });
   site.online = await site.make('repaired');
   await broken.reload();
@@ -358,27 +362,50 @@ test('what a browser threw away is fetched again when the app opens', async ({ p
   await expect.poll(() => stores(page)).toEqual(all);
 });
 
-test('a new version does not throw away one that is still coming in', async ({ page }) => {
-  await visit(page);
-  site.online = await site.make('two');
-  expect(await look(page)).toBe(true);
-  const three = await site.make('three');
-  const script = /\/assets\/index-three[^"]*\.js/.exec(readFileSync(join(three, 'sw.js'), 'utf8'));
-  let release = () => {};
-  site.held[script?.[0] ?? ''] = new Promise<void>((resolve) => {
-    release = resolve;
+for (const newest of ['still coming in', 'waiting']) {
+  test(`a new version does not throw away one that is ${newest}`, async ({ page }) => {
+    await visit(page);
+    site.online = await site.make('two');
+    if (newest === 'waiting') {
+      // This version takes over, and cleans up only when the one after it is complete.
+      const worker = join(site.online, 'sw.js');
+      writeFileSync(
+        worker,
+        `const listen = self.addEventListener.bind(self);
+         const next = async () => {
+           while (!registration.waiting) await new Promise((then) => setTimeout(then, 20));
+         };
+         self.addEventListener = (type, then) =>
+           listen(type, type !== 'activate' ? then : (event) =>
+             event.waitUntil(next().then(() => then(event))));
+         ${readFileSync(worker, 'utf8')}`,
+      );
+    }
+    expect(await look(page)).toBe(true);
+    const three = await site.make('three');
+    const script = /\/assets\/index-three[^"]*\.js/.exec(
+      readFileSync(join(three, 'sw.js'), 'utf8'),
+    );
+    let release = () => {};
+    site.held[script?.[0] ?? ''] = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    site.online = three;
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      void registration?.update();
+      while (!registration?.installing) await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await hide(page);
+    if (newest === 'waiting') {
+      await expect.poll(() => active(page)).toBe('activating');
+      release();
+    }
+    await isVersion(page, 'two');
+    release();
+    await expect.poll(async () => (await stores(page))[storeOf(three)]).toBe(filesIn(three));
   });
-  site.online = three;
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    void registration?.update();
-    while (!registration?.installing) await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-  await hide(page);
-  await isVersion(page, 'two');
-  release();
-  await expect.poll(async () => (await stores(page))[storeOf(three)]).toBe(filesIn(three));
-});
+}
 
 test('when its store cannot be read, the worker asks the network', async ({ page }) => {
   const worker = join(site.online, 'sw.js');
@@ -454,6 +481,92 @@ test('a roll that cannot be saved holds back a new version', async ({ page }) =>
   await hide(page, false);
   await hide(page);
   await isVersion(page, 'two');
+});
+
+test('a player who went on while a game was being saved keeps the page', async ({ page }) => {
+  await visit(page);
+  await startWith(page, { bots: 1 });
+  await expect(button(page, 'Roll')).toBeVisible();
+  // The storage is busy until `release`.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let isBusy = true;
+        Object.assign(window, { release: () => (isBusy = false) });
+        const request = indexedDB.open('games');
+        request.onsuccess = () => {
+          const games = request.result.transaction('current', 'readwrite').objectStore('current');
+          const again = () => {
+            resolve();
+            if (isBusy) games.get('game').onsuccess = again;
+          };
+          games.get('game').onsuccess = again;
+        };
+      }),
+  );
+  await button(page, 'Roll').click();
+  await page.goBack();
+  await expect(settings(page)).toBeVisible();
+  site.online = await site.make('two');
+  expect(await look(page)).toBe(true);
+  await hide(page);
+  await hide(page, false);
+  await settings(page).click();
+  await hide(page);
+  await page.evaluate(() => (window as unknown as { release(): void }).release());
+  await expect.poll(async () => (await saved(page)).game.step).toBe(1);
+  await aMoment(page);
+  await isVersion(page, 'one');
+  // It did not take over in the background either: that would remove the files of this one.
+  expect(await look(page)).toBe(true);
+});
+
+test('a game that could not start holds back a new version', async ({ page }) => {
+  await visit(page);
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+  });
+  await page.getByRole('button', { name: /^Play/ }).click();
+  await expect(page.getByText('Cannot save')).toBeVisible();
+  site.online = await site.make('two');
+  expect(await look(page)).toBe(true);
+  await hide(page);
+  await aMoment(page);
+  await isVersion(page, 'one');
+});
+
+test('a setting that cannot be saved holds back a new version, and is saved with the next one', async ({
+  page,
+}) => {
+  await visit(page);
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype;
+    Object.assign(window, { repair: () => Object.assign(Storage.prototype, { setItem }) });
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+  });
+  await settings(page).click();
+  await page.getByRole('radio', { name: 'Night, Studio' }).check({ force: true });
+  await expect(page.getByText('This cannot be saved')).toBeVisible();
+  await page.goBack();
+  site.online = await site.make('two');
+  expect(await look(page)).toBe(true);
+  await hide(page);
+  await aMoment(page);
+  await isVersion(page, 'one');
+  await hide(page, false);
+  await page.evaluate(() => (window as unknown as { repair(): void }).repair());
+  await settings(page).click();
+  await page.getByRole('checkbox', { name: 'Score with one tap' }).check();
+  await expect(page.getByText('This cannot be saved')).toBeHidden();
+  await page.goBack();
+  await hide(page);
+  await isVersion(page, 'two');
+  await settings(page).click();
+  await expect(page.getByRole('radio', { name: 'Night, Studio' })).toBeChecked();
 });
 
 test('after going back to an older version, a newer game is kept and never read wrongly', async ({

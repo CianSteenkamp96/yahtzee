@@ -86,6 +86,54 @@ test('the publish job works only on main, after the checks, with the tools of th
   expect(publish).not.toMatch(/npx|npm run|cache: npm/);
 });
 
+test('what is online is compared, and goes back only after a failure behind publishing', () => {
+  const text = textOf('publish.yml');
+  const steps = partsOf(text.slice(text.indexOf('\n  publish:')), /^ {6}- /m);
+  expect(steps.flatMap((step) => /run: (.*)/.exec(step)?.[1] ?? [])).toEqual([
+    'npm ci --ignore-scripts --no-audit --no-fund',
+    'node scripts/publish.ts deploy',
+    'node scripts/online.ts https://yahtzee.burnpile.workers.dev',
+    'node scripts/publish.ts back',
+  ]);
+  const [deploy, compare, back] = steps.slice(-3);
+  expect(deploy).toMatch(/^ {8}id: deploy$/m);
+  expect(compare).toMatch(/^name: .*\n {8}run: .*\n$/);
+  expect(back).toMatch(/^ {8}if: failure\(\) && steps\.deploy\.outcome == 'success'$/m);
+  // Nothing else has a condition, except that both jobs are only for main.
+  expect(text.match(/\bif:/g)).toHaveLength(3);
+  expect(text).not.toContain('continue-on-error');
+});
+
+test('the files that go online are those of the browser tests, kept before a test can change them', () => {
+  const ci = textOf('ci.yml');
+  const browser = /\n {2}browser:\n[\s\S]*?(?=\n\n {2}\w)/.exec(ci)?.[0] ?? '';
+  const steps = partsOf(browser, /^ {6}- /m);
+  expect(steps.map((step) => /(?:run|uses): ([^@\n]*)/.exec(step)?.[1])).toEqual([
+    'actions/checkout',
+    'actions/setup-node',
+    'npm ci --ignore-scripts --no-audit --no-fund',
+    'npm run build',
+    'actions/upload-artifact',
+    'npx playwright install --only-shell chromium',
+    'npm run test:e2e',
+    'actions/upload-artifact',
+  ]);
+  expect(steps[4]).toMatch(/^ {8}if: inputs\.keep-app$/m);
+  expect(steps[4]).toMatch(/^ {8}with: \{ name: app, path: dist, if-no-files-found: error \}$/m);
+  expect(textOf('publish.yml')).toMatch(/^ {4}with: \{ keep-app: true \}$/m);
+  const gets = partsOf(textOf('publish.yml'), /actions\/download-artifact/);
+  expect(gets).toHaveLength(1);
+  expect(gets[0]).toMatch(/^@.*\n {8}with: \{ name: app, path: dist \}\n/);
+});
+
+test('publishing may do no more here than read', () => {
+  for (const name of ['ci.yml', 'publish.yml']) {
+    expect(textOf(name).match(/permissions:.*\n.*\n.*/g)).toEqual([
+      'permissions:\n  contents: read\n',
+    ]);
+  }
+});
+
 test('every action is pinned to a commit', () => {
   for (const { file, text } of workflows) {
     for (const [, action] of text.matchAll(/uses: (\S+)/g)) {

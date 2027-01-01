@@ -1,5 +1,6 @@
 # Puts the web app online: npm run publish:web. See docs/releasing.md.
-# The log is public. The key is in the environment "web", which only main may use, and only two steps get it.
+# The log is public. The key is in the environment "web", and only two steps get it. That only main may use the
+# environment is a setting on GitHub: this file cannot do that. See "Before the key goes in" there.
 name: Publish the web app
 
 on:

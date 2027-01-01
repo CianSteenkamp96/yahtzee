@@ -17,8 +17,8 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true }));
 
 /** What the worker knows: its version and its files. */
-async function known() {
-  await writeWorker(folder);
+async function known(source?: string) {
+  await writeWorker(folder, source);
   const code = readFileSync(join(folder, 'sw.js'), 'utf8');
   return new Function(`${code.split('\n// The worker')[0]}; return { VERSION, FILES };`)() as {
     VERSION: string;
@@ -50,6 +50,16 @@ test('the same files give the same version, and any change gives another', async
     seen.add((await known()).VERSION);
   }
   expect(seen.size).toBe(5);
+});
+
+test('another worker is another version, also with the same files', async () => {
+  const before = await known();
+  const source = `${folder}.ts`;
+  writeFileSync(source, `${readFileSync('src/platform/service-worker.ts', 'utf8')}\nscope.name;`);
+  const after = await known(source);
+  rmSync(source);
+  expect(after.FILES).toEqual(before.FILES);
+  expect(after.VERSION).not.toBe(before.VERSION);
 });
 
 test('downloads and the page for them are not stored on every phone, and change no version', async () => {

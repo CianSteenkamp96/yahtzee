@@ -12,12 +12,16 @@ let online: Record<string, string>;
 let sent: Record<string, string>;
 let folder = '';
 let address = '';
+/** The worker starts to come, and then nothing more. */
+let isHanging = false;
 const server = createServer((request, response) => {
+  if (isHanging && request.url === '/sw.js') return void response.writeHead(200, sent).write('w');
   const text = online[request.url ?? ''];
   response.writeHead(text === undefined ? 404 : 200, sent).end(text);
 });
 
 beforeEach(async () => {
+  isHanging = false;
   online = { ...FILES };
   sent = { 'x-one': 'a b; c: d', 'x-two': 'e', 'x-more': 'f' };
   folder = mkdtempSync(join(tmpdir(), 'online-'));
@@ -64,13 +68,28 @@ test('an address that does not answer is a difference, not a crash', async () =>
   expect(gone[0]).toBe('/assets/a.js does not answer');
 });
 
+test('a file that never comes is a difference too', async () => {
+  isHanging = true;
+  expect(await differences(folder, address, 100)).toEqual(['/sw.js does not answer']);
+});
+
 test('a new version may take a while to come online, but not for ever', async () => {
-  const waits: number[] = [];
-  const pause = async (ms: number) => void waits.push(ms);
+  let time = 1000;
+  const now = () => time;
+  const pause = async (ms: number) => {
+    time += ms;
+  };
   const answers = [['a'], ['b'], []];
-  expect(await waitFor(async () => answers.shift() ?? ['gone'], 5, pause)).toEqual([]);
-  expect(waits).toHaveLength(2);
+  expect(await waitFor(async () => answers.shift() ?? ['gone'], now, pause)).toEqual([]);
+  expect(answers).toEqual([]);
+  time = 1000;
   let asked = 0;
-  const never = async () => [`wrong ${++asked}`];
-  expect(await waitFor(never, 5, pause)).toEqual(['wrong 5']);
+  // Each look takes ten seconds, because something does not answer.
+  const never = async () => {
+    time += 10_000;
+    return [`wrong ${++asked}`];
+  };
+  expect(await waitFor(never, now, pause)).toEqual(['wrong 9']);
+  // Two minutes, and the look that was going on.
+  expect(time).toBeLessThanOrEqual(1000 + 130_000);
 });
