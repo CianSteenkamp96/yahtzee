@@ -49,14 +49,15 @@ function makeKey(name: string, kind: string[], ...more: string[]) {
   tool('keytool', '-exportcert', '-rfc', ...store, '-file', `${name}.pem`);
 }
 
-/** `{version}` is in the page only as the version of the app. Gives a later one with the same code. */
+/** Makes a later version with the same code. */
 export function raiseVersion(web: string, to: string): void {
   const assets = join(web, 'assets');
   const script = readdirSync(assets).find((name) => /^index-.*\.js$/.test(name)) ?? '';
   const code = readFileSync(join(assets, script), 'utf8');
-  const now = code.match(/version:(["'`])(\d+\.\d+\.\d+)\1/);
-  if (!now) throw new Error('The page does not say its version');
-  writeFileSync(join(assets, script), code.replace(now[0], `version:"${to}"`));
+  const parts = code.split(new RegExp(`(["'\`])${version.replaceAll('.', '\\.')}\\1`));
+  // Before it, the sign around it, and after it.
+  if (parts.length !== 3) throw new Error('The version is not once in the page');
+  writeFileSync(join(assets, script), `${parts[0]}"${to}"${parts[2]}`);
 }
 
 if (import.meta.main) {

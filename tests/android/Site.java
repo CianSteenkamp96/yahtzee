@@ -31,7 +31,6 @@ class Site {
         server.setHttpsConfigurator(new HttpsConfigurator(context));
         server.createContext("/", exchange -> {
             String name = exchange.getRequestURI().getPath().substring(1);
-            System.out.println(name);
             Path file = folder.resolve(name);
             if (Files.exists(folder.resolve("elsewhere")) && !name.startsWith("moved-")) {
                 exchange.getResponseHeaders().add("Location", "/moved-" + name);
@@ -48,6 +47,5 @@ class Site {
             exchange.close();
         });
         server.start();
-        System.out.println("Open");
     }
 }

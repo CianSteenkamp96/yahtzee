@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 import app.dice.R;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.ServerPath;
@@ -163,7 +164,7 @@ public final class Updates {
 
     private String lookNow(boolean isAsked) {
         try {
-            search.look();
+            look();
         } catch (Search.NoRoom problem) {
             return "space";
         } catch (Search.TooOld problem) {
@@ -178,6 +179,16 @@ public final class Updates {
         }
         runs.looked(System.currentTimeMillis());
         return "newest";
+    }
+
+    /** Says in the log of the phone what was wrong. It never says who plays or what. */
+    private void look() throws IOException {
+        try {
+            search.look();
+        } catch (IOException | RuntimeException problem) {
+            Log.w("Updates", problem);
+            throw problem;
+        }
     }
 
     /** Uses the newest that is here. The page saved everything first. */

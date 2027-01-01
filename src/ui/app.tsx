@@ -3,7 +3,7 @@ import type { AppUpdates, Update } from '../platform/android-updates.ts';
 import { matchBars } from '../platform/bars.ts';
 import { isSafariTab } from '../platform/keep-storage.ts';
 import type { Games, Session, Setup } from '../session/index.ts';
-import { AboutPage } from './about.tsx';
+import { AboutPage, VERSION } from './about.tsx';
 import { Dialog } from './dialog.tsx';
 import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
@@ -172,7 +172,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
   // After drawing it, because a version that cannot show this has to go.
-  useEffect(() => void (answer && updates?.answered(__ABOUT__.version, answer.status)), [answer]);
+  useEffect(() => void (answer && updates?.answered(VERSION, answer.status)), [answer]);
   useEffect(() => updates?.watch(setUpdate), []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
   const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });

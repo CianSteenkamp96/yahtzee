@@ -7,6 +7,8 @@ import type { DiceSkin } from './dice/index.ts';
 import { DiceRow, MenuPage, SOME_DICE } from './page.tsx';
 
 const { version, credits, texts } = __ABOUT__;
+/** Of this page. Only here, so that what About says and what the app tells Android is the same. */
+export const VERSION = version;
 
 type Props = {
   skin: DiceSkin;

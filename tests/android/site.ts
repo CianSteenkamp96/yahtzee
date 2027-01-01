@@ -22,12 +22,15 @@ export async function openSite() {
   for (const name of ['site', 'app', 'update', 'other']) {
     put(`/tmp/keys/${name}.p12`, readFileSync(join(TRIALS, `${name}.p12`)));
   }
-  sh(
-    `if ! grep -qs Open /tmp/site.log; then
-      java /tmp/Site.java /tmp/site /tmp/keys/site.p12 ${PASSWORD} >> /tmp/site.log 2>/dev/null &
-      for _ in $(seq 100); do grep -qs Open /tmp/site.log && break; sleep 0.2; done
-    fi`,
-  );
+  inside([
+    'bash',
+    '-c',
+    `isOpen() { (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null; }
+    isOpen && exit
+    java /tmp/Site.java /tmp/site /tmp/keys/site.p12 ${PASSWORD} >/dev/null 2>&1 &
+    for _ in $(seq 100); do isOpen && exit; sleep 0.2; done
+    exit 1`,
+  ]);
 }
 /** If the phone can reach the site. It forgets the way when it restarts. */
 export const connect = (isOn = true) =>
@@ -37,13 +40,6 @@ export const clearSite = () => void sh('rm -rf /tmp/site && mkdir /tmp/site');
 /** See Site.java. */
 export const setSite = (word: 'cut' | 'elsewhere', isSo: boolean) =>
   void sh(isSo ? `touch /tmp/site/${word}` : `rm -f /tmp/site/${word}`);
-/** What was asked since the last time. */
-export function asked(): string[] {
-  const names = sh('tail -n +2 /tmp/site.log').split('\n').filter(Boolean);
-  sh('echo Open > /tmp/site.log');
-  return names;
-}
-
 const MAIN = /<script type="module"[^>]*src="([^"]*)"><\/script>/;
 /** What can be wrong with a version, or different. Each is code for its page, where `MAIN` starts the app. */
 export const FAULTS = {

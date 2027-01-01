@@ -148,7 +148,7 @@ test('it finds a new version by itself and uses it after a restart, never in a g
   expect(await kept(page)).toEqual(then);
   await expect(page.getByText(news)).toBeHidden();
   await page.getByRole('button', { name: 'Statistics' }).click();
-  await expect(page.getByText(/1 game/).first()).toBeVisible();
+  await expect(page.getByText(/^Highest/).first()).toBeVisible();
   await phone.restart();
   site.connect();
   page = await phone.openApp(id);
