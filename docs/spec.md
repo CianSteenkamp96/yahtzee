@@ -33,13 +33,14 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 - **How to play:** a short guide in the app.
 - **Statistics**, always counted and kept on the device. On a shared phone only for "you".
   - Games: played, won and lost against people, bots and both, the current and longest winning and losing streak, longest
-    and shortest game, total time, biggest table, hardest bot beaten. Alone there is nobody to beat, so those games count
-    only as played and for what follows.
+    and shortest game, total time, biggest table, hardest bot beaten in a game that you won. A shared win is a win. Alone there is
+    nobody to beat, so those games count as played, and for Scores, Dice and Saved rolls. They do not count for the rest of this line, also
+    not for the times.
   - Scores: highest, average, lowest, a graph of the last games, how often you get the upper bonus.
   - Dice: Yahtzees, most in one game, average for each row, how often you score a 0 in it, how often each number came up.
   - Saved rolls: most saved at once, and how many you use.
   - A filter: all games, without saved rolls, with saved rolls. High scores with and without are never mixed: with "all games"
-    both are shown.
+    both are shown. With a filter, everything counts as if there were no other games, also the streak that goes on now.
 - **On a laptop** the dice and everyone's scores are side by side. Phones are used upright.
 - **Web:** works offline after the first visit and can be put on the home screen.
 - **Android:** installed from our own page with a QR code. Then it updates itself from inside.

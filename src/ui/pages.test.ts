@@ -99,6 +99,25 @@ describe('back goes', () => {
     ],
     ['from the guide to the start', (pages) => pages.open('guide'), 'start'],
     [
+      'from statistics to the end of the game',
+      (pages) => {
+        pages.enter('game');
+        pages.open('statistics');
+      },
+      'game',
+    ],
+    [
+      'to the start from a setup that came after statistics and a game',
+      (pages, tab) => {
+        pages.enter('game');
+        pages.open('statistics');
+        pages.enter('setup');
+        tab.arrive();
+        expect(at(pages)).toBe('setup');
+      },
+      'start',
+    ],
+    [
       'from about to settings',
       (pages) => {
         pages.open('settings');

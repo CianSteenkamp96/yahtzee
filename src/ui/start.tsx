@@ -20,7 +20,7 @@ type Props = {
   onGoOn: () => void;
   onPlay: (setup: Setup) => void;
   onSetup: () => void;
-  onOpen: (page: 'settings' | 'guide') => void;
+  onOpen: (page: 'statistics' | 'settings' | 'guide') => void;
 };
 
 /** The same as last time is one tap. */
@@ -57,6 +57,9 @@ export function Start({ skin, last, gameOn, note, onGoOn, onPlay, onSetup, onOpe
           </button>
           <LinkLine name="Change players" onClick={onSetup} />
           <nav class="start-more">
+            <button type="button" onClick={() => onOpen('statistics')}>
+              Statistics
+            </button>
             <button type="button" onClick={() => onOpen('settings')}>
               Settings
             </button>

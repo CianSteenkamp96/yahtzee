@@ -3,7 +3,7 @@
 /** Where a game starts from and ends at. Each has a fixed place in the history. */
 type Main = 'start' | 'setup' | 'game';
 /** Pages that open on top of any other, and go back to it. */
-type Extra = 'settings' | 'guide' | 'about';
+type Extra = 'settings' | 'guide' | 'about' | 'statistics';
 export type DialogId = 'menu' | 'cards' | 'end-game';
 
 /** A new object after every change. So whoever waited for an answer can see if someone went on. */
@@ -16,7 +16,13 @@ export type Place = {
 };
 
 const MAINS = { start: 0, setup: 1, game: 1 } as const satisfies Record<Main, number>;
-const PAGES: readonly unknown[] = [...Object.keys(MAINS), 'settings', 'guide', 'about'];
+const PAGES: readonly unknown[] = [
+  ...Object.keys(MAINS),
+  'settings',
+  'guide',
+  'about',
+  'statistics',
+];
 const START: Place = { page: 'start', dialog: null, depth: 0 };
 
 type Browser = {

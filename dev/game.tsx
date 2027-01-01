@@ -1,7 +1,7 @@
 /**
  * A page for developers: the screens in states that are hard to reach. For example
  * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `page=settings`
- * shows that page instead of the game.
+ * shows that page instead of the game. `page=statistics&finished=both` has made-up finished games.
  */
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
@@ -12,6 +12,7 @@ import type {
   ActResult,
   Games,
   Listener,
+  SavedGame,
   Seat,
   Session,
   Step,
@@ -21,6 +22,7 @@ import { App } from '../src/ui/app.tsx';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
 import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
+import { savedGames } from '../src/ui/stats/testing.ts';
 import { THEMES, type ThemeId } from '../src/ui/themes.ts';
 
 const FIVES: Dice = [5, 5, 5, 5, 5];
@@ -197,7 +199,23 @@ const games: Games = {
     if (reason) return { ok: false, reason };
     return { ok: true, session: simple(viewOf({ seats: setup.seats })) };
   },
-  finished: async () => ({ ok: true, games: [], unreadable: 0 }),
+  async finished() {
+    const name = wanted.get('finished') ?? 'none';
+    if (name === 'no-storage' || name === 'newer') return { ok: false, reason: name };
+    return { ok: true, games: FINISHED[name] ?? [], unreadable: name === 'nobody' ? 2 : 0 };
+  },
+};
+
+const FINISHED: Record<string, SavedGame[]> = {
+  none: [],
+  nobody: savedGames({ count: 2 }).map((game) => ({ ...game, you: null })),
+  one: savedGames({ count: 1 }),
+  alone: savedGames({ count: 60 }).filter(({ seats }) => seats.length === 1),
+  without: savedGames({ kind: 'without' }),
+  both: savedGames(),
+  /** The last 20 are all of one kind. */
+  before: [...savedGames().slice(1, 2), ...savedGames({ kind: 'without' }).slice(2)],
+  high: savedGames({ extraYahtzees: 11 }),
 };
 
 const List = () => (

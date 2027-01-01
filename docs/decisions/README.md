@@ -14,3 +14,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0008](0008-drawing-dice.md) | Dice drawn with CSS, and a throw that only shows the result |
 | [0009](0009-game-screen.md) | How the game screen is split |
 | [0010](0010-menus.md) | The pages around the game, and how settings are kept |
+| [0012](0012-statistics.md) | What counts in the statistics, and that only games are kept |

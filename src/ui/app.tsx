@@ -16,6 +16,7 @@ import type { SettingsStore } from './settings-store.ts';
 import { setupIn } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
 import { Start } from './start.tsx';
+import { StatsPage } from './stats/stats-page.tsx';
 import { THEMES } from './themes.ts';
 
 /** What the storage gave. `session` is the last game, also when it is over. */
@@ -180,6 +181,15 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
         );
       case 'guide':
         return <Guide skin={skin} onBack={pages.back} />;
+      case 'statistics':
+        return (
+          <StatsPage
+            skin={skin}
+            read={games.finished}
+            onBack={pages.back}
+            onStart={() => pages.enter('setup')}
+          />
+        );
       case 'about':
         return <AboutPage skin={skin} onBack={pages.back} />;
     }

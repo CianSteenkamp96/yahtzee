@@ -7,10 +7,11 @@
 | Page | How you get there | Back goes to |
 |---|---|---|
 | Start | Opening the app | Out of the app |
-| New game | "Change players", or "New game" after the end, in the place of that game | The start |
+| New game | "Change players", "Start a game" in empty statistics, or "New game" after the end, in the place of that game | The start |
 | Game | "Play", "Go on" or "Start", in the place of the setup | The start, which offers "Go on". Bots wait |
 | Menu, All scorecards | In a game | The game |
 | Settings, How to play | The start, or the menu in a game, in the place of that menu | Where you came from |
+| Statistics | The start, or the end of a game | Where you came from |
 | About | Settings | Settings |
 | "End the game that is on?" | Starting a game while one is on | The page below it, and nothing ends |
 | "Opening", "Cannot save", "Update first" | In the place of a page that waits for the storage | The page before that one |

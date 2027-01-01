@@ -108,9 +108,12 @@ const faults = (page: Page) =>
         }),
     );
     for (const { element, box } of boxes) {
-      if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0) {
-        wrong.push(`cut: ${named(element)}`);
-      }
+      const picture = element.closest('svg')?.getBoundingClientRect();
+      // The size of a text in a picture is in the units of that picture. Its edges cut it.
+      const isCut = picture
+        ? box.left < picture.left || box.right > picture.right
+        : element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0;
+      if (isCut) wrong.push(`cut: ${named(element)}`);
       if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) {
         wrong.push(`text outside: ${named(element)}`);
       }
@@ -168,7 +171,18 @@ for (const [theme, width, height] of SIZES) {
 }
 
 /** The pages around the game, with six long names. */
-const PAGES = ['start', 'setup', 'settings', 'guide', 'about'];
+const PAGES = ['start', 'setup', 'settings', 'guide', 'about', 'statistics&finished=both'];
+/** What else the page with statistics can show. */
+const STATISTICS = [
+  'none',
+  'nobody',
+  'one',
+  'alone',
+  'without',
+  'before',
+  'high',
+  'no-storage',
+].map((finished) => `statistics&finished=${finished}`);
 
 /**
  * Shows a page on a screen that is high enough for all of it, because these pages scroll. Not on a
@@ -193,7 +207,7 @@ for (const [theme, width, height] of [
   ['wine', 1280, 800],
 ] as const) {
   test(`the pages around the game fit in ${theme} at ${width} x ${height}`, async ({ page }) => {
-    for (const name of PAGES) {
+    for (const name of [...PAGES, ...STATISTICS]) {
       await showWhole(page, name, width, height, theme);
       const found = await faults(page);
       const wrong = width > height ? found.filter((each) => !/outside/.test(each)) : found;

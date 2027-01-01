@@ -57,6 +57,7 @@ const SHAPES = {
   up: 'M11 17V5M5.5 10.5L11 5l5.5 5.5',
   down: 'M6 9l5 5 5-5',
   add: 'M11 5v12M5 11h12',
+  chart: 'M4 18v-6M11 18V4M18 18V8',
   remove: 'M6 6l10 10M16 6L6 16',
 } as const;
 
