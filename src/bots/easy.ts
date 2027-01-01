@@ -15,6 +15,9 @@ const ENOUGH = 15;
 /** or when it has this many dice for a row in the upper half. */
 const ENOUGH_ALIKE = 3;
 
+/** Rows that add up all dice. With low ones they give little. */
+const ANY_DICE: readonly Row[] = ['threeOfAKind', 'fourOfAKind', 'chance'];
+
 /** What easy gives up first when no row gives points. */
 const CROSSES_OUT: readonly Row[] = [
   'ones',
@@ -34,45 +37,54 @@ const CROSSES_OUT: readonly Row[] = [
 
 /**
  * Plays casually, by fixed habits. Only when a habit would cost a lot does it do what medium does. So
- * its mistakes stay small, also in positions that nobody thought of.
+ * its mistakes stay small, also in positions that nobody thought of. What is complete it always takes:
+ * to pass up a Yahtzee looks absurd, even when the same dice can give more.
  */
 export function easy(state: GameState): Action {
+  const { card, dice } = lookAt(state);
+  const complete = completeRow(choices(card, dice));
+  if (complete) return { type: 'score', row: complete };
+
   const action = byHabit(state);
   const weighed = weigh(state, mediumOutlook());
   return costOf(state, action, weighed) > TOO_COSTLY ? bestAction(state, weighed) : action;
 }
+
+function lookAt({ turn, players }: GameState) {
+  const player = turn && players[turn.seat];
+  if (!turn?.dice || !player) throw new RangeError('There are no dice to look at');
+  return { ...player, turn, dice: turn.dice };
+}
+
+const completeRow = (options: readonly Choice[]): Row | undefined =>
+  COMPLETE.find((row) => options.some((option) => option.row === row && option.points > 0));
 
 /**
  * Picks one row to go for, and holds dice for that row. It uses no odds and never plans: not for the
  * upper bonus, and not with saved rolls.
  */
 export function byHabit(state: GameState): Action {
-  const { turn } = state;
-  const player = turn && state.players[turn.seat];
-  if (!turn?.dice || !player) throw new RangeError('There are no dice to look at');
-
-  const options = choices(player.card, turn.dice);
-  const complete = COMPLETE.find((row) =>
-    options.some((option) => option.row === row && option.points > 0),
-  );
+  const { card, savedRolls, turn, dice } = lookAt(state);
+  const options = choices(card, dice);
+  const complete = completeRow(options);
   if (complete) return { type: 'score', row: complete };
 
-  const counts = countDice(turn.dice);
+  const counts = countDice(dice);
   const most = Math.max(...counts);
   const best = favourite(options, counts);
-  const open = ROWS.filter((row) => player.card.rows[row] === null);
+  const open = ROWS.filter((row) => card.rows[row] === null);
   // Another Yahtzee gives 100 points, so that row can still be a goal after it is filled. The last
   // row goes first, unless only one die is missing.
-  const goesForExtra = canHaveExtraYahtzee(player.card) && (open.length > 1 || most >= 4);
+  const goesForExtra = canHaveExtraYahtzee(card) && (open.length > 1 || most >= 4);
   const wanted: readonly Row[] = goesForExtra ? [...open, 'yahtzee'] : open;
-  const hold = whatToHold(counts, wanted);
-  const isDone = sum(hold) === turn.dice.length;
+  const hold = whatToHold(counts, wanted, open.length === 1);
+  const isDone = sum(hold) === dice.length;
   const alike = counts[UPPER_ROWS.indexOf(best.row)] ?? 0;
   // With four alike and a Yahtzee that still counts, no row is good enough to stop for.
   const isOneShort = wanted.includes('yahtzee') && most === 4;
   const isGood = best.points >= ENOUGH || alike >= ENOUGH_ALIKE;
   const isEnough = open.length > 1 && isGood && !isOneShort;
-  const canRoll = turn.rollsLeft > 0 || (player.savedRolls > 0 && !isEnough);
+  const canRoll = turn.rollsLeft > 0 || (savedRolls > 0 && !isEnough);
   if (isDone || !canRoll) return { type: 'score', row: best.row };
   return holdOrRoll(turn, hold);
 }
@@ -92,7 +104,7 @@ function favourite(options: readonly Choice[], counts: readonly number[]): Choic
     const inUpper = (one: Row) => counts[UPPER_ROWS.indexOf(one)] ?? 0;
     const most = Math.max(0, ...options.map((option) => inUpper(option.row)));
     if (UPPER_ROWS.includes(row)) return inUpper(row) === 1 && most > 1;
-    return (row === 'threeOfAKind' || row === 'fourOfAKind') && most >= 3 && points < ENOUGH;
+    return ANY_DICE.includes(row) && most >= 3 && points < ENOUGH;
   }
 }
 
@@ -115,7 +127,11 @@ const HIGH = 4;
 const PAIRS: readonly Row[] = ['fullHouse', 'threeOfAKind'];
 
 /** How many dice of each number easy holds: those for the row that looks nearest. */
-function whatToHold(counts: readonly number[], open: readonly Row[]): readonly number[] {
+function whatToHold(
+  counts: readonly number[],
+  open: readonly Row[],
+  isLastRow: boolean,
+): readonly number[] {
   // Habit: two pairs are hard to let go, as long as both can still give points.
   const pairs = counts.map((count) => (count === 2 ? count : 0));
   const isUseful = (_: number, i: number) => pairs[i] === 0 || open.includes(UPPER_ROWS[i] as Row);
@@ -123,7 +139,7 @@ function whatToHold(counts: readonly number[], open: readonly Row[]): readonly n
   if (sum(pairs) === 4 && fitsPairs) return pairs;
 
   const { hold, likesExtra } = open
-    .map((each) => goalFor(each, counts))
+    .map((each) => goalFor(each, counts, isLastRow))
     .reduce((best, next) => (next.near > best.near ? next : best));
   // Habit: a higher die next to two or three alike looks useful, but costs a roll.
   const highest = counts.findLastIndex((count) => count > 0);
@@ -131,7 +147,7 @@ function whatToHold(counts: readonly number[], open: readonly Row[]): readonly n
   return isExtra ? hold.map((count, i) => (i === highest ? 1 : count)) : hold;
 }
 
-function goalFor(row: Row, counts: readonly number[]): Goal {
+function goalFor(row: Row, counts: readonly number[], isLastRow: boolean): Goal {
   const number = UPPER_ROWS.indexOf(row);
   // With as many dice, the highest number looks best.
   if (number >= 0)
@@ -144,13 +160,16 @@ function goalFor(row: Row, counts: readonly number[]): Goal {
   const straight = longestStraight(counts);
   switch (row) {
     case 'threeOfAKind':
-    case 'fourOfAKind':
-      // With four alike the last die only adds points. Then a high one is good enough.
+    case 'fourOfAKind': {
+      // Once the row fits, the other dice only add points. Then high ones are good enough. With three
+      // alike easy still hopes for more of them, unless this is its last row.
+      const fits = count === 4 || (count === 3 && row === 'threeOfAKind' && isLastRow);
       return {
-        hold: count === 4 ? same.map((each, i) => each || (high[i] as number)) : same,
+        hold: fits ? same.map((each, i) => each || (high[i] as number)) : same,
         near: count + TEMPTS,
         likesExtra: true,
       };
+    }
     case 'fullHouse':
       return {
         hold: same.map((each) => Math.min(each, 3)),
@@ -172,13 +191,18 @@ function goalFor(row: Row, counts: readonly number[]): Goal {
 const only = (number: number, counts: readonly number[]) =>
   counts.map((count, i) => (i === number ? count : 0));
 
-/** One die of each number in the longest straight that is there, and of the highest one of those. */
+/** A straight needs a 3 and a 4, and can do without a 1 or a 6. */
+const fromMiddle = (places: readonly number[]) =>
+  Math.abs(sum(places) / places.length - (UPPER_ROWS.length - 1) / 2);
+
+/** One die of each number in the longest row of numbers, and the one nearest to the middle of those. */
 function longestStraight(counts: readonly number[]): readonly number[] {
   let longest: number[] = [];
   let now: number[] = [];
   counts.forEach((count, i) => {
     now = count > 0 ? [...now, i] : [];
-    if (now.length >= longest.length) longest = now;
+    const isNearer = now.length === longest.length && fromMiddle(now) <= fromMiddle(longest);
+    if (now.length > longest.length || isNearer) longest = now;
   });
   return counts.map((_, i) => (longest.includes(i) ? 1 : 0));
 }

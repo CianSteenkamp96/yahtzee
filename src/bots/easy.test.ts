@@ -12,6 +12,7 @@ import {
   finishTurn,
   isHopeless,
   keptBy,
+  takesComplete,
   turnsOf,
 } from './testing.ts';
 
@@ -71,6 +72,11 @@ describe('easy goes for what it sees', () => {
     ['a Yahtzee', ['yahtzee'], [3, 3, 5, 5, 6], [5, 5]],
     ['Chance', ['chance'], [1, 1, 3, 4, 6], [4, 6]],
     ['a straight, with two starts', ['largeStraight'], [1, 2, 4, 5, 5], [4, 5]],
+    ['a straight, without two in a row', ['largeStraight'], [6, 4, 2, 6, 2], [4]],
+    ['a straight, with a 2 and a 5', ['largeStraight'], [2, 2, 5, 5, 5], [5]],
+    ['a straight, with a 3 in the middle', ['largeStraight'], [1, 1, 3, 6, 6], [3]],
+    ['Twos and a Yahtzee, with three 5s', ['twos', 'yahtzee'], [2, 2, 5, 5, 5], [5, 5, 5]],
+    ['Ones and Chance, with high dice', ['ones', 'chance'], [1, 1, 3, 4, 5], [1, 1]],
     ['Ones and a Yahtzee', ['ones', 'yahtzee'], [1, 4, 4, 3, 6], [1]],
     ['Four of a kind', ['fourOfAKind'], [2, 2, 5, 5, 1], [5, 5]],
     ['a full house', ['fullHouse'], [3, 3, 3, 3, 1], [3, 3, 3]],
@@ -88,6 +94,26 @@ describe('easy goes for what it sees', () => {
   });
 });
 
+describe('easy takes what is complete, whatever else it could bring', () => {
+  const upper = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 5, sixes: null };
+
+  test('a Yahtzee, although the same dice in Sixes bring the upper bonus', () => {
+    const card = fullCardExcept({ ...upper, yahtzee: null });
+    expect(heldBy({ card }, [6, 6, 6, 6, 6], 0)).toEqual(score('yahtzee'));
+  });
+
+  test('a small straight, although a 3 would bring the upper bonus', () => {
+    const near = { ...upper, threes: null, fives: 15, sixes: 24, smallStraight: null };
+    expect(heldBy({ card: fullCardExcept(near) }, [4, 1, 3, 2, 3])).toEqual(score('smallStraight'));
+  });
+
+  test('a full house, although three 6s are on their way to an extra Yahtzee', () => {
+    const card = fullCardExcept({ fullHouse: null, chance: null, yahtzee: 50 });
+    const player = { card, savedRolls: 3 };
+    expect(heldBy(player, [6, 6, 6, 3, 3], 2, true)).toEqual(score('fullHouse'));
+  });
+});
+
 test('easy takes the 100 points for an extra Yahtzee, also when no row needs these dice', () => {
   const card = fullCardExcept({ ones: null, twos: null, yahtzee: 50 });
   expect(heldBy({ card }, [4, 4, 4, 4, 4])).toMatchObject({ type: 'score' });
@@ -98,6 +124,13 @@ test('with only Four of a kind left, easy stops with four alike and a high die',
   expect(heldBy({ card }, [6, 6, 6, 6, 6])).toEqual(score('fourOfAKind'));
   expect(heldBy({ card }, [2, 2, 2, 2, 4])).toEqual(score('fourOfAKind'));
   expect(heldBy({ card }, [2, 2, 2, 2, 3])).toEqual([2, 2, 2, 2]);
+});
+
+test('with only Three of a kind left, easy keeps high dice next to three alike', () => {
+  const card = fullCardExcept({ threeOfAKind: null });
+  expect(heldBy({ card }, [2, 2, 2, 6, 6])).toEqual(score('threeOfAKind'));
+  expect(heldBy({ card }, [2, 2, 2, 6, 1])).toEqual([2, 2, 2, 6]);
+  expect(heldBy({ card }, [2, 2, 2, 3, 1])).toEqual([2, 2, 2, 3]);
 });
 
 test('easy goes for an extra Yahtzee when it has four alike', () => {
@@ -141,29 +174,39 @@ describe('easy fills the row where the dice belong', () => {
     ['one 6 is better than one 1', ['ones', 'sixes'], [1, 2, 3, 4, 6], 'sixes'],
     ['a poor Four of a kind', ['ones', 'fourOfAKind'], [1, 1, 1, 1, 4], 'ones'],
     ['a poor Three of a kind', ['twos', 'threeOfAKind'], [2, 2, 2, 1, 4], 'twos'],
+    ['four 1s in Ones, not in Chance', ['ones', 'chance'], [1, 1, 1, 1, 5], 'ones'],
+    ['three 1s in Ones, not in Chance', ['ones', 'chance'], [1, 1, 1, 2, 3], 'ones'],
+    ['a good Chance', ['ones', 'chance'], [1, 1, 1, 6, 6], 'chance'],
+    ['a poor Chance with only two alike', ['ones', 'chance'], [1, 1, 2, 3, 4], 'chance'],
     ['a good Three of a kind', ['twos', 'threeOfAKind'], [2, 2, 2, 5, 4], 'threeOfAKind'],
   ])('%s', (_, rows, dice, row) => {
     expect(scored(rows, dice)).toEqual(score(row));
   });
 
-  test.each<[Row, Row, Dice]>([
-    ['ones', 'sixes', [2, 2, 3, 4, 4]],
-    ['ones', 'yahtzee', [2, 2, 3, 4, 4]],
-    ['fourOfAKind', 'threes', [2, 2, 1, 4, 4]],
-    ['yahtzee', 'smallStraight', [2, 2, 3, 4, 4]],
-    ['largeStraight', 'yahtzee', [2, 2, 3, 4, 4]],
-  ])('without points it crosses out %s before %s', (first, second, dice) => {
-    expect(scored([first, second], dice)).toEqual(score(first));
-  });
-});
-
-test('easy does what medium does when its habit costs too much', () => {
-  // The 2 gives the upper bonus. The habit is to go for a Yahtzee.
-  const filled = { ones: 3, twos: null, threes: 9, fours: 12, fives: 15, sixes: 20 };
-  const card = fullCardExcept({ ...filled, yahtzee: null });
-  const state = gameAt({ players: [{ card }], dice: [3, 2, 5, 5, 5], rollsLeft: 1 });
-  expect(keptBy(state, byHabit(state))).toEqual([5, 5, 5]);
-  expect(keptBy(state, easy(state))).toEqual([2]);
+  /** Chance always gives points, so it is never crossed out. */
+  const CROSSES_OUT: readonly Row[] = [
+    'ones',
+    'twos',
+    'fourOfAKind',
+    'threes',
+    'fullHouse',
+    'largeStraight',
+    'threeOfAKind',
+    'fours',
+    'yahtzee',
+    'smallStraight',
+    'fives',
+    'sixes',
+  ];
+  test.each(CROSSES_OUT.slice(1).map((second, i) => [CROSSES_OUT[i] as Row, second] as const))(
+    'without points it crosses out %s before %s',
+    (first, second) => {
+      const card = fullCardExcept({ [first]: null, [second]: null });
+      const sets = Array.from({ length: FULL_SETS }, (_, set) => diceOf(set));
+      const dice = sets.find((each) => choices(card, each).every(({ points }) => points === 0));
+      expect(scored([first, second], dice as Dice)).toEqual(score(first));
+    },
+  );
 });
 
 describe('easy makes mistakes that look human', () => {
@@ -193,11 +236,12 @@ describe('easy makes mistakes that look human', () => {
     expect(heldBy({ card: withChance }, [1, 2, 3, 5, 6])).toEqual([5, 6]);
   });
 
-  test('it does not see that the upper bonus is near', () => {
-    const upper = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: null };
-    const card = fullCardExcept({ ...upper, threes: null, chance: null });
-    const state = gameAt({ players: [{ card }], dice: [6, 6, 6, 5, 4], rollsLeft: 0 });
-    expect(easy(state)).toEqual(score('chance'));
+  test('it sees the upper bonus only when missing it costs more than its limit', () => {
+    // It needs three 2s for the bonus.
+    const upper = { ones: 2, twos: null, threes: 9, fours: 12, fives: 10, sixes: 24 };
+    const card = fullCardExcept({ ...upper, yahtzee: null });
+    expect(heldBy({ card }, [2, 3, 5, 5, 5], 1)).toEqual([5, 5, 5]);
+    expect(heldBy({ card }, [2, 2, 5, 5, 5], 1)).toEqual([2, 2]);
   });
 });
 
@@ -224,34 +268,51 @@ describe('easy with saved rolls', () => {
   });
 });
 
-describe('the habits of easy are never absurd', () => {
+describe.each([
+  ['easy', easy, 20],
+  ['its habits alone', byHabit, 60],
+] as const)('%s is never absurd', (_, decide, howMany) => {
   const random = seeded(5);
   /** Any rows may be filled, and the Yahtzee row with 0 or 50. */
-  const cards = Array.from({ length: 60 }, () => {
+  const cards = Array.from({ length: howMany }, () => {
     const points = (row: Row) => (row === 'yahtzee' && random() < 0.5 ? 50 : 0);
     const filled = ROWS.filter(() => random() < 0.5).slice(1);
     return cardWith(Object.fromEntries(filled.map((row) => [row, points(row)])));
   });
 
+  const ANY_DICE: readonly Row[] = ['threeOfAKind', 'fourOfAKind', 'chance'];
   const COMPLETE: readonly Row[] = ['yahtzee', 'largeStraight', 'smallStraight', 'fullHouse'];
 
-  test('with any dice on any card they', () => {
+  test('with any dice on any card it', () => {
     for (const card of cards) {
       for (let set = 0; set < FULL_SETS; set++) {
         const dice = diceOf(set);
         const options = choices(card, dice);
         for (const rollsLeft of [0, 1, 2]) {
-          const action = byHabit(gameAt({ players: [{ card }], dice, rollsLeft }));
+          const action = decide(gameAt({ players: [{ card }], dice, rollsLeft }));
           const chosen = options.find((each) => action.type === 'score' && each.row === action.row);
           const message = JSON.stringify({ card, dice, rollsLeft, action });
-          // never roll a Yahtzee, a straight or a full house away,
-          const isComplete = options.some(
+          // never passes up a Yahtzee, a straight or a full house,
+          const complete = options.filter(
             ({ row, points }) => points > 0 && COMPLETE.includes(row),
           );
-          const isExtra = options.some(({ extraYahtzee }) => extraYahtzee);
-          if (isComplete || isExtra) expect(chosen, message).toBeDefined();
+          if (complete.length > 0) expect(complete, message).toContain(chosen);
+          if (options.some(({ row, points }) => row === 'yahtzee' && points > 0)) {
+            expect(chosen?.row, message).toBe('yahtzee');
+          }
+          if (options.some(({ extraYahtzee }) => extraYahtzee)) {
+            expect(chosen, message).toBeDefined();
+          }
           if (!chosen) continue;
-          // and never take 0 points when there are some.
+          // never fills a row that adds up all dice with low ones that belong in the upper half,
+          if (ANY_DICE.includes(chosen.row) && chosen.points < 15) {
+            const belongs = UPPER_ROWS.filter(
+              (row, i) =>
+                card.rows[row] === null && dice.filter((die) => die === i + 1).length >= 3,
+            );
+            expect(belongs, message).toEqual([]);
+          }
+          // and never takes 0 points when there are some.
           if (options.some(({ points }) => points > 0)) {
             expect(chosen.points, message).toBeGreaterThan(0);
           }
@@ -265,8 +326,9 @@ describe.each([false, true])('in 150 games of easy, with saved rolls %s', (withS
   const turns = turnsOf('easy', { games: 150, withSavedRolls });
   const share = (found: typeof turns) => found.length / turns.length;
 
-  test('no turn ends early with less than 20 points, except with four or five alike', () => {
-    const early = turns.filter(({ rollsLeft, points }) => rollsLeft > 0 && points < 20);
+  test('no turn but the last ends early with less than 20 points, except with four or five alike', () => {
+    const notLast = turns.filter((_, i) => (i + 1) % ROWS.length !== 0);
+    const early = notLast.filter(({ rollsLeft, points }) => rollsLeft > 0 && points < 20);
     const mostAlike = (dice: Dice) =>
       Math.max(...dice.map((die) => dice.filter((each) => each === die).length));
     expect(early.filter(({ rolled }) => mostAlike(rolled.at(-1) as Dice) < 4)).toEqual([]);
@@ -316,8 +378,9 @@ describe.each([false, true])('what easy decides, with saved rolls %s', (withSave
     expect(all.filter(({ state, action }) => isHopeless(state, action))).toEqual([]);
   });
 
-  test('no decision costs more than its limit', () => {
-    expect(all.filter(({ cost }) => cost > TOO_COSTLY)).toEqual([]);
+  test('no decision costs more than its limit, except to take what is complete', () => {
+    const costly = all.filter(({ cost }) => cost > TOO_COSTLY);
+    expect(costly.filter(({ state, action }) => !takesComplete(state, action))).toEqual([]);
     expect(TOO_COSTLY).toBe(10);
   });
 

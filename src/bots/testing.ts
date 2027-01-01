@@ -5,6 +5,7 @@ import type {
   GameState,
   Player,
   RollDie,
+  Row,
   Scorecard,
   Turn,
 } from '../game/index.ts';
@@ -102,6 +103,16 @@ export function* decisionsOf(
 /** Medium looks ahead over the whole turn, so it can say what every action costs. */
 export const costByMedium = (state: GameState, action: Action): number =>
   costOf(state, action, weigh(state, mediumOutlook()));
+
+/** If a bot scores a full house, a straight or a Yahtzee. Easy always takes those, whatever that costs. */
+export function takesComplete({ players, turn }: GameState, action: Action): boolean {
+  const { dice } = turn as Turn & { dice: Dice };
+  const found = choices((players[0] as Player).card, dice).find(
+    ({ row }) => action.type === 'score' && row === action.row,
+  );
+  const complete: readonly Row[] = ['fullHouse', 'smallStraight', 'largeStraight', 'yahtzee'];
+  return found !== undefined && found.points > 0 && complete.includes(found.row);
+}
 
 /** The dice that stay for the next roll. All of them when the turn ends. */
 export function keptBy({ turn }: GameState, action: Action): readonly Die[] {

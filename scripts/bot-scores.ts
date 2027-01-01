@@ -9,7 +9,13 @@
  *                                    net. Takes about a minute.
  */
 import { byHabit, easy, TOO_COSTLY } from '../src/bots/easy.ts';
-import { average, costByMedium, decisionsOf, pointsOf } from '../src/bots/testing.ts';
+import {
+  average,
+  costByMedium,
+  decisionsOf,
+  pointsOf,
+  takesComplete,
+} from '../src/bots/testing.ts';
 import { ROWS } from '../src/game/index.ts';
 import type { OutlookModule } from './bot-table/solve.ts';
 import { solve, worthIn } from './bot-table/solve.ts';
@@ -49,20 +55,25 @@ function judgeEasy(withSavedRolls: boolean) {
   let caught = 0;
   let total = 0;
   let most = 0;
+  let mostForComplete = 0;
   let mostByHabit = 0;
   for (const state of decisionsOf('easy', { games, withSavedRolls })) {
     const byHabitOnly = costByMedium(state, byHabit(state));
-    const cost = costByMedium(state, easy(state));
+    const action = easy(state);
+    const cost = costByMedium(state, action);
+    const isComplete = takesComplete(state, action);
     decisions++;
-    if (byHabitOnly > TOO_COSTLY) caught++;
+    if (byHabitOnly > TOO_COSTLY && !isComplete) caught++;
     total += cost;
-    most = Math.max(most, cost);
+    if (isComplete) mostForComplete = Math.max(mostForComplete, cost);
+    else most = Math.max(most, cost);
     mostByHabit = Math.max(mostByHabit, byHabitOnly);
   }
   console.log(`  ${games} games, ${decisions} decisions`);
   console.log(
     `  most that one costs: ${most.toFixed(2)}, by habit alone ${mostByHabit.toFixed(2)}`,
   );
+  console.log(`  most that taking a complete row costs: ${mostForComplete.toFixed(2)}`);
   console.log(`  cost of a whole turn: ${(total / games / ROWS.length).toFixed(1)}`);
   console.log(`  a habit was too costly ${(caught / games).toFixed(2)} times per game`);
 }
