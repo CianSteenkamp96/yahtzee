@@ -4,7 +4,7 @@ import { build } from 'vite';
 import type { SavedGame, Session, View } from '../../src/session/index.ts';
 import type * as Entry from './session-entry.ts';
 
-/** The storage of a real browser. There is no screen for it yet, so these tests call the session. */
+/** The storage of a real browser. These tests call the session, without the screen. */
 declare const session: typeof Entry;
 declare global {
   interface Window {
@@ -33,7 +33,9 @@ test.beforeEach(({ browserName: _ }, info) => {
 });
 
 async function load(page: Page): Promise<Page> {
-  await page.goto('/');
+  // An empty page of the same address, because the app would use the storage too.
+  await page.route('**/empty', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto('/empty');
   await page.addScriptTag({ content: code });
   return page;
 }

@@ -1,0 +1,130 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Held } from '../../game/index.ts';
+import { isYahtzee } from '../../game/index.ts';
+import type { Session, Step, View } from '../../session/index.ts';
+import { useThrow } from '../dice/index.ts';
+import type { RowView } from './table.ts';
+import { tableOf, whyBlocked } from './table.ts';
+import { type Score, saysStep, scoreIn } from './words.ts';
+
+type Now = {
+  readonly view: View;
+  /** The last thing that happened since the game was opened. */
+  readonly step: Step | null;
+  readonly lastScore: Score | null;
+  /** Goes up with every roll that shows, and never when one is only asked for. */
+  readonly rolls: number;
+  readonly selected: RowView['row'] | null;
+  readonly note: string | null;
+};
+
+const CELEBRATION_MS = 1600;
+
+const after = (now: Now, view: View, step: Step | null): Now =>
+  step
+    ? {
+        view,
+        step,
+        lastScore: scoreIn(step) ?? now.lastScore,
+        rolls: now.rolls + (step.action.type === 'roll' ? 1 : 0),
+        selected: null,
+        note: null,
+      }
+    : { ...now, view };
+
+/** Plays a session: what shows now, what a screen reader says, and what a tap does. */
+export function useGame(session: Session, options: { oneTap: boolean; onReopen: () => void }) {
+  const [now, setNow] = useState<Now>(() => ({
+    view: session.view,
+    step: null,
+    lastScore: null,
+    rolls: 0,
+    selected: null,
+    note: null,
+  }));
+  useLayoutEffect(
+    () => session.subscribe((view, step) => setNow((old) => after(old, view, step))),
+    [session],
+  );
+
+  const { view, step, selected, note } = now;
+  const thrown = step?.before.turn?.held.map((held) => !held) ?? [];
+  const { moves, throwing, finish } = useThrow({ roll: now.rolls, thrown });
+  useLayoutEffect(() => {
+    if (throwing && (view.hurrying || !view.rolling)) finish();
+  });
+  const settled = !view.rolling && !throwing;
+  const table = tableOf(view, { selected, settled, lastScore: now.lastScore, note });
+
+  const [said, setSaid] = useState({ text: '', count: 0 });
+  const say = (text: string) => setSaid(({ count }) => ({ text, count: count + 1 }));
+  const [celebrated, setCelebrated] = useState<Step | null>(null);
+  const seen = useRef<Step | null>(null);
+  useEffect(() => {
+    if (!settled || !step || seen.current === step) return;
+    seen.current = step;
+    const text = saysStep(step, view.seats, view.hurrying);
+    if (text) say(text);
+    const dice = step.action.type === 'roll' && step.after.turn?.dice;
+    if (dice && isYahtzee(dice) && !view.hurrying) setCelebrated(step);
+  }, [settled, step]);
+  useEffect(() => {
+    if (!celebrated) return;
+    const clock = setTimeout(() => setCelebrated(null), CELEBRATION_MS);
+    return () => clearTimeout(clock);
+  }, [celebrated]);
+  const warning = view.problem || note ? table.line : null;
+  useEffect(() => {
+    if (warning) say(warning);
+  }, [warning]);
+
+  const select = (row: Now['selected'], why: string | null = null) =>
+    setNow((old) => ({ ...old, selected: row, note: why }));
+  useEffect(() => {
+    const onKey = ({ key }: KeyboardEvent) => {
+      if (key === 'Escape') select(null);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
+  return {
+    view,
+    table,
+    moves,
+    said,
+    celebrating: celebrated !== null,
+    /** If something happened here, and the game was not just opened. */
+    hasPlayed: step !== null,
+    onDie(place: number) {
+      // Not from the last render, so that quick taps on several dice all count.
+      const held = session.view.state.turn?.held;
+      if (!held) return;
+      const next = held.map((isHeld, index) => (index === place ? !isHeld : isHeld));
+      session.act({ type: 'hold', held: next as unknown as Held });
+    },
+    onRow({ row, canTap, blocked }: RowView) {
+      if (!canTap) return;
+      if (blocked) select(null, whyBlocked(table.rows));
+      else if (options.oneTap) session.act({ type: 'score', row });
+      else select(row === selected ? null : row);
+    },
+    onButton() {
+      switch (table.button.does) {
+        case 'roll':
+          return void session.act({ type: 'roll' });
+        case 'score':
+          return selected ? void session.act({ type: 'score', row: selected }) : undefined;
+        case 'hurry':
+          return session.hurry();
+        case 'tryAgain':
+          return session.tryAgain();
+        case 'goOnHere':
+          return options.onReopen();
+      }
+    },
+    onHurry() {
+      if (table.button.does === 'hurry') session.hurry();
+    },
+  };
+}

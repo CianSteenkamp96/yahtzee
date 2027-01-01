@@ -1,0 +1,369 @@
+.studio {
+  --side: 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 632px;
+  overflow: hidden;
+}
+.studio-paper {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) var(--side) 0;
+}
+
+.studio-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  font-size: 17px;
+}
+.studio-top h1 {
+  min-width: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.studio-top > span {
+  flex: 1;
+  color: var(--soft-ink);
+  white-space: nowrap;
+}
+.studio-menu {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -11px;
+}
+
+.studio-scores {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  min-height: 72px;
+  padding-bottom: 10px;
+}
+.studio-total {
+  flex: 1;
+  font-size: 60px;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+}
+.studio-total-long {
+  font-size: 46px;
+}
+.studio-others {
+  display: flex;
+  gap: 22px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--soft-ink);
+  font-size: 14px;
+}
+.studio-others .player {
+  display: flex;
+  height: 1.25em;
+}
+.studio-others b {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.studio-others-tight {
+  display: grid;
+  grid-template-columns: repeat(3, 54px);
+  gap: 2px 10px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.studio-others-tight b {
+  font-size: 17px;
+}
+
+.studio-card {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  grid-template-rows: repeat(7, var(--row, 44px));
+  grid-auto-flow: column;
+  column-gap: var(--side);
+}
+.studio-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.studio-row-name {
+  flex: 1;
+  white-space: nowrap;
+}
+.studio-bonus,
+.studio-row-blocked {
+  color: var(--soft-ink);
+}
+.studio-bonus {
+  font-size: 15px;
+}
+.studio-bonus .points {
+  color: var(--ink);
+  font-size: 16px;
+}
+.studio-row-selected {
+  z-index: 1;
+  color: var(--paper);
+}
+.studio-row-selected::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -10px 1px;
+  border-radius: 14px;
+  background: var(--ink);
+  content: "";
+}
+.studio-row-selected .points-worth {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.studio-row-selected .points-none {
+  color: inherit;
+}
+.studio-row:focus-visible {
+  z-index: 2;
+  border-radius: 6px;
+}
+.studio-row-selected:focus-visible {
+  border-radius: 16px;
+  outline-offset: 3px;
+}
+
+.studio-floor {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: linear-gradient(var(--floor-top), var(--floor-end));
+  color: var(--die-mark);
+}
+.studio-line {
+  height: 24px;
+  font-weight: 500;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.studio-line-big {
+  font-weight: 700;
+}
+
+.studio-dice,
+.studio-sign {
+  grid-area: 1 / 1;
+}
+.studio-dice-away {
+  visibility: hidden;
+}
+
+/* The dice take the room that is left, in one row or in two. */
+.studio-area {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+}
+.studio-dice {
+  --die-size: min(calc((100cqw - 48px) / 5), 86px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  isolation: isolate;
+}
+@container (min-height: 190px) {
+  .studio-dice {
+    --die-size: min(calc((100cqw - 44px) / 3), calc((100cqh - 6px) / 2.75), 126px);
+    gap: calc(0.32 * var(--die-size)) 22px;
+    max-width: calc(3 * var(--die-size) + 60px);
+    /* Room for the bar under a held die. */
+    margin-bottom: calc(0.12 * var(--die-size));
+  }
+}
+
+.studio-sign {
+  font-size: 17px;
+  text-align: center;
+}
+.studio-sign strong {
+  display: block;
+  font-size: clamp(34px, 30cqh, 76px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.studio-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 460px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 38px;
+  background: var(--ink);
+  color: var(--paper);
+  white-space: nowrap;
+}
+.studio-button b {
+  font-size: 20px;
+  font-weight: 600;
+}
+.studio-button-passive {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--die-mark);
+  color: var(--die-mark);
+}
+.studio-button:focus-visible {
+  outline-color: var(--die-mark);
+}
+.studio-rolls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.studio-rolls i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.studio-rolls .studio-roll-used {
+  opacity: 0.28;
+}
+.studio-saved {
+  margin-left: 8px;
+}
+
+@media (min-height: 760px) {
+  .studio {
+    --side: 24px;
+    --row: 46px;
+  }
+  .studio-top {
+    height: 62px;
+    padding-top: 14px;
+  }
+  .studio-scores {
+    min-height: 88px;
+    padding-bottom: 16px;
+  }
+  .studio-total {
+    font-size: 76px;
+  }
+  .studio-total-long {
+    font-size: 52px;
+  }
+  .studio-floor {
+    margin-top: 16px;
+    padding: 14px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+  .studio-button {
+    height: 66px;
+    padding: 0 26px;
+  }
+  .studio-button b {
+    font-size: 22px;
+  }
+}
+
+/* A low laptop, or a tablet on its side: dice left, card right. */
+@media (min-width: 800px) and (orientation: landscape) {
+  .studio {
+    flex-direction: row-reverse;
+  }
+  .studio-paper {
+    flex: 1.15;
+    align-self: center;
+    max-width: none;
+    padding: 12px clamp(20px, 4vw, 64px);
+  }
+  .studio-floor {
+    flex: 1;
+    margin: 0;
+    padding: 20px 32px 32px;
+  }
+}
+
+/* A laptop with room for everyone's card. */
+.studio-wide {
+  flex-direction: row;
+}
+.studio-wide .studio-top {
+  justify-content: space-between;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+.studio-wide .studio-top > span {
+  flex: none;
+  color: inherit;
+}
+.studio-wide .studio-menu {
+  margin: 0 0 0 -11px;
+}
+.studio-wide .studio-button {
+  height: 76px;
+  padding: 0 32px;
+  font-size: 18px;
+}
+.studio-wide .studio-button b {
+  font-size: 25px;
+}
+.studio-wide .studio-line,
+.studio-wide .studio-sign {
+  font-size: 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-button:not([aria-disabled="true"]):active {
+    transform: scale(0.98);
+  }
+  .studio-sign {
+    animation: studio-appear 0.25s ease-out;
+  }
+  .studio-line-big {
+    animation: studio-pop 0.5s;
+  }
+}
+@keyframes studio-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes studio-pop {
+  from {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}

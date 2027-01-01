@@ -26,9 +26,12 @@ Use these words in code, tests and on screen.
 | Hurry | Letting the bots play on quickly until it is a person's turn. `hurry`. |
 | Finished game | A game that was played to its end. It is kept for the statistics. In code: `finished`. |
 | Set aside | Kept, but not used: a saved game that this version cannot read. `setAside`. |
+| Blocked | An empty row that the joker rules do not allow now. `blocked`. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
 | Stand-in | A bot that plays for someone who is away, online. |
 | Outlook | The points that the rest of the game still gives on average. Hard reads it from a table. `outlook`. |
+| Hurry | Letting bots play on quickly until it is a person's turn. On screen: Faster. |
+| Sign | The big words on the floor or tray between two turns, such as "Pass the phone to". `sign`. |
 | Shared phone | A game in which people pass one device around. |
 | You | The one person whose statistics this device keeps. `you`. |
 | Look | How the game screen is laid out: Studio or Lounge. `look`. |

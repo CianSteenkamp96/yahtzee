@@ -13,3 +13,11 @@ comfortably. In the mock-up it is a bit tight, so the app needs a bigger tray or
 
 **Keep from the mock-ups:** the sizes of the dice and the total score, the colours, the fonts (Geist for Studio, Outfit for Lounge),
 held dice that visibly move, scores that are worth something standing out, and saved rolls next to the roll button.
+
+**Where the app differs from Studio's mock-ups, and why**
+
+- The name of the player whose card shows is on top, because several people share a phone.
+- Before the first roll, the floor says whose turn it is instead of showing dice.
+- Low phones get one row of dice, so that six players fit at 360 x 640 without scrolling.
+- The light end of the Cobalt floor is a little darker. White text on it was too hard to read.
+- The bonus stands after Sixes on a laptop too. Dice and themes follow [0008](../decisions/0008-drawing-dice.md): one colour of pips for each dice colour.

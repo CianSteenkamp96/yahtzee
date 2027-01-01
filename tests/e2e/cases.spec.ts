@@ -1,0 +1,322 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { button } from './known-dice.ts';
+
+/** Made-up states of the screens, on the page for developers, which the built app does not contain. */
+const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/game.html`;
+const SIZES = [
+  [360, 640],
+  [390, 844],
+  [1024, 640],
+  [1280, 720],
+  [1280, 800],
+] as const;
+const THEMES = ['ember', 'cobalt', 'citrus', 'blush', 'night'];
+
+// Every test sets its own size.
+test.beforeEach(({ browserName: _ }, info) => {
+  test.skip(info.project.name !== 'laptop');
+});
+
+async function show(page: Page, query: string) {
+  await page.goto(`${DEV}?${query}`);
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const line = (page: Page, text: string | RegExp) => page.getByRole('main').getByText(text);
+/** What the page asked of the session and the storage. */
+const asked = (page: Page) =>
+  page.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
+
+async function caseNames(page: Page): Promise<string[]> {
+  await page.goto(DEV);
+  const links = await page.getByRole('link', { name: /ember/ }).all();
+  return Promise.all(links.map(async (link) => (await link.innerText()).split(' ')[0] ?? ''));
+}
+
+/** What does not fit, is cut, lies on something else or is too small to tap. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const wrong: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) wrong.push('scrolls');
+    const isShown = (element: Element) =>
+      element.checkVisibility({ visibilityProperty: true }) &&
+      !element.closest('.unseen, [inert]') &&
+      element.getBoundingClientRect().width > 0;
+    const named = (element: Element) => `${element.className} "${element.textContent?.trim()}"`;
+    const targets = [...document.querySelectorAll('button, input')].filter(isShown);
+    for (const target of targets) {
+      const { left, top, right, bottom, width, height } = target.getBoundingClientRect();
+      if (width < 44 || height < 44) wrong.push(`small: ${named(target)} ${width} x ${height}`);
+      if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) {
+        wrong.push(`outside: ${named(target)}`);
+      }
+      for (const other of targets) {
+        if (other === target) continue;
+        const box = other.getBoundingClientRect();
+        const wide = Math.min(right, box.right) - Math.max(left, box.left);
+        const high = Math.min(bottom, box.bottom) - Math.max(top, box.top);
+        if (wide > 1 && high > 1) wrong.push(`on each other: ${named(target)}, ${named(other)}`);
+      }
+    }
+    // Two texts next to each other, and a text and the edge of what holds it.
+    const texts = [...document.querySelectorAll('.app *')].filter(
+      (element) =>
+        isShown(element) &&
+        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+    );
+    const boxes = texts.flatMap((element) =>
+      [...element.childNodes]
+        .filter((node) => node.nodeType === 3 && node.textContent?.trim())
+        .map((node) => {
+          const range = document.createRange();
+          range.selectNode(node);
+          return { element, box: range.getBoundingClientRect() };
+        }),
+    );
+    for (const { element, box } of boxes) {
+      if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0) {
+        wrong.push(`cut: ${named(element)}`);
+      }
+      if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) {
+        wrong.push(`text outside: ${named(element)}`);
+      }
+      for (const other of boxes) {
+        if (element.contains(other.element) || other.element.contains(element)) continue;
+        const wide = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+        const high = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+        // A line of text has some room above and below its letters.
+        if (wide > -2 && high > 0.15 * (box.height + other.box.height))
+          wrong.push(`touch: ${named(element)}, ${named(other.element)}`);
+      }
+    }
+    for (const group of document.querySelectorAll('.studio-others, thead')) {
+      const names = [...group.querySelectorAll('.player-name')].map((name) => name.textContent);
+      if (new Set(names).size < names.length) wrong.push(`the same name twice: ${names}`);
+    }
+    const bars = [...document.querySelectorAll('.die[aria-pressed=true] .die-bar')];
+    const top =
+      document.querySelector('.studio-button')?.getBoundingClientRect().top ?? innerHeight;
+    if (bars.some((bar) => bar.getBoundingClientRect().bottom > top - 2)) {
+      wrong.push('the bar of a held die touches the button');
+    }
+    return wrong;
+  });
+
+for (const [width, height] of SIZES) {
+  test(`everything fits at ${width} x ${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    for (const name of await caseNames(page)) {
+      await show(page, `case=${name}`);
+      expect.soft(await faults(page), name).toEqual([]);
+    }
+    await show(page, 'case=joker');
+    await button(page, /^Large straight, worth/).click();
+    expect.soft(await faults(page), 'selected').toEqual([]);
+    await show(page, 'open=broken');
+    expect.soft(await faults(page), 'start').toEqual([]);
+    await show(page, 'open=no-storage');
+    expect.soft(await faults(page), 'trouble').toEqual([]);
+  });
+}
+
+/** The lowest contrast of the texts on the screen, against what is really behind them. */
+const lowContrast = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const read = (colour: string) => {
+      if (!canvas) throw new Error('No canvas');
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      return [...canvas.getImageData(0, 0, 1, 1).data];
+    };
+    const light = (colour: string) => {
+      const [red = 0, green = 0, blue = 0] = read(colour).map((part) => {
+        const value = part / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const behind = (element: Element | null): string[] => {
+      if (!element) return ['#ffffff'];
+      for (const style of [getComputedStyle(element, '::before'), getComputedStyle(element)]) {
+        if (style.content === 'none') continue;
+        const gradient = style.backgroundImage.match(/rgba?\([^)]*\)/g);
+        if (gradient) return gradient;
+        if (read(style.backgroundColor)[3] === 255) return [style.backgroundColor];
+      }
+      return behind(element.parentElement);
+    };
+    const wrong = new Set<string>();
+    for (const element of document.querySelectorAll('.app *')) {
+      const hasText = [...element.childNodes].some(
+        (node) => node.nodeType === 3 && node.textContent?.trim(),
+      );
+      if (!hasText || element.closest('.unseen') || !element.checkVisibility()) continue;
+      const text = light(getComputedStyle(element).color);
+      for (const ground of behind(element).map(light)) {
+        const [low, high] = [text, ground].sort((a, b) => a - b) as [number, number];
+        const contrast = (high + 0.05) / (low + 0.05);
+        if (contrast < 4.5) {
+          wrong.add(`${element.className} "${element.textContent}" ${contrast.toFixed(2)}`);
+        }
+      }
+    }
+    return [...wrong];
+  });
+
+for (const [width, height] of [
+  [360, 640],
+  [1280, 800],
+] as const) {
+  test(`every text has enough contrast in every theme at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    for (const theme of THEMES) {
+      for (const name of ['turn', 'joker', 'pass', 'choose', 'end', 'end-shared']) {
+        await show(page, `case=${name}&theme=${theme}`);
+        if (name === 'joker') await button(page, /^Large straight, worth/).click();
+        expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
+      }
+      await show(page, `open=broken&theme=${theme}`);
+      expect.soft(await lowContrast(page), `start in ${theme}`).toEqual([]);
+    }
+  });
+}
+
+test('the first tap selects a row, and it can be taken back', async ({ page }) => {
+  await show(page, 'case=alone');
+  const fives = button(page, /^Fives, worth 15/);
+  await fives.click();
+  await expect(button(page, 'Score 15')).toBeVisible();
+  await button(page, /^Threes, worth 3/).click();
+  await expect(button(page, 'Score 3')).toBeVisible();
+  await button(page, /^Threes/).click();
+  await expect(button(page, /^Roll/)).toBeVisible();
+  await fives.click();
+  await page.keyboard.press('Escape');
+  await expect(button(page, /^Roll/)).toBeVisible();
+  await fives.click();
+  await button(page, /^Die 1/).click();
+  await expect(button(page, /^Roll/)).toBeVisible();
+  expect(await asked(page)).toEqual([{ type: 'hold', held: [true, false, false, false, false] }]);
+});
+
+test('with one tap a row scores at once', async ({ page }) => {
+  await show(page, 'case=alone&oneTap');
+  await button(page, /^Fives, worth 15/).click();
+  expect(await asked(page)).toEqual([{ type: 'score', row: 'fives' }]);
+});
+
+test('on a laptop the whole line of a row can be tapped', async ({ page }) => {
+  await show(page, 'case=alone');
+  await page.getByRole('rowheader', { name: 'Fives' }).click();
+  await expect(button(page, 'Score 15')).toBeVisible();
+});
+
+test('a row that a joker may not use says why', async ({ page }) => {
+  await show(page, 'case=joker-with-0');
+  await expect(line(page, 'This Yahtzee is a joker')).toBeVisible();
+  const { width } = page.viewportSize() ?? { width: 0 };
+  expect(width).toBeGreaterThan(1000);
+  await expect(page.getByRole('button', { name: /blocked/ })).toHaveCount(0);
+  await show(page, 'case=joker-first');
+  await button(page, 'Chance, blocked by the joker rules').click();
+  await expect(line(page, 'A joker goes in Fives first')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('A joker goes in Fives first');
+  expect(await asked(page)).toEqual([]);
+});
+
+test('each problem in a game says what to do', async ({ page }) => {
+  await show(page, 'case=no-storage');
+  await expect(line(page, 'Cannot save yet. Keep the app open.')).toBeVisible();
+  await button(page, 'Try again').click();
+  expect(await asked(page)).toEqual(['tryAgain']);
+  await show(page, 'case=bot');
+  await button(page, 'Faster').click();
+  await page.locator('.die').first().click({ force: true });
+  expect(await asked(page)).toEqual(['hurry', 'hurry']);
+});
+
+test('the start opens when there is no game, and says so when one cannot be opened', async ({
+  page,
+}) => {
+  await show(page, 'open=none');
+  await expect(button(page, 'Start').or(page.getByRole('button', { name: 'Start' }))).toBeVisible();
+  await show(page, 'open=broken');
+  await expect(line(page, 'There is an older game that cannot be opened.')).toBeVisible();
+  await show(page, 'open=newer');
+  await expect(line(page, 'from a newer version of this app')).toBeVisible();
+  await show(page, 'open=no-storage&open=none');
+  await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Yahtzee' })).toBeVisible();
+});
+
+test('a game that cannot start says why, and nobody loses what they chose', async ({ page }) => {
+  const start = async () => {
+    await page.getByRole('button', { name: 'One bot more' }).click();
+    await page.getByRole('button', { name: 'Start' }).click();
+  };
+  await show(page, 'open=none&start=no-storage');
+  await start();
+  await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(line(page, 'Round 1 of 13')).toBeVisible();
+  const [first, second] = await asked(page);
+  expect(second).toEqual(first);
+  expect(first).toMatchObject({ replaces: null, setup: { you: 0, seats: { length: 3 } } });
+
+  await show(page, 'open=none&start=newer&open=newer');
+  await start();
+  await expect(page.getByRole('heading', { name: 'Update first' })).toBeVisible();
+
+  await show(page, 'case=alone&open=none&start=game-on');
+  await start();
+  await expect(line(page, 'Round 8 of 13')).toBeVisible();
+});
+
+test('with less motion a Yahtzee has words but no paper, and no dice fly', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await show(page, 'case=yahtzee-comes');
+  await button(page, /^Roll/).click();
+  await expect(line(page, 'Yahtzee!')).toBeVisible();
+  await expect(page.locator('.celebration')).toBeHidden();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test('a Yahtzee is celebrated when it is rolled, and not when its game is opened', async ({
+  page,
+}) => {
+  await show(page, 'case=joker');
+  await page.waitForTimeout(200);
+  await expect(page.locator('.celebration')).toHaveCount(0);
+  await show(page, 'case=yahtzee-comes');
+  await button(page, /^Roll/).click();
+  await expect(line(page, 'Yahtzee!')).toHaveCount(0);
+  await expect(page.locator('.celebration i').first()).toBeAttached();
+  await expect(line(page, 'Yahtzee!')).toBeVisible();
+  await expect(page.locator('.celebration')).toHaveCount(0);
+});
+
+test('the dice of a bot that hurries do not fly', async ({ page }) => {
+  await show(page, 'case=bot-starts');
+  await page.evaluate(() => {
+    const flying = { ever: false };
+    Object.assign(window, { flying });
+    new MutationObserver(() => {
+      if (document.querySelector('.die-moving')) flying.ever = true;
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await button(page, 'Faster').click();
+  await expect(page.getByRole('button', { name: /^Die 3: 2/ })).toBeVisible();
+  await expect(line(page, 'Hurrying')).toBeVisible();
+  const flying = () => (window as unknown as { flying: { ever: boolean } }).flying.ever;
+  expect(await page.evaluate(flying)).toBe(false);
+});
