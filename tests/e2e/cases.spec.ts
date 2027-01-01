@@ -257,6 +257,7 @@ const lowContrast = (page: Page) =>
         // Nothing there, or something small next to the text, such as the number of a step.
         if (style.content === 'none') continue;
         if (Number.parseFloat(style.width) < element.clientWidth / 2) continue;
+        if (Number.parseFloat(style.height) < element.clientHeight / 2) continue;
         const gradient = style.backgroundImage.match(/rgba?\([^)]*\)/g);
         if (gradient) return gradient;
         if (read(style.backgroundColor)[3] === 255) return [style.backgroundColor];

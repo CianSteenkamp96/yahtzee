@@ -444,7 +444,8 @@ test('a browser that refuses to store still plays', async ({ browser }) => {
 
 test('the Android app has no worker, and knows that it needs no connection', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { Capacitor: { isNativePlatform: () => true } });
+    // By this, Capacitor knows that it is in the app.
+    Object.assign(window, { androidBridge: { postMessage: () => {} } });
   });
   await page.goto(site.address);
   await aboutSays(page, WORKS);

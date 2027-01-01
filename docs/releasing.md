@@ -14,7 +14,7 @@ The first time needs the owner's yes: see the issue "Put the web app online for 
 
 1. Raise `version` in `package.json` in a pull request, if people should see another number in "About". A new version reaches them without that too.
 2. Run `npm run publish:web`. It needs the [GitHub CLI](https://cli.github.com) and the right to write here.
-3. Follow it with `gh run watch`, or under "Actions" on GitHub. It runs all checks again, publishes, and compares what is online with what was tested.
+3. Follow it with `gh run watch`, or under "Actions" on GitHub. It runs all checks of the web app again, publishes, and compares what is online with what was tested.
 
 Everyone gets the new version by itself, at a quiet moment. See [0013](decisions/0013-offline-and-online.md).
 

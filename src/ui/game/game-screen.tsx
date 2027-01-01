@@ -15,6 +15,7 @@ import type { Speaker } from '../sounds/index.ts';
 import { studioGround } from '../studio/ground.ts';
 import { Studio } from '../studio/studio.tsx';
 import { THEMES } from '../themes.ts';
+import { useScreen } from '../use-screen.ts';
 import { End } from './end.tsx';
 import { Menu } from './menu.tsx';
 import { Scorecards } from './scorecards.tsx';
@@ -61,6 +62,7 @@ export function GameScreen(props: Props) {
   });
   const { view, table, said } = game;
   const isOver = view.state.turn === null && view.scoredBy === null;
+  useScreen(view, !isOver);
   return (
     <>
       {isOver ? (
