@@ -6,11 +6,6 @@ import { writeWorker } from './scripts/offline.ts';
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
-  // Nothing is drawn before the theme is known. Vite drops this from index.html.
-  transformIndexHtml: {
-    order: 'post',
-    handler: (html) => html.replace('<script type="module"', '$& blocking="render"'),
-  },
   closeBundle: () => writeWorker('dist'),
 };
 

@@ -35,7 +35,8 @@
 - **Only our own files run, and nothing is asked of other websites.** The Content-Security-Policy has no `unsafe-inline`: Preact sets styles from code, which is allowed. Pictures may be `data:`, for the drawn dice.
   So Vite may not put a small font inside the CSS: `assetsInlineLimit` is 0.
 - **Nothing says "keep this for a year".** Cloudflare sends such a header with a 404 too. Someone who came just after publishing could have a white page for a year. The service worker has the files anyway.
-- **Nothing is drawn before the theme is known:** `blocking="render"` on our script. Vite drops it, so `vite.config.ts` puts it back. Browsers from before Safari 18.2 and Firefox 162 show white for a moment.
+- **Nothing is drawn before the theme is known,** so there is never a flash of another one. The app draws itself at once with the saved theme, and the text for when it does not start stays hidden until then. No script inside the
+  page is needed for that.
 - **Search engines are asked to stay away,** because of the name ([0003](0003-name-and-sharing.md)).
 - **The browser tests run on Cloudflare's own server, on the computer itself,** so they get these headers.
 

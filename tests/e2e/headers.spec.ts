@@ -60,18 +60,25 @@ test('the whole app works under them, and asks nothing of other websites', async
   expect({ problems, origins: [...origins] }).toEqual({ problems: [], origins: [address] });
 });
 
-test('the first thing that is drawn has the theme', async ({ browser, baseURL }) => {
+test('nothing is drawn before the theme is known', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('settings', '{"theme":"night"}'));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route('**/*.js', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await held;
     await route.continue();
   });
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-  const first = () => page.evaluate(() => performance.getEntriesByType('paint')[0]?.startTime ?? 0);
-  await expect.poll(first).toBeGreaterThan(600);
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.waitForTimeout(1000);
+  const drawn = () => page.evaluate(() => performance.getEntriesByType('paint').length);
+  expect(await drawn()).toBe(0);
+  release();
+  await expect(page.locator('.app')).toHaveCSS('background-color', 'rgb(19, 21, 23)');
+  await expect.poll(drawn).toBeGreaterThan(0);
   await context.close();
 });
 

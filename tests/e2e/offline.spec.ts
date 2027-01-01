@@ -108,8 +108,10 @@ test('a first visit that is cut off plays, and the next one fetches only the res
   expect(before).toBeLessThan(files);
 
   site.left = Number.POSITIVE_INFINITY;
+  site.asked = [];
   await hide(page, false);
   await expect.poll(() => hasWorker(page)).toBe(true);
+  expect(site.asked.filter((path) => path !== '/sw.js')).toHaveLength(files - before);
   expect(await stores(page)).toEqual({ [storeOf(site.online)]: files });
 });
 
@@ -148,7 +150,23 @@ test('a new version is used on a hidden start page, and the game is still there'
   await button(page, 'Roll').click();
   await expect.poll(async () => (await saved(page)).game.step).toBe(1);
   await page.goBack();
+  await page.evaluate(
+    (game) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('games');
+        request.onsuccess = () => {
+          const writing = request.result.transaction('finished', 'readwrite');
+          writing.objectStore('finished').put(game);
+          writing.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+        };
+      }),
+    JSON.parse(readFileSync('src/session/version-1-finished.json', 'utf8')),
+  );
   const before = await saved(page);
+  expect(before.finished).toBe(1);
   site.online = await site.make('two');
   expect(await look(page)).toBe(true);
   await aMoment(page);
@@ -159,6 +177,9 @@ test('a new version is used on a hidden start page, and the game is still there'
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
   expect(await saved(page)).toEqual(before);
   expect(await stores(page)).toEqual({ [storeOf(site.online)]: filesIn(site.online) });
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  await expect(page.getByText(/highest/i).first()).toBeVisible();
+  await page.goBack();
   await aboutSays(page, WORKS);
 });
 
@@ -214,6 +235,28 @@ test('with two tabs nobody gets a new version', async ({ page, context }) => {
     await hide(other);
     expect(await version(other)).toBe('two');
   }).toPass();
+});
+
+test('two tabs with different versions keep one game', async ({ browser }) => {
+  // Without a worker each tab gets what is online.
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const older = await context.newPage();
+  await older.goto(site.address);
+  await startWith(older, { bots: 1 });
+  await expect(button(older, 'Roll')).toBeVisible();
+  site.online = await site.make('two');
+  const newer = await context.newPage();
+  await newer.goto(site.address);
+  await isVersion(newer, 'two');
+  await newer.getByRole('button', { name: /^Go on/ }).click();
+  await button(newer, 'Roll').click();
+  await expect.poll(async () => (await saved(newer)).game.step).toBe(1);
+  const before = await saved(newer);
+  await button(older, 'Roll').click();
+  await expect(older.getByText(/another tab/i).first()).toBeVisible();
+  await isVersion(older, 'one');
+  expect(await saved(newer)).toEqual(before);
+  await context.close();
 });
 
 test('half of a new version is refused', async ({ page }) => {
@@ -302,6 +345,17 @@ test('a device that fills up loses nothing of the version in use', async ({ page
   await setQuota(context, page);
   await page.reload();
   await expect.poll(() => stores(page)).toEqual({ [storeOf(one)]: lost + 1 });
+});
+
+test('what a browser threw away is fetched again when the app opens', async ({ page }) => {
+  await visit(page);
+  const all = await stores(page);
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await caches.delete(name);
+  });
+  await aboutSays(page, NEEDS);
+  await page.reload();
+  await expect.poll(() => stores(page)).toEqual(all);
 });
 
 test('a new version does not throw away one that is still coming in', async ({ page }) => {
