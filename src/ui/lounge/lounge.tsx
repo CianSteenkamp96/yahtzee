@@ -51,7 +51,7 @@ export function Lounge(props: LookProps) {
   const bonus = bonusOf(player.card);
   return (
     <main class="lounge">
-      <Pills {...props} short={isLarge || (!isRoomy && table.players.length > 3)} />
+      <Pills {...props} short={!isRoomy && table.players.length > 3} />
       <div class="lounge-top">
         <div>
           <h1 ref={title} tabIndex={-1} style={lettersOf(player.name, player.isBot)}>
@@ -91,10 +91,11 @@ export function Lounge(props: LookProps) {
 /** Everyone's total. The one of the card that shows is lit. */
 function Pills({ table, onCards, short }: LookProps & { short: boolean }) {
   const { players, player } = table;
+  const isLarge = useLargeText();
+  // Large text takes the rows that it needs, so the names stay next to their totals.
   const isMany =
-    useLargeText() ||
     players.length > 3 ||
-    (players.length > 2 && players.some(({ name }) => name.length > SHORT));
+    (!isLarge && players.length > 2 && players.some(({ name }) => name.length > SHORT));
   return (
     <button
       type="button"

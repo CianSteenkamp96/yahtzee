@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { button, DEV } from './known-dice.ts';
 
@@ -69,6 +69,9 @@ const unreadable = (page: Page) =>
         }
       }
       if (unseen.size > 0) wrong.add(`cannot be read: ${named}`);
+      if (element.scrollWidth > element.clientWidth + 1 && element.matches('.player-name')) {
+        wrong.add(`cut: ${named}`);
+      }
       const text = range.getBoundingClientRect();
       const holder = element.closest('button, .points-worth, .lounge-line, .stats-filter span');
       const box = holder?.getBoundingClientRect() ?? text;
@@ -107,6 +110,9 @@ const GAMES = [
   'six-names',
   'six-names-pass',
   'six-names-bot',
+  'widest-names',
+  'two-alike',
+  'three-alike',
   'bot',
   'no-storage',
   'elsewhere',
@@ -131,6 +137,8 @@ for (const theme of ['ember', 'wine']) {
     [360, 640, 135],
     [360, 640, 200],
     [390, 844, 200],
+    // A phone on its side.
+    [844, 390, 200],
   ] as const) {
     test(`everything can be read in ${theme} at ${width} x ${height} with text at ${percent} %`, async ({
       page,
@@ -140,6 +148,9 @@ for (const theme of ['ember', 'wine']) {
       for (const name of GAMES) {
         await show(page, `case=${name}&theme=${theme}`, percent);
         expect.soft(await wrongAt(page, percent), name).toEqual([]);
+        // Up to 130 % a game does not scroll. The page after it may.
+        const more = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+        if (percent <= 130 && !/end/.test(name)) expect.soft(more, name).toBe(0);
       }
       for (const name of PAGES) {
         await show(page, `case=six-names&page=${name}&theme=${theme}`, percent);
@@ -153,8 +164,8 @@ for (const theme of ['ember', 'wine']) {
       await show(page, `case=joker&theme=${theme}`, percent);
       await button(page, /^Large straight, worth/).click();
       expect.soft(await wrongAt(page, percent), 'selected').toEqual([]);
-      // Six players: long names, short names, and totals of four digits.
-      for (const name of ['six-names', 'bot', 'high-scores']) {
+      // Six players: long names, short names, and totals of four digits. And few with long names.
+      for (const name of ['six-names', 'bot', 'high-scores', 'two-alike', 'three-alike']) {
         await show(page, `case=${name}&theme=${theme}`, percent);
         await page.getByRole('button', { name: 'Menu' }).click();
         await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
@@ -202,4 +213,173 @@ for (const theme of ['ember', 'wine']) {
     await setText(page, 100);
     expect(await high()).toBe(640);
   });
+
+  test(`with large text names are in full in ${theme} when there are two or three`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const names = () =>
+      page.locator('.player-name:visible').evaluateAll((all) => {
+        const shown = all.filter((name) => name.closest('dialog, .app'));
+        return shown.map((name) => [name.textContent, name.nextElementSibling?.textContent]);
+      });
+    for (const name of ['two-alike', 'three-alike']) {
+      await show(page, `case=${name}&theme=${theme}`, 200);
+      for (const isOpen of [false, true]) {
+        if (isOpen) {
+          await page.getByRole('button', { name: 'Menu' }).click();
+          const cards = page.getByRole('dialog').getByRole('button', { name: 'All scorecards' });
+          await cards.click();
+          await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+        }
+        const shown = await names();
+        expect(shown.length).toBeGreaterThan(1);
+        for (const [short, full] of shown) expect(short).toBe(full);
+      }
+    }
+  });
+
+  test(`with large text a screen reader finds every name above its column in ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    for (const [query, table] of [
+      ['case=six-names-end', '.cards'],
+      ['case=six-names&page=statistics&finished=both', '.stats-table'],
+    ] as const) {
+      await show(page, `${query}&theme=${theme}`, 200);
+      const columns = (row: string) =>
+        page
+          .locator(`${table} ${row}`)
+          .first()
+          .evaluate((element) => {
+            const cells = [...element.children];
+            return cells.filter((cell) => getComputedStyle(cell).display !== 'none').length;
+          });
+      expect(await columns('thead tr'), table).toBe(await columns('tbody tr'));
+    }
+  });
+
+  test(`with large text the names stay above all scorecards in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const isAtTop = async () => {
+      const total = page.locator('.cards-total:visible').last();
+      await total.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+      const name = page.locator('.cards:visible .player-name').last();
+      await expect(name).toBeInViewport({ ratio: 1 });
+      return name.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      });
+    };
+    await show(page, `case=six-names-end&theme=${theme}`, 200);
+    expect(await isAtTop()).toBe(true);
+    await show(page, `case=six-names&theme=${theme}`, 200);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'All scorecards' }).click();
+    await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+    expect(await isAtTop()).toBe(true);
+  });
 }
+
+/** Touches the middle of it, as a finger does. Playwright itself would scroll it into view first. */
+async function touch(page: Page, place: Locator) {
+  const { x, y, width, height } = (await place.boundingBox()) as DOMRect;
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+}
+/** What a part of the screen hides above its top or under the big button, in px. */
+const hidden = (page: Page, part: string) =>
+  page.evaluate((part) => {
+    const { top, bottom } = (document.querySelector(part) as Element).getBoundingClientRect();
+    const button = document.querySelector('.studio-button, .lounge-button') as Element;
+    const end = Math.min(innerHeight, button.getBoundingClientRect().top);
+    return Math.round(Math.max(0, -top, bottom - end));
+  }, part);
+const shakeIt = (page: Page) =>
+  page.evaluate(async () => {
+    for (let index = 0; index < 8; index++) {
+      const acceleration = { x: index % 2 ? 22 : -22, y: 0, z: 0 };
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration }));
+      await new Promise((then) => setTimeout(then, 100));
+    }
+  });
+const watchScrolls = (page: Page) =>
+  page.evaluate(() => {
+    const scrolls: (string | undefined)[] = [];
+    Object.assign(window, { scrolls });
+    const real = window.scrollBy.bind(window);
+    window.scrollBy = ((how: ScrollToOptions) => {
+      scrolls.push(how.behavior);
+      real(how);
+    }) as typeof window.scrollBy;
+  });
+const scrolls = (page: Page) =>
+  page.evaluate(() => (window as unknown as { scrolls: string[] }).scrolls);
+
+for (const [theme, width, height, percent] of [
+  ['wine', 360, 640, 150],
+  ['wine', 360, 640, 200],
+  ['wine', 390, 844, 200],
+  ['ember', 360, 640, 200],
+] as const) {
+  test(`who scrolled down sees the next turn and every roll in ${theme} at ${width} x ${height} with text at ${percent} %`, async ({
+    page,
+  }) => {
+    const dice = theme === 'wine' ? '.lounge-table' : '.studio-area';
+    const bigButton = page.locator('.studio-button, .lounge-button');
+    await page.setViewportSize({ width, height });
+
+    await show(page, `case=two-alike&theme=${theme}`, percent);
+    const row = page.getByRole('button', { name: /^Yahtzee, worth/ });
+    await row.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    await touch(page, row);
+    await touch(page, bigButton);
+    await expect(page.locator('main')).toContainText('Pass the phone to');
+    await expect.poll(() => hidden(page, 'h1')).toBe(0);
+    await expect.poll(() => hidden(page, dice)).toBe(0);
+
+    for (const [name, shakes] of [
+      ['two-alike', false],
+      ['saved', false],
+      ['turn&shake', true],
+    ] as const) {
+      await show(page, `case=${name}&theme=${theme}`, percent);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      if (theme === 'wine') expect(await hidden(page, dice), name).toBeGreaterThan(50);
+      if (shakes) await shakeIt(page);
+      else await touch(page, bigButton);
+      await expect.poll(() => hidden(page, dice), name).toBe(0);
+    }
+  });
+}
+
+test('the page moves to the dice at once with less motion, and never where everything fits', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const scoreAndRoll = async () => {
+    const row = page.getByRole('button', { name: /^Yahtzee, worth/ });
+    await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await touch(page, row);
+    await touch(page, page.locator('.lounge-button'));
+    await expect(page.locator('.lounge-sign')).toContainText('Pass the phone to');
+    await touch(page, page.locator('.lounge-button'));
+  };
+  await show(page, 'case=two-alike&theme=wine', 100);
+  await watchScrolls(page);
+  await scoreAndRoll();
+  expect(await scrolls(page)).toEqual([]);
+
+  for (const [reducedMotion, behaviour] of [
+    ['reduce', 'instant'],
+    ['no-preference', 'smooth'],
+  ] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await show(page, 'case=two-alike&theme=wine', 200);
+    await watchScrolls(page);
+    await scoreAndRoll();
+    // A roll that comes while the page still moves asks again.
+    expect(new Set(await scrolls(page))).toEqual(new Set([behaviour]));
+  }
+});

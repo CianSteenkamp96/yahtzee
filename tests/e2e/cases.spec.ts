@@ -156,13 +156,19 @@ async function faultsWith(page: Page, name: string) {
 }
 
 for (const [theme, width, height] of SIZES) {
-  test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
-    test.setTimeout(90_000);
+  test(`everything in a game fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
       await show(page, `case=${name}&theme=${theme}`);
       expect.soft(await faultsWith(page, name), name).toEqual([]);
     }
+  });
+
+  test(`all scorecards, a selected row and the start fit in ${theme} at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
     await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
@@ -363,31 +369,42 @@ test('a long message about the last score and the dice are never under the big b
   const phone = await page.context().newCDPSession(page);
   // A message that still moves is not in its place.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // The last one has the bars of a phone with Android.
-  for (const [width, height, top, bottom] of [
-    [360, 640, 0, 0],
-    [390, 844, 0, 0],
-    [360, 640, 24, 48],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
-    for (const name of ['Christopher', 'W'.repeat(12)]) {
+  /** Looks at `part` on phones of all heights, with and without bars. */
+  const fits = async (part: string, name: string) => {
+    for (const [width, height, top, bottom] of [
+      [360, 640, 0, 0],
+      [390, 844, 0, 0],
+      [360, 640, 24, 48],
+      [390, 844, 24, 48],
+      [390, 844, 47, 34],
+      ...[660, 690, 720, 750, 780, 810].map((height) => [360, height, 24, 24] as const),
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+      const boxes = await page.evaluate((part) => {
+        const boxOf = (each: string) => {
+          const { top, bottom } = (document.querySelector(each) as Element).getBoundingClientRect();
+          return { top, bottom };
+        };
+        return { part: boxOf(part), line: boxOf('.studio-line'), button: boxOf('.studio-button') };
+      }, part);
       const where = `${name} at ${width} x ${height} with bars of ${top} and ${bottom}`;
-      const boxOf = async (part: string) => {
-        const { y, height } = (await page.locator(part).boundingBox()) as DOMRect;
-        return { top: y, bottom: y + height };
-      };
-      await show(page, `case=joker&oneTap&name=${name}`);
-      const dice = await boxOf('.studio-dice');
-      expect(dice.bottom, where).toBeLessThanOrEqual((await boxOf('.studio-button')).top);
-      await button(page, /^Large straight, worth/).click();
-      await expect(page.locator('.studio-sign')).toContainText(
-        `${name} scored 40 + 100 in Large straight`,
-      );
-      const sign = await boxOf('.studio-sign');
-      expect(sign.bottom, where).toBeLessThanOrEqual((await boxOf('.studio-button')).top);
-      expect(sign.top, where).toBeGreaterThanOrEqual((await boxOf('.studio-line')).bottom);
+      expect(boxes.part.bottom, where).toBeLessThanOrEqual(boxes.button.top);
+      expect(boxes.part.top, where).toBeGreaterThanOrEqual(boxes.line.bottom);
+      expect(boxes.button.bottom, where).toBeLessThanOrEqual(height - bottom);
     }
+  };
+  await page.setViewportSize({ width: 360, height: 640 });
+  await show(page, 'case=six-names');
+  await fits('.studio-dice', 'the dice');
+  for (const name of ['Bo', 'Christopher', 'M'.repeat(12), 'W'.repeat(12)]) {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await show(page, `case=joker&oneTap&name=${name}`);
+    await button(page, /^Large straight, worth/).click();
+    await expect(page.locator('.studio-sign')).toContainText(
+      `${name} scored 40 + 100 in Large straight`,
+    );
+    await fits('.studio-sign', name);
   }
 });
 

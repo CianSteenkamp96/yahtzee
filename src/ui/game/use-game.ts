@@ -153,6 +153,8 @@ export function useGame(session: Session, options: Options) {
     view,
     table,
     moves,
+    /** Goes up when a roll starts. */
+    rolls: now.rolls,
     said,
     celebrating: celebrated !== null,
     /** If something happened here, and the game was not just opened. */

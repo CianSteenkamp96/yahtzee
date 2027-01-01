@@ -146,7 +146,12 @@
 }
 
 .studio-floor {
-  position: relative;
+  /* If the page scrolls, the dice and the button stay in view. */
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  /* Heights are not always whole pixels, and then a line of the rows would show below it. */
+  box-shadow: 0 1px var(--floor-end);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -174,6 +179,16 @@
 }
 .studio-dice-away {
   visibility: hidden;
+}
+
+/* The focus and what scrolls into view stay clear of the bars of the phone, and of the floor. */
+:root:has(.studio, .lounge) {
+  scroll-padding-top: env(safe-area-inset-top);
+}
+@media not ((min-width: 800px) and (orientation: landscape)) {
+  :root:has(.studio) {
+    scroll-padding-bottom: calc(200px + env(safe-area-inset-bottom));
+  }
 }
 
 /* The dice take the room that is left, in one row or in two. */
@@ -207,13 +222,24 @@
 }
 
 .studio-sign {
+  /* How high the other lines are. About the last score there can be three. */
+  --lines: 20px;
   font-size: 17px;
   text-align: center;
 }
+.studio-sign-long {
+  --lines: 68px;
+}
 .studio-sign strong {
   display: block;
-  /* A long name gets smaller letters, and the widest ones break. */
-  font-size: min(clamp(34px, 30cqh, 76px), 190cqw / var(--letters));
+  /* A long name gets smaller letters. The widest ones break, if there is room for two lines of them. */
+  --name: min(
+    clamp(34px, 30cqh, 76px),
+    190cqw /
+    var(--letters),
+    max(102cqw / var(--letters), (100cqh - var(--lines)) / 2.1)
+  );
+  font-size: var(--name);
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 1.05;
@@ -252,13 +278,11 @@
   gap: 13px;
 }
 
-/* Six players on a small phone leave so little that two lines about the last score only fit like this. */
+/* Six players on a small phone leave so little that the lines about the last score only fit like this. */
 @container (max-height: 101px) {
   .studio-sign-long {
+    --lines: 56px;
     font-size: 14px;
-  }
-  .studio-sign-long strong {
-    font-size: min(34px, 102cqw / var(--letters));
   }
 }
 
@@ -308,6 +332,8 @@
     padding: 12px clamp(20px, 4vw, 64px);
   }
   .studio-floor {
+    position: relative;
+    z-index: auto;
     flex: 1;
     min-width: 0;
     margin: 0;

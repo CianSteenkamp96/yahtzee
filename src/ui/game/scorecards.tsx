@@ -25,6 +25,9 @@ export function Scorecards({ players, marked }: Props) {
   const isLarge = useLargeText();
   const isRoomy = useMedia(ROOMY) && !isLarge;
   const isTight = !isRoomy && players.some(({ total }) => total > 999);
+  /** Few enough for their names in full. */
+  const isFew = players.length < 4;
+  const longest = Math.max(...players.map(({ name }) => name.length));
   const line = (name: string, value: (player: Player) => ComponentChildren, kind = '') => (
     <tr key={name} class={kind}>
       <th scope="row">{name}</th>
@@ -37,14 +40,10 @@ export function Scorecards({ players, marked }: Props) {
   );
   return (
     <table
-      class={`cards ${isRoomy ? 'cards-roomy' : ''} ${isTight ? 'cards-tight' : ''}`}
-      style={{ '--players': players.length }}
+      class={`cards ${isRoomy ? 'cards-roomy' : ''} ${isTight ? 'cards-tight' : ''} ${isFew ? 'cards-few' : ''}`}
+      style={{ '--players': players.length, '--letters': longest }}
     >
-      <Names
-        players={players}
-        marked={marked}
-        short={isLarge || (players.length > 3 && !isRoomy)}
-      />
+      <Names players={players} marked={marked} short={!isFew && !isRoomy} />
       <tbody>
         {ROWS.flatMap((row) => [
           line(ROW_NAMES[row], ({ card }) => card.rows[row]),

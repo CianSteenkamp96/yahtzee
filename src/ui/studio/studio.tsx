@@ -21,7 +21,8 @@ const WIDE = '(min-width: 1000px) and (min-height: 700px)';
 export function Studio(props: LookProps) {
   const { table, onRow, onCards, onMenu, onButton } = props;
   const { player, players, rows } = table;
-  const isWide = useMedia(WIDE) && !useLargeText();
+  const isLarge = useLargeText();
+  const isWide = useMedia(WIDE) && !isLarge;
   const title = useFocusOnOpen();
   const menu = (
     <button type="button" class="studio-menu" aria-label="Menu" onClick={onMenu}>
@@ -80,8 +81,7 @@ export function Studio(props: LookProps) {
 function Others({ table, onCards }: Pick<LookProps, 'table' | 'onCards'>) {
   const others = table.players.filter((each) => each !== table.player);
   if (others.length === 0) return null;
-  const isLarge = useLargeText();
-  const isTight = others.length > 2 || isLarge;
+  const isTight = others.length > 2;
   return (
     <button
       type="button"
