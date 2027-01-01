@@ -24,7 +24,6 @@ export function useDiceInView(
 /** Scrolls no further than it takes to show all of these, or their top if that is too much. */
 function show(parts: (Element | null | false)[], main: Element) {
   const root = document.documentElement;
-  if (root.scrollHeight <= root.clientHeight) return;
   const boxes = parts.flatMap((part) => (part ? [part.getBoundingClientRect()] : []));
   const [left, right, top, bottom] = [
     Math.min(...boxes.map((box) => box.left)),

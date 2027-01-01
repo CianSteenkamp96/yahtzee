@@ -254,7 +254,8 @@ for (const theme of ['ember', 'wine']) {
           .first()
           .evaluate((element) => {
             const cells = [...element.children];
-            return cells.filter((cell) => getComputedStyle(cell).display !== 'none').length;
+            return cells.filter((cell) => cell.checkVisibility({ visibilityProperty: true }))
+              .length;
           });
       expect(await columns('thead tr'), table).toBe(await columns('tbody tr'));
     }
@@ -353,6 +354,48 @@ for (const [theme, width, height, percent] of [
     }
   });
 }
+
+for (const percent of [150, 200]) {
+  test(`a roll from the top of a low page brings the dice above the big button with text at ${percent} %`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 560 });
+    await show(page, 'case=two-alike&theme=wine', percent);
+    expect(await hidden(page, '.lounge-table')).toBeGreaterThan(10);
+    await touch(page, page.locator('.lounge-button'));
+    await expect.poll(() => hidden(page, '.lounge-table')).toBe(0);
+  });
+}
+
+test('on its side a page does not move for a button that is next to the dice', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await show(page, 'case=two-alike&theme=wine', 200);
+  await watchScrolls(page);
+  await touch(page, page.locator('.lounge-button'));
+  await expect(button(page, 'Roll')).toHaveCount(0);
+  await expect(button(page, 'Roll')).toBeVisible();
+  expect(await scrolls(page)).toEqual([]);
+});
+
+test('in Studio with large text the dice stay in view, but not on a screen that is too low', async ({
+  page,
+}) => {
+  for (const [height, covers] of [
+    [500, true],
+    [499, false],
+  ] as const) {
+    await page.setViewportSize({ width: 360, height });
+    await show(page, 'case=alone&theme=ember', 200);
+    const isOver = await page.evaluate(() => {
+      const [floor, paper] = ['.studio-floor', '.studio-paper'].map((part) =>
+        (document.querySelector(part) as Element).getBoundingClientRect(),
+      ) as [DOMRect, DOMRect];
+      return floor.top < paper.bottom - 1;
+    });
+    expect(isOver, `${height} high`).toBe(covers);
+  }
+});
 
 test('the page moves to the dice at once with less motion, and never where everything fits', async ({
   page,

@@ -28,7 +28,7 @@ game. Without the classes none of them counts, so the normal layout cannot chang
 - **Up to 130 %, a game keeps its layout.** It fits from 360 x 640 without scrolling. The screen after a game may scroll. Names of others stay as large as they
   were, so that they are not cut shorter, and so do six cards side by side. Points are never cut or broken into lines. On the other pages words break into lines.
 - **Above 130 % everything stands below each other, and the page scrolls.** The big button stays in view at the bottom, in Studio with the dice. Only in
-  Studio on a screen lower than 500 px it scrolls along, because the dice and the button would take most of it. In all scorecards the name of a row stands
+  Studio on an upright screen lower than 500 px it scrolls along, because the dice and the button would take most of it. In all scorecards the name of a row stands
   above its points, and the names of the players stay in view.
 - **Two or three names are in full.** With more players the others get their short names, as at the normal size. The title is the name of who plays, and breaks into lines.
 - **Big titles and totals stay as large as they were.** They are larger than most text at 200 % already, and would not fit.
