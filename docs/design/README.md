@@ -30,6 +30,7 @@ held dice that visibly move, scores that are worth something standing out, and s
 - With four players or more, or three with long names, a pill has the name above the total. So they fit next to each other on a small phone.
 - What needs to be said stands on the lower rim, where no die comes. Before the first roll the tray says whose turn it is.
 - A row that you selected is light, with a line around it.
+- A row that is still empty and gives nothing now is an outline without a dark ground. So a 0 that you scored looks different from one that you could score.
 - The light in the middle of Felt and Ocean is a little darker. Small text on it was too hard to read.
 - Names of rows are written in full from 1000 px wide, when the screen is wider than high.
 

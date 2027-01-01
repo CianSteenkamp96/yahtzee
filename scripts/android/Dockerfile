@@ -41,5 +41,5 @@ FROM emulator AS older
 ARG API FILE SUM
 ADD --checksum=sha256:$SUM https://dl.google.com/android/repository/sys-img/android/$FILE /tmp/
 RUN set -e; image="$ANDROID_HOME/system-images/android-$API/default"; mkdir -p "$image"; \
-    unzip -q "/tmp/$FILE" -d "$image"; rm -rf /tmp/*
+    unzip -q "/tmp/$FILE" -d "$image"; chmod -R a+rX "$image"; rm -rf /tmp/*
 ENV ANDROID_API=$API

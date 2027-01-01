@@ -122,14 +122,19 @@
   container-type: size;
 }
 .lounge-table {
+  --area-height: 100cqh;
   --between: 14px;
   --rail-width: min(100cqw, 460px);
-  --rail-die: clamp(44px, min(13cqh, (var(--rail-width) - 36px) / 5), var(--rail-most, 54px));
+  --rail-die: clamp(
+    44px,
+    min(0.13 * var(--area-height), (var(--rail-width) - 36px) / 5),
+    var(--rail-most, 54px)
+  );
   --rail-height: calc(var(--rail-die) + 10px);
-  --tray-size: min(100cqw, 100cqh - var(--rail-height) - var(--between));
+  --tray-size: min(100cqw, var(--area-height) - var(--rail-height) - var(--between));
   --rim: calc(0.036 * var(--tray-size));
   --tray-die: calc((var(--tray-size) / 2 - var(--rim)) / var(--tray));
-  --spare: calc((100cqh - var(--rail-height) - var(--between) - var(--tray-size)) / 2);
+  --spare: calc((var(--area-height) - var(--rail-height) - var(--between) - var(--tray-size)) / 2);
   --middle: calc(var(--spare) + var(--tray-size) / 2);
   --rail-bottom: 0px;
   position: relative;
@@ -155,7 +160,7 @@
 }
 .lounge-rail {
   position: absolute;
-  bottom: var(--rail-bottom);
+  top: calc(var(--area-height) - var(--rail-bottom) - var(--rail-height));
   left: calc(50% - var(--rail-width) / 2);
   display: flex;
   gap: 6px;
@@ -192,7 +197,14 @@
   --die-size: var(--rail-die);
   --die-bar: transparent;
   /* A held die is drawn a tenth higher than it lies. */
-  top: calc(100% - var(--rail-bottom) - var(--rail-height) / 2 - 0.4 * var(--rail-die));
+  top: calc(
+    var(--area-height) -
+    var(--rail-bottom) -
+    var(--rail-height) /
+    2 -
+    0.4 *
+    var(--rail-die)
+  );
   left: calc(50% + (var(--place) - 2) * (var(--rail-width) - 6px) / 5 - 0.5 * var(--rail-die));
 }
 .lounge-dice:not(.lounge-dice-slide) :is(.die-angle, .die-shadow::before, .die-body) {
@@ -291,6 +303,11 @@
   padding: 0;
   background: none;
   color: inherit;
+}
+/* Only an outline, so that a 0 you could score is not like one that you did. */
+.lounge-tile-open {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
 }
 .lounge-tile-good {
   background: var(--worth);

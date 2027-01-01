@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { button, chooseTheme, knownDice, nextDice, saved, startWith } from '../e2e/known-dice.ts';
+import { outOfView, unreadable } from '../e2e/large-text.ts';
 import * as phone from './phone.ts';
 
 /** What only the Android app has, and the browser tests cannot see. The rest is tested in `tests/e2e/`. */
@@ -325,77 +326,50 @@ test('with an older WebView the bars have the colour of the floor, also after a 
   }
 });
 
-/** Text that is cut off, or that stands on other text. */
-const unreadable = (page: Page) =>
-  page.evaluate(() => {
-    const walker = document.createTreeWalker(
-      document.querySelector('dialog[open]') ?? document.querySelector('main') ?? document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    const found: { text: string; box: DOMRect }[] = [];
-    const lost: string[] = [];
-    // Text that is too large makes the page wider, and `innerWidth` grows with it.
-    if (innerWidth > screen.width) lost.push('the page is wider than the phone');
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      const text = node.textContent?.trim() ?? '';
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const parent = node.parentElement;
-      if (!text || !parent || parent.closest('.unseen')) continue;
-      // Each line by itself.
-      for (const box of range.getClientRects()) {
-        if (box.left < -1 || box.right > screen.width + 1) lost.push(text);
-        for (let up: Element | null = parent; up; up = up.parentElement) {
-          const edge = up.getBoundingClientRect();
-          const isCut = box.right > edge.right + 1 || box.left < edge.left - 1;
-          if (getComputedStyle(up).overflowX !== 'visible' && isCut) lost.push(text);
-        }
-        found.push({ text, box });
-      }
-    }
-    /** Where the letters are. Above and below them a line has some air. */
-    const ink = ({ top, height }: DOMRect) => [top + height * 0.2, top + height * 0.8] as const;
-    for (const [index, one] of found.entries()) {
-      for (const other of found.slice(index + 1)) {
-        const [[top, bottom], [otherTop, otherBottom]] = [ink(one.box), ink(other.box)];
-        const left = Math.max(one.box.left, other.box.left);
-        const across = Math.min(one.box.right, other.box.right) - left;
-        const down = Math.min(bottom, otherBottom) - Math.max(top, otherTop);
-        if (across > 2 && down > 2) lost.push(`${one.text} on ${other.text}`);
-      }
-    }
-    return [...new Set(lost)];
-  });
-
-test('with the largest text of Android nothing is lost on a narrow phone', async () => {
+test('with the largest text of Android everything can be read on a narrow phone', async () => {
+  test.setTimeout(240_000);
   phone.setText(2);
   try {
     const page = await open();
     expect(await page.evaluate(() => innerWidth)).toBe(360);
-    // It is larger, though not as much as Android asks.
     const size = await page.evaluate(() => {
       const probe = document.body.appendChild(document.createElement('p'));
       probe.style.cssText = 'font-size: 100px; width: max-content';
-      return Number.parseFloat(getComputedStyle(probe).fontSize);
+      const size = Number.parseFloat(getComputedStyle(probe).fontSize);
+      probe.remove();
+      return size;
     });
-    expect(size).toBeCloseTo(130);
+    expect(size).toBeCloseTo(200);
+    await expect(page.locator('.large-text')).toHaveCount(1);
     for (const name of ['Settings', 'How to play', 'Statistics', 'Change players']) {
-      expect(await unreadable(page)).toEqual([]);
+      expect.soft(await unreadable(page), 'the start').toEqual([]);
       await page.getByRole('button', { name }).click();
       await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-      expect(await unreadable(page)).toEqual([]);
+      expect.soft(await unreadable(page), name).toEqual([]);
       phone.pressBack();
       await expect(page.getByRole('button', { name: 'Change players' })).toBeVisible();
     }
-    await startWith(page, { bots: 1 });
-    for (const theme of ['ember', 'wine']) {
+    await startWith(page, { people: 2 });
+    for (const [theme, dice, row] of [
+      ['ember', '.studio-area', 'Yahtzee'],
+      ['wine', '.lounge-table', 'Chance'],
+    ] as const) {
       await chooseTheme(page, theme);
-      await roll(page, 6, 6, 6, 5, 5);
-      await expect(button(page, 'Full house, worth 25')).toBeVisible();
-      expect(await unreadable(page)).toEqual([]);
-      const points = button(page, 'Full house, worth 25').getByText('25', { exact: true });
-      await expect(points).toBeInViewport({ ratio: 1 });
+      await roll(page, 6, 6, 6, 6, 6);
+      await expect(button(page, /^Sixes, worth 30/)).toBeVisible();
+      expect.soft(await unreadable(page), `a turn in ${theme}`).toEqual([]);
+      // Someone who scrolled down to the last row sees who is next, and the dice.
+      await score(page, row);
+      for (const part of ['main h1', dice]) {
+        await expect.poll(() => outOfView(page, part), `${part} in ${theme}`).toBe(0);
+      }
+      await page.getByRole('button', { name: 'Menu' }).click();
+      expect.soft(await unreadable(page), `the menu in ${theme}`).toEqual([]);
+      await page.getByRole('button', { name: 'All scorecards', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+      expect.soft(await unreadable(page), `all scorecards in ${theme}`).toEqual([]);
+      phone.pressBack();
+      await expect(page.getByRole('dialog')).toBeHidden();
     }
   } finally {
     phone.setText(1);

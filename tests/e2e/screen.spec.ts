@@ -56,7 +56,6 @@ test('a roll begins the 5 minutes again, also without a touch', async ({ page })
   await page
     .getByRole('button', { name: 'Roll' })
     .evaluate((roll) => (roll as HTMLElement).click());
-  await page.clock.runFor(10_000);
   await expect(page.getByRole('button', { name: /^Yahtzee, worth/ })).toBeVisible();
   await page.clock.fastForward(4 * MINUTE);
   expect(await locks(page)).toEqual([1, 0]);

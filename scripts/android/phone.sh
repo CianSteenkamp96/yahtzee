@@ -15,7 +15,7 @@ case "${1:-}" in
   '') older= ;;
   26) older='x86_64-26_r01.zip 78a79eb02751b19b6626b785f05d5b0ab3a283596fe9d29e54905090a36fe77d' ;;
   28) older='x86_64-28_r04.zip ff6ce81aa1424951a214da5f392f8e12382de46d33c08aeaa5d21caba6a39b62' ;;
-  29) older='x86_64-29_r08-windows.zip b5c3fda1f4b4931c30518d342e4ad5f7464945e0cdced3538d4ff2e12f7bf201' ;;
+  29) older='x86_64-29_r08-linux.zip b5c3fda1f4b4931c30518d342e4ad5f7464945e0cdced3538d4ff2e12f7bf201' ;;
   34) older='x86_64-34_r04.zip b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3' ;;
   *) echo 'Use 26, 28, 29, 34, or nothing for Android 17' >&2; exit 1 ;;
 esac

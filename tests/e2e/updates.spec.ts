@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Update } from '../../src/platform/android-updates.ts';
 import { button, startWith } from './known-dice.ts';
+import { setText, unreadable } from './large-text.ts';
 
 /** What the Android app says about new versions. Here the test plays the Android side. */
 
@@ -211,6 +212,16 @@ for (const press of ['Update', 'Allow updates']) {
     await expect.poll(() => calls(page, method)).toHaveLength(1);
   });
 }
+
+test('with large text the news can be read, on the start and in About', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Only the browser of a phone makes text larger');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, { next: '9.0.0', isApk: true, mayInstall: false, isAlmostFull: true });
+  await setText(page, 200);
+  expect(await unreadable(page)).toEqual([]);
+  await openAbout(page);
+  expect(await unreadable(page)).toEqual([]);
+});
 
 test('a version that failed long ago is no news on the start', async ({ page }) => {
   await open(page, { failed: '9.0.0' });

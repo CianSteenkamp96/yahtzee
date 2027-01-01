@@ -148,6 +148,12 @@ describe('the button', () => {
       { label: 'Faster', does: null, passive: false },
     ],
     [
+      'has nothing to do after the last score of a game',
+      { seats: [...people(1), dot], seat: null, scoredBy: 1 },
+      {},
+      { label: 'Game over', does: null, passive: true },
+    ],
+    [
       'tries to save again',
       { problem: 'no-storage', rolling: true },
       {},

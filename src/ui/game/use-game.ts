@@ -7,7 +7,7 @@ import type { Ground, Hit, RollLength } from '../dice/index.ts';
 import { rollMsOf, useThrow } from '../dice/index.ts';
 import type { RowView } from './table.ts';
 import { rollKey, tableOf, whyBlocked } from './table.ts';
-import { type Score, saysStep, scoreIn } from './words.ts';
+import { type Score, saysStep, saysTurn, scoreIn } from './words.ts';
 
 type Now = {
   readonly view: View;
@@ -36,6 +36,8 @@ export type Options = {
 };
 
 const CELEBRATION_MS = 1600;
+/** A screen reader only reads what comes into a place that it already knows. */
+const WELCOME_MS = 200;
 
 const after = (now: Now, view: View, step: Step | null): Now =>
   step
@@ -110,10 +112,21 @@ export function useGame(session: Session, options: Options) {
     if (warning) say(warning);
   }, [warning]);
 
+  // Whose turn it is when the game opens, unless there was something to say in the meantime.
+  useEffect(() => {
+    if (!session.view.state.turn) return;
+    const text = saysTurn(session.view.seats, session.view.state);
+    const clock = setTimeout(
+      () => setSaid((last) => (last.count === 0 ? { text, count: 1 } : last)),
+      WELCOME_MS,
+    );
+    return () => clearTimeout(clock);
+  }, [session]);
+
   /** Every roll of a person, however they ask for it. */
   const roll = () => void session.act({ type: 'roll' }, { rollMs: rollMsOf(options.rollLength) });
 
-  /** Does what the button does now, if that is a normal roll. */
+  /** Does what the button does now, if that is a regular roll. */
   const shaken = useRef(() => {});
   useLayoutEffect(() => {
     shaken.current = () => {
@@ -140,6 +153,8 @@ export function useGame(session: Session, options: Options) {
     view,
     table,
     moves,
+    /** Goes up when a roll starts. */
+    rolls: now.rolls,
     said,
     celebrating: celebrated !== null,
     /** If something happened here, and the game was not just opened. */

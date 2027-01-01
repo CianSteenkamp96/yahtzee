@@ -221,11 +221,25 @@ test('tiles and pills show what counts now', async ({ page }) => {
     ),
   );
   expect(good).not.toBe(none);
-  expect(none).toBe(scored);
+  // So a 0 that is scored is not the same as a row that gives 0 now.
+  expect(none).not.toBe(scored);
   await expect(page.getByText('39 / 63', { exact: true })).toBeVisible();
 
   await show(page, 'case=joker');
   await expect(page.getByRole('button', { name: /^Yahtzee, scored/ })).toHaveText('Yahtzee+20050');
+
+  await show(page, 'case=scored-0');
+  const look = (name: RegExp) =>
+    page.getByRole('button', { name }).evaluate((tile) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(tile);
+      return [backgroundColor, boxShadow];
+    });
+  const [open, done, other] = await Promise.all(
+    [/^Yahtzee, worth 0/, /^Twos, scored 0/, /^Ones, scored 3/].map(look),
+  );
+  expect(done).toEqual(other);
+  expect(open?.[0]).not.toBe(done?.[0]);
+  expect(open?.[1]).not.toBe(done?.[1]);
 
   await show(page, 'case=pass');
   const pills = await page
@@ -330,7 +344,9 @@ test('the keyboard goes from top to bottom, and shows where it is on a selected 
   page,
 }) => {
   await show(page, 'case=alone');
-  await page.keyboard.press('Tab');
+  // A game opens with the focus on its title, which comes after everyone's points.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('button', { name: /^All scorecards/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Menu' })).toBeFocused();

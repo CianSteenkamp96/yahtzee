@@ -18,7 +18,7 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with a little Java
 - **The page is behind Android's bars,** and `env(safe-area-inset-*)` keeps text and buttons out of them. The icons in the bars are as dark or light as the text of the theme. A WebView before 140 cannot do that,
   so there the bars get the colour of the floor.
 - **A WebView before 111 shows a page that says what to do,** because Vite builds for that version. It is in `android/app/src/main/assets/`. Capacitor shows the same page if ours cannot be read, so it fits both.
-- **Text grows with the letters of Android, for now up to 130 %.** With more, a card on a narrow phone loses its points. The same is true in a browser. When the layout can do 200 %, `LARGEST_TEXT` in `MainActivity` follows.
+- **Text grows with the letters of Android,** up to the 200 % that it has. See [0009](0009-game-screen.md#large-text). `LARGEST_TEXT` in `MainActivity` is the most that we tried.
 - **Always upright.** On its side, a phone has too little height for the game.
 - **The page may load only what is in the app.** On the web the server says so in a header. Here `scripts/android/web.ts` puts the same rule in the page, from `public/_headers`. That file and `sw.js` stay out of the app. Capacitor's own ways to fetch something do not obey that rule, so they are off.
 - **`navigator.onLine` is always true in the app,** because Capacitor does not ask to look at the network. Online games must not ask it.

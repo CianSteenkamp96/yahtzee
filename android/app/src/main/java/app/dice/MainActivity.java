@@ -17,8 +17,8 @@ public class MainActivity extends BridgeActivity {
 
     /** A page that crashes again this soon would do so for ever. */
     private static final long SOON_MS = 30_000;
-    /** In percent. With larger text the card loses its points on a narrow phone, so for now we stop there. */
-    private static final int LARGEST_TEXT = 130;
+    /** In percent, and as much as Android itself can ask. The page is tested up to here. */
+    private static final int LARGEST_TEXT = 200;
     private static long lastCrash = -SOON_MS;
 
     private Updates updates;

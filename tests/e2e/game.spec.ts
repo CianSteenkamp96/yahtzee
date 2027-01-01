@@ -167,7 +167,7 @@ test('a double tap on the score does not make the next bot hurry', async ({ page
 test('a screen reader hears the dice only when they lie still', async ({ page }) => {
   await page.goto('/');
   await startWith(page, {});
-  await expect(shown(page, 'Round 1 of 13')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Your turn');
   await page.evaluate(() => {
     const heard: unknown[] = [];
     Object.assign(window, { heard });

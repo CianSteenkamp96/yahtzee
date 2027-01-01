@@ -19,6 +19,7 @@ import { useScreen } from '../use-screen.ts';
 import { End } from './end.tsx';
 import { Menu } from './menu.tsx';
 import { Scorecards } from './scorecards.tsx';
+import { useDiceInView } from './use-dice-in-view.ts';
 import { type Options, useGame } from './use-game.ts';
 
 /** Each look, and what its dice land on. */
@@ -61,6 +62,8 @@ export function GameScreen(props: Props) {
     groundOf: (roll) => (diceRef.current ? groundOf({ roll, dice: diceRef.current }) : IN_A_ROW),
   });
   const { view, table, said } = game;
+  const isPerson = view.seats[table.player.seat]?.kind === 'person';
+  useDiceInView(diceRef, isPerson ? `${table.player.seat} ${table.round}` : null, game.rolls);
   const isOver = view.state.turn === null && view.scoredBy === null;
   useScreen(view, !isOver);
   return (

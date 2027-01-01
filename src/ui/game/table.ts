@@ -222,6 +222,8 @@ function buttonOf(view: View, rows: readonly RowView[]): Button {
     // Not in the pause after a score, so that a double tap there does not hurry the bot.
     return button('Faster', scoredBy === null ? 'hurry' : null);
   }
+  // In the pause after the last score.
+  if (!state.turn) return button('Game over', null, true);
   const worth = rows.find(({ selected }) => selected)?.worth;
   if (worth) return button(`Score ${pointsOf(withExtra(worth))}`, canAct ? 'score' : null);
   const next = nextRoll(state);
