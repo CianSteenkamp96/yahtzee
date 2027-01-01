@@ -1,4 +1,4 @@
-import type { Action, Dice, GameState, Row, Scorecard } from '../game/index.ts';
+import type { Action, Dice, GameState, Row, Scorecard, Turn } from '../game/index.ts';
 import {
   canHaveExtraYahtzee,
   choices,
@@ -7,6 +7,7 @@ import {
   totals,
   UPPER_BONUS_FROM,
 } from '../game/index.ts';
+import type { Holds } from './dice-sets.ts';
 import { countsOf, diceOf, FULL_SETS, findHolds, newHolds, setOf } from './dice-sets.ts';
 import { holdOrRoll } from './hold.ts';
 
@@ -126,11 +127,21 @@ function lookAt(card: Scorecard) {
   return now;
 }
 
+type Stop = { readonly row: Row; readonly value: number };
+
+/** What each thing that a player can do now gives on average, when they play on as well as possible. */
+export type Weighed = {
+  /** For each row that may be chosen: what it gives to stop now. */
+  readonly stops: readonly Stop[];
+  /** For each smaller set of dice: what it gives to hold those and roll. `null` without rolls. */
+  readonly holds: Holds | null;
+};
+
 /**
- * The best action after a roll. It weighs all rolls that can still come in this turn, regular and
- * saved, and adds the outlook for the rest of the game.
+ * Weighs all rolls that can still come in this turn, regular and saved, and adds the outlook for the
+ * rest of the game.
  */
-export function lookAhead(state: GameState, outlook: Outlook): Action {
+export function weigh(state: GameState, outlook: Outlook): Weighed {
   const { turn, withSavedRolls } = state;
   const player = turn && state.players[turn.seat];
   if (!turn?.dice || !player) throw new RangeError('There are no dice to look at');
@@ -141,25 +152,44 @@ export function lookAhead(state: GameState, outlook: Outlook): Action {
   const { stops, results } = lookAt(player.card);
   const rest = restAfter(results, outlook, savedAfter(rolls));
 
-  const own = setOf(turn.dice);
   const value = new Float64Array(FULL_SETS);
   const stop = new Int32Array(FULL_SETS);
   const holds = newHolds();
-  holds.best.fill(Number.NEGATIVE_INFINITY);
   // From the last possible roll back to now.
-  const next = new Float64Array(FULL_SETS);
-  for (let left = 0; left <= rolls; left++) {
-    if (left > 0) findHolds(next, holds);
+  for (let left = 0; left < rolls; left++) {
     bestStops(stops, results, rest, savedAfter(left), value, stop);
-    for (let set = 0; set < FULL_SETS; set++) {
-      const roll = holds.best[set] as number;
-      const now = value[set] as number;
-      next[set] = isWorthRolling(roll, now) ? roll : now;
+    if (left > 0) {
+      for (let set = 0; set < FULL_SETS; set++) {
+        const roll = holds.best[set] as number;
+        if (isWorthRolling(roll, value[set] as number)) value[set] = roll;
+      }
     }
+    findHolds(value, holds);
   }
-  if (isWorthRolling(holds.best[own] as number, value[own] as number)) {
+
+  const own = setOf(turn.dice);
+  const places = stops.place.slice(stops.start[own], stops.start[own + 1]);
+  return {
+    stops: places.map((at) => ({
+      row: (stops.different[at] as { row: Row }).row,
+      value: (results[at]?.points as number) + (rest[at]?.[savedAfter(rolls)] as number),
+    })),
+    holds: rolls > 0 ? holds : null,
+  };
+}
+
+/** The best action after a roll. */
+export function lookAhead(state: GameState, outlook: Outlook): Action {
+  const { stops, holds } = weigh(state, outlook);
+  const [first, ...others] = stops;
+  const stop = others.reduce(
+    (best, next) => (next.value > best.value ? next : best),
+    first as Stop,
+  );
+  const turn = state.turn as Turn & { dice: Dice };
+  const own = setOf(turn.dice);
+  if (holds && isWorthRolling(holds.best[own] as number, stop.value)) {
     return holdOrRoll(turn, countsOf(holds.hold[own] as number));
   }
-  const { row } = stops.different[stop[own] as number] as { row: Row };
-  return { type: 'score', row };
+  return { type: 'score', row: stop.row };
 }

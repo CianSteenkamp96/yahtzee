@@ -10,10 +10,10 @@ test('hard beats medium, and medium beats easy', { timeout: 60_000 }, () => {
   const medium = average(pointsOf('medium', { games: 400, withSavedRolls: false }));
   const hard = average(pointsOf('hard', { games: 400, withSavedRolls: false }));
   expect(hard - medium).toBeGreaterThan(15);
-  expect(medium - easy).toBeGreaterThan(15);
+  expect(medium - easy).toBeGreaterThan(25);
   // Exact: 254.2 and 227.2. Easy must not become stronger either.
   expect(hard).toBeGreaterThan(248);
   expect(medium).toBeGreaterThan(221);
-  expect(easy).toBeGreaterThan(185);
-  expect(easy).toBeLessThan(195);
+  expect(easy).toBeGreaterThan(189);
+  expect(easy).toBeLessThan(197);
 });

@@ -4,7 +4,7 @@ import { choices, ROWS, startGame, totals, UPPER_ROWS } from '../game/index.ts';
 import { cardWith, fullCardExcept, gameAt, seeded, seededDie } from '../game/testing.ts';
 import { diceOf, FULL_SETS } from './dice-sets.ts';
 import { easy } from './easy.ts';
-import { exactAnswers, finishTurn, turnsOf } from './testing.ts';
+import { average, decisionsOf, exactAnswers, finishTurn, judge, turnsOf } from './testing.ts';
 
 const score = (row: string) => ({ type: 'score', row });
 
@@ -16,7 +16,7 @@ function heldBy(player: Partial<Player>, dice: Dice, rollsLeft = 2, withSavedRol
 describe('easy goes for what it sees', () => {
   test.each<[string, Dice, number[]]>([
     ['the number it has most of', [6, 6, 6, 1, 2], [6, 6, 6]],
-    ['the highest number when all are different', [1, 2, 3, 5, 6], [6]],
+    ['the start of a straight when all are different', [1, 2, 3, 5, 6], [1, 2, 3]],
     ['two pairs, for a full house', [2, 2, 5, 5, 6], [2, 2, 5, 5]],
     ['four in a row, for a large straight', [1, 2, 3, 4, 4], [1, 2, 3, 4]],
   ])('it holds %s', (_, dice, held) => {
@@ -57,10 +57,22 @@ describe('easy goes for what it sees', () => {
   test.each<[string, Row[], Dice, number[]]>([
     ['Ones', ['ones'], [1, 1, 6, 6, 3], [1, 1]],
     ['Ones, without any', ['ones'], [2, 2, 6, 6, 3], []],
-    ['Twos and a straight', ['twos', 'largeStraight'], [2, 6, 6, 6, 3], [2]],
+    ['Twos and a straight', ['twos', 'largeStraight'], [2, 6, 6, 6, 3], [2, 3]],
     ['a straight', ['largeStraight'], [6, 6, 6, 3, 4], [3, 4]],
     ['a Yahtzee', ['yahtzee'], [3, 3, 5, 5, 6], [5, 5]],
-    ['Chance', ['chance'], [1, 1, 1, 5, 6], [5, 6]],
+    ['Chance', ['chance'], [1, 1, 3, 4, 6], [4, 6]],
+    ['a straight, with two starts', ['largeStraight'], [1, 2, 4, 5, 5], [4, 5]],
+    ['Ones and a Yahtzee', ['ones', 'yahtzee'], [1, 4, 4, 3, 6], [1]],
+    ['Four of a kind', ['fourOfAKind'], [2, 2, 5, 5, 1], [5, 5]],
+    ['Four of a kind, with five 1s', ['fourOfAKind'], [1, 1, 1, 1, 1], [1, 1, 1, 1]],
+    ['a full house', ['fullHouse'], [3, 3, 3, 3, 1], [3, 3, 3]],
+    ['a full house, with two pairs', ['fullHouse'], [2, 2, 5, 5, 6], [2, 2, 5, 5]],
+    ['Three of a kind, with four 4s', ['threeOfAKind'], [4, 4, 4, 4, 1], [4, 4, 4, 4]],
+    ['Twos and Fives', ['twos', 'fives'], [1, 2, 3, 4, 5], [5]],
+    ['Threes, Fours and a Yahtzee', ['threes', 'fours', 'yahtzee'], [5, 3, 5, 3, 1], [3, 3]],
+    ['Ones and Chance', ['ones', 'chance'], [1, 6, 6, 6, 6], [6, 6, 6, 6]],
+    ['Ones and Chance, with two 1s', ['ones', 'chance'], [1, 1, 6, 6, 6], [6, 6, 6]],
+    ['Three of a kind and Chance', ['threeOfAKind', 'chance'], [1, 1, 1, 1, 1], [1, 1, 1]],
   ])('with only %s left, it holds what that needs', (_, rows, dice, held) => {
     const card = fullCardExcept(Object.fromEntries(rows.map((row) => [row, null])));
     // Without dice to hold there is nothing to change before the roll.
@@ -73,6 +85,17 @@ test('easy takes the 100 points for an extra Yahtzee, also when no row needs the
   expect(heldBy({ card }, [4, 4, 4, 4, 4])).toMatchObject({ type: 'score' });
 });
 
+test('with only Four of a kind left, easy stops with five high ones', () => {
+  const card = fullCardExcept({ fourOfAKind: null });
+  expect(heldBy({ card }, [6, 6, 6, 6, 6])).toEqual(score('fourOfAKind'));
+});
+
+test('easy goes for an extra Yahtzee when it has four alike', () => {
+  const card = fullCardExcept({ sixes: null, chance: null, yahtzee: 50 });
+  expect(heldBy({ card }, [4, 4, 4, 4, 5])).toEqual([4, 4, 4, 4]);
+  expect(heldBy({ card, savedRolls: 1 }, [6, 6, 6, 6, 5], 0, true)).toEqual([6, 6, 6, 6]);
+});
+
 describe('easy makes mistakes that look human', () => {
   test('it takes a small straight, although a large one is near', () => {
     expect(heldBy({}, [2, 3, 4, 5, 5])).toEqual(score('smallStraight'));
@@ -82,14 +105,20 @@ describe('easy makes mistakes that look human', () => {
     expect(heldBy({}, [3, 3, 1, 4, 6])).toEqual([3, 3, 6]);
     expect(heldBy({}, [3, 3, 3, 4, 1])).toEqual([3, 3, 3, 4]);
     expect(heldBy({ card: cardWith({ fullHouse: 25 }) }, [3, 3, 3, 6, 6])).toEqual([3, 3, 3, 6]);
+    // Here it looks useful only for the Sixes.
+    const card = fullCardExcept({ threes: null, sixes: null });
+    expect(heldBy({ card }, [3, 3, 1, 4, 6])).toEqual([3, 3, 6]);
+    expect(heldBy({ card }, [3, 3, 1, 4, 5])).toEqual([3, 3]);
   });
 
   test('it cannot let two pairs go, even without a full house to fill', () => {
     expect(heldBy({ card: cardWith({ fullHouse: 25 }) }, [2, 2, 5, 5, 6])).toEqual([2, 2, 5, 5]);
+    const card = fullCardExcept({ twos: null, fives: null });
+    expect(heldBy({ card }, [2, 2, 5, 5, 6])).toEqual([2, 2, 5, 5]);
   });
 
   test('it overlooks three in a row', () => {
-    const card = fullCardExcept({ smallStraight: null, largeStraight: null, yahtzee: null });
+    const card = fullCardExcept({ smallStraight: null, largeStraight: null, sixes: null });
     expect(heldBy({ card }, [2, 3, 4, 6, 6])).toEqual([6, 6]);
   });
 
@@ -113,6 +142,14 @@ describe('easy with saved rolls', () => {
     expect(heldBy({ card, savedRolls: 9 }, [3, 3, 3, 5, 1], 0, true)).toEqual(
       score('threeOfAKind'),
     );
+  });
+
+  test('it keeps them with three alike for a row in the upper half, but not in its last turn', () => {
+    const two = fullCardExcept({ ones: null, twos: null });
+    expect(heldBy({ card: two, savedRolls: 9 }, [1, 1, 1, 4, 5], 0, true)).toEqual(score('ones'));
+    expect(heldBy({ card: two, savedRolls: 9 }, [1, 1, 3, 4, 5], 0, true)).toEqual([1, 1]);
+    const one = fullCardExcept({ ones: null });
+    expect(heldBy({ card: one, savedRolls: 9 }, [1, 1, 1, 4, 5], 0, true)).toEqual([1, 1, 1]);
   });
 });
 
@@ -140,9 +177,8 @@ describe('easy is never absurd', () => {
           const isComplete = options.some(
             ({ row, points }) => points > 0 && COMPLETE.includes(row),
           );
-          const isYahtzee = new Set(dice).size === 1;
-          const counts = options.some((each) => each.points > 0 || each.extraYahtzee);
-          if (isComplete || (isYahtzee && counts)) expect(chosen, message).toBeDefined();
+          const isExtra = options.some(({ extraYahtzee }) => extraYahtzee);
+          if (isComplete || isExtra) expect(chosen, message).toBeDefined();
           if (!chosen) continue;
           // never takes 0 points when there are some,
           if (options.some(({ points }) => points > 0)) {
@@ -161,9 +197,9 @@ describe.each([false, true])('in 500 games of easy, with saved rolls %s', (withS
   const turns = turnsOf('easy', { games: 500, withSavedRolls });
   const share = (found: typeof turns) => found.length / turns.length;
 
-  test('no turn ends early with less than a full house', () => {
+  test('no turn ends early with less than 20 points, except with five alike', () => {
     const early = turns.filter(({ rollsLeft, points }) => rollsLeft > 0 && points < 20);
-    // Five equal dice that fit nowhere cannot get better.
+    // Five 1s for the Ones are all that this row can give, although another row may give more.
     expect(early.filter(({ rolled }) => new Set(rolled.at(-1)).size > 1)).toEqual([]);
   });
 
@@ -176,6 +212,53 @@ describe.each([false, true])('in 500 games of easy, with saved rolls %s', (withS
 
   test('it crosses out a row in one of six turns, and not more', () => {
     expect(share(turns.filter(({ points }) => points === 0))).toBeLessThan(0.18);
+  });
+});
+
+/** Cards with one to five empty rows. In whole games most of them are rare. */
+function lateCards(withSavedRolls: boolean) {
+  const random = seeded(9);
+  const below = (limit: number) => Math.floor(random() * limit);
+  return Array.from({ length: 300 }, () => {
+    const empty = Array.from({ length: 1 + below(5) }, () => [ROWS[below(13)] as Row, null]);
+    const card = fullCardExcept({ yahtzee: 50 * below(2), ...Object.fromEntries(empty) });
+    return Array.from({ length: 30 }, () => {
+      const savedRolls = withSavedRolls ? below(4) : 0;
+      const dice = diceOf(below(FULL_SETS));
+      return gameAt({ players: [{ card, savedRolls }], dice, rollsLeft: below(3), withSavedRolls });
+    });
+  }).flat();
+}
+
+/** The limits of decision 0006. A cost is the points that a decision loses on average. */
+describe.each([false, true])('what easy decides, with saved rolls %s', (withSavedRolls) => {
+  const games = decisionsOf('easy', { games: 150, withSavedRolls });
+  const inGames = games.map((state) => ({ state, ...judge('easy', state) }));
+  const onLateCards = lateCards(withSavedRolls).map((state) => ({
+    state,
+    ...judge('easy', state),
+  }));
+
+  test('it never rolls for nothing while another hold can still give points', () => {
+    expect([...inGames, ...onLateCards].filter(({ isHopeless }) => isHopeless)).toEqual([]);
+  });
+
+  test('no decision costs more than 40 points', () => {
+    expect([...inGames, ...onLateCards].filter(({ cost }) => cost > 40)).toEqual([]);
+  });
+
+  test.each([
+    ['whole games', inGames],
+    ['late cards', onLateCards],
+  ])('in %s less than one of a hundred decisions costs more than 10 points', (_, all) => {
+    const costly = all.filter(({ cost }) => cost > 10);
+    expect(costly.length / all.length).toBeLessThan(0.01);
+  });
+
+  test('a turn costs a few points', () => {
+    const turns = 150 * ROWS.length;
+    const cost = average(inGames.map((each) => each.cost)) * (inGames.length / turns);
+    expect(cost).toBeLessThan(withSavedRolls ? 5.3 : 3.8);
   });
 });
 

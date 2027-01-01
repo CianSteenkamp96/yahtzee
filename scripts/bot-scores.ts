@@ -30,8 +30,9 @@ async function workOut(withSavedRolls: boolean) {
 
 function playGames(withSavedRolls: boolean) {
   const easy = pointsOf('easy', { games: 30_000, withSavedRolls });
-  const medium = pointsOf('medium', { games: 1500, withSavedRolls });
-  const hard = pointsOf('hard', { games: 1501, withSavedRolls });
+  // Each level gets dice of its own, otherwise medium and hard would be lucky in the same games.
+  const medium = pointsOf('medium', { games: 1500, withSavedRolls, seed: 1 });
+  const hard = pointsOf('hard', { games: 1500, withSavedRolls, seed: 2 });
   console.log(`  easy: ${average(easy).toFixed(1)}`);
   console.log(`  hard beats medium: ${(100 * chanceToBeat(hard, medium)).toFixed(0)}%`);
   console.log(`  medium beats easy: ${(100 * chanceToBeat(medium, easy)).toFixed(0)}%`);

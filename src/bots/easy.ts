@@ -1,12 +1,14 @@
-import type { Action, Choice, GameState, Row, Scorecard } from '../game/index.ts';
-import { choices, UPPER_ROWS } from '../game/index.ts';
+import type { Action, Choice, GameState, Row } from '../game/index.ts';
+import { canHaveExtraYahtzee, choices, ROWS, UPPER_ROWS } from '../game/index.ts';
 import { countDice } from './dice-sets.ts';
 import { holdOrRoll } from './hold.ts';
 
 /** Rows that either fit or not. Easy takes one as soon as it sees it. */
 const COMPLETE: readonly Row[] = ['yahtzee', 'largeStraight', 'smallStraight', 'fullHouse'];
-/** Easy uses a saved roll if no row gives this many points. */
+/** Easy does not use saved rolls when a row gives this many points, */
 const ENOUGH = 15;
+/** or when it has this many dice for a row in the upper half. */
+const ENOUGH_ALIKE = 3;
 
 /** What easy gives up first when no row gives points. */
 const CROSSES_OUT: readonly Row[] = [
@@ -26,8 +28,8 @@ const CROSSES_OUT: readonly Row[] = [
 ];
 
 /**
- * Plays casually, with a few simple rules instead of odds. It never plans: not for the upper bonus, and
- * not with saved rolls.
+ * Plays casually, with a few simple rules instead of odds. It picks one row that it goes for, and holds
+ * dice for that row. It never plans: not for the upper bonus, and not with saved rolls.
  */
 export function easy(state: GameState): Action {
   const { turn } = state;
@@ -41,9 +43,18 @@ export function easy(state: GameState): Action {
   if (complete) return { type: 'score', row: complete };
 
   const best = favourite(options);
-  const hold = whatToHold(countDice(turn.dice), player.card.rows);
-  const isDone = best.extraYahtzee || sum(hold) === turn.dice.length;
-  const canRoll = turn.rollsLeft > 0 || (player.savedRolls > 0 && best.points < ENOUGH);
+  const counts = countDice(turn.dice);
+  const open = ROWS.filter((row) => player.card.rows[row] === null);
+  // Another Yahtzee gives 100 points, so that row can still be a goal after it is filled.
+  const wanted: readonly Row[] = canHaveExtraYahtzee(player.card) ? [...open, 'yahtzee'] : open;
+  const hold = whatToHold(counts, wanted);
+  const isDone = sum(hold) === turn.dice.length;
+  const alike = counts[UPPER_ROWS.indexOf(best.row)] ?? 0;
+  // With four alike and a Yahtzee that still counts, no row is good enough to stop for.
+  const isOneShort = wanted.includes('yahtzee') && Math.max(...counts) === turn.dice.length - 1;
+  const isGood = best.points >= ENOUGH || alike >= ENOUGH_ALIKE;
+  const isEnough = open.length > 1 && isGood && !isOneShort;
+  const canRoll = turn.rollsLeft > 0 || (player.savedRolls > 0 && !isEnough);
   if (isDone || !canRoll) return { type: 'score', row: best.row };
   return holdOrRoll(turn, hold);
 }
@@ -58,37 +69,83 @@ function favourite(options: readonly Choice[]): Choice {
   return others.reduce((best, next) => (next.points > best.points ? next : best), first as Choice);
 }
 
-/** Rows that need enough dice of the same number, whatever that number is. */
-const SAME: readonly Row[] = ['threeOfAKind', 'fourOfAKind', 'fullHouse', 'yahtzee'];
-/** Rows in which another die next to those can seem useful. */
-const ONE_MORE: readonly Row[] = ['threeOfAKind', 'fourOfAKind', 'fullHouse', 'chance'];
-/** With only Chance left, easy keeps dice from this number on. */
+/**
+ * A row to go for, and the dice to hold for it. Those always fit the row, so easy never rolls for
+ * something that cannot give points.
+ */
+type Goal = {
+  /** How many dice of each number. */
+  readonly hold: readonly number[];
+  /** How near it looks. About the number of dice that fit already. */
+  readonly near: number;
+};
+
+/** Dice from this number on are high. */
 const HIGH = 4;
+/** Rows in which a higher die next to the same ones can seem useful. */
+const ONE_MORE: readonly Row[] = ['threeOfAKind', 'fourOfAKind', 'fullHouse', 'chance'];
 
-/** How many dice of each number easy holds. It does not see three in a row, or how likely anything is. */
-function whatToHold(counts: readonly number[], rows: Scorecard['rows']): readonly number[] {
-  const isOpen = (row: Row) => rows[row] === null;
-  const inARow = longestStraight(counts);
-  if (sum(inARow) >= 4 && isOpen('largeStraight')) return inARow;
+/** Rows that can give points with two pairs and any other die of those two numbers. */
+const PAIRS: readonly Row[] = ['fullHouse', 'threeOfAKind'];
 
-  const wantsSame = SAME.some(isOpen);
-  const useful = counts.map((count, i) => (wantsSame || isOpen(UPPER_ROWS[i] as Row) ? count : 0));
-  if (sum(useful) === 0) {
-    if (isOpen('smallStraight') || isOpen('largeStraight')) return inARow;
-    return isOpen('chance') ? counts.map((count, i) => (i + 1 >= HIGH ? count : 0)) : useful;
-  }
-  const most = counts.map((_, i) =>
-    i === useful.lastIndexOf(Math.max(...useful)) ? (useful[i] as number) : 0,
-  );
-  if (most.some((count) => count === 1 || count >= 4) || !ONE_MORE.some(isOpen)) return most;
-
-  // Two pairs are hard to let go, even when the full house is filled.
+/** How many dice of each number easy holds: those for the row that looks nearest. */
+function whatToHold(counts: readonly number[], open: readonly Row[]): readonly number[] {
+  // Habit: two pairs are hard to let go, as long as both can still give points.
   const pairs = counts.map((count) => (count === 2 ? count : 0));
-  if (sum(pairs) === 4) return pairs;
-  // A higher die next to two or three alike looks useful, but costs a roll.
+  const isUseful = (_: number, i: number) => pairs[i] === 0 || open.includes(UPPER_ROWS[i] as Row);
+  const fitsPairs = PAIRS.some((each) => open.includes(each)) || pairs.every(isUseful);
+  if (sum(pairs) === 4 && fitsPairs) return pairs;
+
+  const { hold } = open
+    .map((each) => goalFor(each, counts))
+    .reduce((best, next) => (next.near > best.near ? next : best));
+  const most = Math.max(...hold);
+  const isSame = sum(hold) === most && (most === 2 || most === 3);
   const highest = counts.findLastIndex((count) => count > 0);
-  return most.map((count, i) => (i === highest ? Math.max(count, 1) : count));
+  const looksUseful = [...ONE_MORE, UPPER_ROWS[highest]].some((each) => open.includes(each as Row));
+  if (!isSame || !looksUseful) return hold;
+  // Habit: a higher die next to two or three alike looks useful, but costs a roll.
+  return hold.map((count, i) => (i === highest ? Math.max(count, 1) : count));
 }
+
+function goalFor(row: Row, counts: readonly number[]): Goal {
+  const number = UPPER_ROWS.indexOf(row);
+  // With as many dice, the highest number looks best.
+  if (number >= 0)
+    return { hold: only(number, counts), near: (counts[number] ?? 0) + number / 100 };
+
+  const most = counts.lastIndexOf(Math.max(...counts));
+  const same = only(most, counts);
+  const count = sum(same);
+  const straight = longestStraight(counts);
+  switch (row) {
+    case 'threeOfAKind':
+      return atMost(same, most + 1 >= HIGH ? 5 : 3);
+    case 'fourOfAKind':
+      return atMost(same, most + 1 >= HIGH ? 5 : 4);
+    case 'fullHouse':
+      return atMost(same, 3);
+    case 'yahtzee':
+      return { hold: same, near: count >= 3 ? count - 0.5 : 1 };
+    case 'chance':
+      // Without three alike, high dice look a bit better than one die for a row in the upper half.
+      return {
+        hold: counts.map((each, i) => (i + 1 >= HIGH ? each : 0)),
+        near: count >= 3 && most + 1 >= HIGH ? count - 0.6 : 1.5,
+      };
+    default:
+      // Habit: three in a row is overlooked as long as there is something else to go for.
+      return { hold: straight, near: sum(straight) >= 4 ? 4 : 1.2 };
+  }
+}
+
+function atMost(same: readonly number[], dice: number): Goal {
+  const hold = same.map((count) => Math.min(count, dice));
+  return { hold, near: sum(hold) };
+}
+
+const only = (number: number, counts: readonly number[]) =>
+  counts.map((count, i) => (i === number ? count : 0));
 
 /** One die of each number in the longest straight that is there, and of the highest one of those. */
 function longestStraight(counts: readonly number[]): readonly number[] {

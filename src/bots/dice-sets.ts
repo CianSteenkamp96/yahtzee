@@ -35,10 +35,10 @@ export const FULL_SETS = waysToDivide(5, FACES.length).length;
 /** How many dice of this set show each of the numbers 1 to 6. */
 export const countsOf = (set: number): readonly number[] => SETS[set] ?? [];
 
-export const countDice = (dice: Dice): readonly number[] =>
+export const countDice = (dice: readonly Die[]): readonly number[] =>
   FACES.map((face) => dice.filter((die) => die === face).length);
 
-export const setOf = (dice: Dice): number => numberOf(countDice(dice)) as number;
+export const setOf = (dice: readonly Die[]): number => numberOf(countDice(dice)) as number;
 
 const DICE = SETS.slice(0, FULL_SETS).map((counts) =>
   FACES.flatMap((face) => Array<Die>(counts[face - 1] ?? 0).fill(face)),

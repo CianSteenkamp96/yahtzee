@@ -1,8 +1,11 @@
-import type { Action, Dice, GameState, Player, RollDie, Scorecard } from '../game/index.ts';
+import type { Action, Dice, GameState, Player, RollDie, Scorecard, Turn } from '../game/index.ts';
 import { choices, play, ROWS, scoreRow, startGame, totals } from '../game/index.ts';
 import { seededDie } from '../game/testing.ts';
+import { diceOf, FULL_SETS, findHolds, newHolds, setOf } from './dice-sets.ts';
 import type { BotLevel } from './index.ts';
 import { chooseAction } from './index.ts';
+import { weigh } from './look-ahead.ts';
+import { mediumOutlook } from './medium.ts';
 
 /** Playing and checking bots in tests. */
 
@@ -28,12 +31,12 @@ export function finishTurn(level: BotLevel, state: GameState, rollDie: RollDie) 
   return { actions, rolled, rollsLeft, state: now };
 }
 
-/** The results of a bot that plays alone. */
+/** The results of a bot that plays alone. Another `seed` gives other dice. */
 export function pointsOf(
   level: BotLevel,
-  options: { games: number; withSavedRolls: boolean },
+  options: { games: number; withSavedRolls: boolean; seed?: number },
 ): readonly number[] {
-  const rollDie = seededDie(options.games);
+  const rollDie = seededDie(options.seed ?? options.games);
   return Array.from({ length: options.games }, () => {
     let state = startGame({ players: 1, withSavedRolls: options.withSavedRolls });
     while (state.turn) state = finishTurn(level, state, rollDie).state;
@@ -67,6 +70,58 @@ export function turnsOf(level: BotLevel, options: { games: number; withSavedRoll
     }
     return turns;
   }).flat();
+}
+
+/** Every moment in these games at which a bot has just rolled and must decide. */
+export function decisionsOf(
+  level: BotLevel,
+  options: { games: number; withSavedRolls: boolean },
+): readonly GameState[] {
+  const rollDie = seededDie(options.games);
+  const decisions: GameState[] = [];
+  for (let game = 0; game < options.games; game++) {
+    let state = startGame({ players: 1, withSavedRolls: options.withSavedRolls });
+    while (state.turn) {
+      const action = chooseAction(level, state);
+      const result = play(state, action, rollDie);
+      if (!result.ok) throw new Error(`${level} wanted ${JSON.stringify(action)}`);
+      state = result.state;
+      if (action.type === 'roll') decisions.push(state);
+    }
+  }
+  return decisions;
+}
+
+/** What a bot does with dice that it just rolled, next to the best that it could do. */
+export function judge(level: BotLevel, state: GameState) {
+  const action = chooseAction(level, state);
+  const { dice, rollsLeft, held: before } = state.turn as Turn & { dice: Dice };
+  const { card, savedRolls } = state.players[0] as Player;
+  // Rolling at once keeps what was held already.
+  const places = action.type === 'hold' ? action.held : before;
+  const held = setOf(dice.filter((_, place) => places[place]));
+  const own = setOf(dice);
+
+  // Medium looks ahead over the whole turn, so it can say what every other decision gives.
+  const { stops, holds } = weigh(state, mediumOutlook());
+  const best = Math.max(...stops.map(({ value }) => value), holds?.best[own] ?? 0);
+  const value =
+    action.type === 'score'
+      ? stops.find(({ row }) => row === action.row)?.value
+      : holds?.averages[held];
+  const cost = best - (value as number);
+
+  /** If this hold cannot give a point after the last roll, and another one can. Earlier on, all can. */
+  let isHopeless = false;
+  if (action.type !== 'score' && rollsLeft + savedRolls === 1) {
+    const canScore = newHolds();
+    const scores = Array.from({ length: FULL_SETS }, (_, set) =>
+      choices(card, diceOf(set)).some(({ points, extraYahtzee }) => points > 0 || extraYahtzee),
+    );
+    findHolds(Float64Array.from(scores, Number), canScore);
+    isHopeless = canScore.averages[held] === 0 && (canScore.best[own] as number) > 0;
+  }
+  return { action, cost, isHopeless };
 }
 
 export const average = (numbers: readonly number[]) =>
