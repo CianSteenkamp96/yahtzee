@@ -17,9 +17,6 @@ test.beforeEach(async ({ browserName: _ }, info) => {
 });
 test.afterEach(() => site?.stop());
 
-/** What the worker in use is doing. */
-const active = (page: Page) =>
-  page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state);
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings' });
 const version = (page: Page) => page.locator('html').getAttribute('data-version');
 const isVersion = (page: Page, name: string) =>
@@ -373,6 +370,7 @@ for (const newest of ['still coming in', 'waiting']) {
         worker,
         `const listen = self.addEventListener.bind(self);
          const next = async () => {
+           await fetch('/takes-over');
            while (!registration.waiting) await new Promise((then) => setTimeout(then, 20));
          };
          self.addEventListener = (type, then) =>
@@ -398,7 +396,8 @@ for (const newest of ['still coming in', 'waiting']) {
     });
     await hide(page);
     if (newest === 'waiting') {
-      await expect.poll(() => active(page)).toBe('activating');
+      // The page is loading again now, so it cannot tell.
+      await expect.poll(() => site.asked).toContain('/takes-over');
       release();
     }
     await isVersion(page, 'two');
