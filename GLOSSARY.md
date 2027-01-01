@@ -1,0 +1,32 @@
+# Glossary
+
+Use these words in code, tests and on screen.
+
+| Word | Meaning |
+|---|---|
+| Roll | Throwing the dice that are not held. The result is five dice. |
+| Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
+| Turn | From the first roll until a score is chosen. |
+| Regular rolls | The 3 rolls of every turn. `rollsLeft`. |
+| Saved rolls | Regular rolls that someone did not use in earlier turns, when that option is on. `savedRolls`. |
+| Round | One turn for every player. A game has 13. |
+| Score row | One of the 13 places on the scorecard, such as Fives or Full house. `row`. |
+| Upper half, lower half | Ones to Sixes, and the other seven rows. |
+| Upper bonus | 35 points for 63 or more in the upper half. |
+| Extra Yahtzee | A Yahtzee when the Yahtzee row already holds 50. Worth 100. |
+| Joker | A Yahtzee when the Yahtzee row is filled. It counts as a full house or straight, under the joker rules. |
+| Worth | The points a row would give for the dice on the table. |
+| Select, confirm | The first tap on a row, and the button that makes it final. |
+| Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
+| Stand-in | A bot that plays for someone who is away, online. |
+| Shared phone | A game in which people pass one device around. |
+| You | The one person whose statistics this device keeps. `you`. |
+| Look | How the game screen is laid out: Studio or Lounge. `look`. |
+| Theme | The colours of a look, such as Ember or Felt. `theme`. |
+| Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
+| Tray | The round place where the dice land in Lounge. |
+| Rail | The row of five places for held dice in Lounge. |
+| Floor | The coloured lower part with the dice in Studio. |
+| Room | An online game with its players and settings. From step 2. |
+| Host | Who made the room and sets its rules. |
+| Backup | The copy of your data in your own Google Drive. From step 3. |

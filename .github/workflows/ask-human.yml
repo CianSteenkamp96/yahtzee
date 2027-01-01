@@ -1,0 +1,35 @@
+# Posts a question from the software factory. GitHub emails people about comments by others, not
+# their own, so the bot has to post it. Replying to that email adds a comment to the issue.
+name: Ask a human
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number, not a pull request
+        required: true
+        type: number
+      question:
+        description: The question, in Markdown
+        required: true
+        type: string
+
+permissions:
+  issues: write
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      ISSUE: ${{ inputs.issue }}
+      QUESTION: ${{ inputs.question }}
+    steps:
+      - name: Post the question
+        run: |
+          printf '<!-- factory:question -->\n@%s, the software factory needs your answer.\n\n%s\n\n---\nComment here or answer in the Claude session. This page is public, and a reply by email shows your signature too.\n' \
+            "$OWNER" "$QUESTION" | gh issue comment "$ISSUE" --body-file -
+          gh issue edit "$ISSUE" --add-label needs-human
