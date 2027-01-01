@@ -27,7 +27,6 @@ test.beforeEach(async () => {
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a test wants from this.
 test.afterEach(async ({}, info) => {
-  phone.setOffline(false);
   if (info.status === info.expectedStatus) return;
   await info.attach('screen', { body: phone.picture(), contentType: 'image/png' });
 });
@@ -151,6 +150,7 @@ test('it finds a new version by itself and uses it after a restart, never in a g
   await page.getByRole('button', { name: 'Statistics' }).click();
   await expect(page.getByText(/1 game/).first()).toBeVisible();
   await phone.restart();
+  site.connect();
   page = await phone.openApp(id);
   await expectVersion(page, later(1));
   expect(await kept(page)).toEqual(then);
@@ -221,9 +221,9 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   site.setSite('elsewhere', true);
   await look(page, notThere);
   site.setSite('elsewhere', false);
-  phone.setOffline(true);
+  site.connect(false);
   await look(page, notThere);
-  phone.setOffline(false);
+  site.connect();
   const now = phone.shell('date +%m%d%H%M%Y');
   phone.setDate('010100002001');
   await look(page, notThere);

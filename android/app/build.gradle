@@ -73,7 +73,7 @@ android {
             applicationIdSuffix = '.trial'
             matchingFallbacks = ['release']
             signingConfig = signingConfigs.trial
-            resValue 'string', 'update_address', 'https://10.0.2.2:8443/'
+            resValue 'string', 'update_address', 'https://127.0.0.1:8443/'
             def key = new File(trials, 'update.pub')
             resValue 'string', 'update_key', key.exists() ? key.text : ''
         }

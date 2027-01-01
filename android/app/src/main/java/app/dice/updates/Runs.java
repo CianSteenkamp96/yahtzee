@@ -93,10 +93,10 @@ final class Runs {
     /** Gives the version that works a folder with the mark. */
     private boolean keep() {
         int version = run.version();
-        List<Folder> same = folders.all().stream().filter(one -> one.version() == version).toList();
-        if (same.stream().anyMatch(Folder::isReady)) return true;
+        List<Folder> all = folders.all();
+        if (all.stream().anyMatch(one -> one.version() == version && one.isReady())) return true;
         try {
-            if (same.isEmpty()) folders.add(version, true, pageOfApk);
+            if (all.stream().noneMatch(one -> one.version() == version)) folders.add(version, true, pageOfApk);
             folders.markReady(version);
             return true;
         } catch (IOException problem) {

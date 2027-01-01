@@ -12,8 +12,8 @@ const ROOT = join(import.meta.dirname, '../..');
 export const TRIALS = join(ROOT, 'android/build/trials');
 /** Of the keys in `TRIALS`, which are only for the tests on this computer. */
 export const PASSWORD = 'trial-only';
-/** What the emulator calls the computer that it runs on. */
-export const SITE = '10.0.2.2';
+/** The phone itself, and `adb reverse` leads from there to the site. Android keeps apps away from other addresses nearby. */
+const SITE = '127.0.0.1';
 
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   version: string;

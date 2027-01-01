@@ -54,6 +54,12 @@ Use these words in code, tests and on screen.
 | Rail | The row of five places for held dice in Lounge. |
 | Floor | The coloured lower part with the dice in Studio. |
 | Version | One state of the whole app. A browser stores it as a whole, or not at all. |
+| On trial | A version of the Android app that has not been ready on this phone yet. `isTrial`. |
+| Ready | The page of a version is drawn, and the storage answered as well as before. Then it can stay. `ready`. |
+| Going back | The last version that was ready runs again, because the one on trial did not start. |
+| Android side | What only an APK can change: our Java, Capacitor and their settings. It has its own number. `side`. |
+| Update key, app key | What signs a new version, and what signs the APK. The second can take the place of the first. |
+| `latest` | The signed list on our site with the newest version. |
 | Service worker | The part of the web app that keeps its files on the device, so it works without a connection. |
 | Quiet moment | When a new version may take over: the start page is open with nothing going on, and every game and setting is saved. In code: `isQuiet`. The app also has to be hidden, and the only tab. |
 | Publish | Putting a version of the web app online. |

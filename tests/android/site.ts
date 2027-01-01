@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { later, PASSWORD, raiseVersion, TRIALS } from '../../scripts/android/trials.ts';
-import { inside, shell } from './phone.ts';
+import { adb, inside, shell } from './phone.ts';
 
 /** The site that the app on the phone looks at. It runs next to the phone, in the same container. */
 
@@ -13,6 +13,7 @@ const put = (path: string, content: Buffer | string) =>
   sh(`cat > ${path}`, Buffer.from(content as string));
 
 export async function openSite() {
+  connect();
   sh('mkdir -p /tmp/site /tmp/keys');
   clearSite();
   const own = (name: string) => readFileSync(new URL(name, import.meta.url));
@@ -28,6 +29,9 @@ export async function openSite() {
     fi`,
   );
 }
+/** If the phone can reach the site. It forgets the way when it restarts. */
+export const connect = (isOn = true) =>
+  void (isOn ? adb('reverse', 'tcp:8443', 'tcp:8443') : adb('reverse', '--remove-all'));
 /** Nobody put a new version there. */
 export const clearSite = () => void sh('rm -rf /tmp/site && mkdir /tmp/site');
 /** See Site.java. */
