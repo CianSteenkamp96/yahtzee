@@ -2,6 +2,7 @@
 import { type CSSProperties, render } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Die } from '../src/game/index.ts';
+import { fairDie } from '../src/game/index.ts';
 import {
   DICE_COLOURS,
   DICE_MATERIALS,
@@ -12,11 +13,11 @@ import {
 import { THEMES, type Theme, type ThemeId } from '../src/ui/themes.ts';
 import './dice.css';
 
+const rollDie = fairDie(() => crypto.getRandomValues(new Uint8Array(1))[0] ?? 0);
+
 const wanted = new URLSearchParams(location.search);
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 const NUMBERS = [1, 2, 3, 4, 5, 6] as const;
-/** Good enough to look at. A game rolls in another way: see decision 0002. */
-const anyDie = () => NUMBERS[Math.floor(Math.random() * 6)] as Die;
 /** Two of them nearly touch, to see that no shadow falls on a die. */
 const PLACES = [
   { left: '126px', top: '30px', angle: -18 },
@@ -109,7 +110,7 @@ function Throws() {
           value={skin.material}
           onChoose={(material) => setSkin({ ...skin, material })}
         />
-        <button type="button" onClick={() => throwDice(anyDie)}>
+        <button type="button" onClick={() => throwDice(rollDie)}>
           Roll
         </button>
         {NUMBERS.map((die) => (

@@ -4,7 +4,6 @@
   flex-direction: column;
   height: 100dvh;
   min-height: 632px;
-  overflow: hidden;
 }
 .studio-paper {
   width: 100%;
@@ -153,7 +152,8 @@
   min-height: 0;
   margin-top: 10px;
   padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
-  overflow: hidden;
+  /* Dice fly in from outside, and must not make the page wider. */
+  overflow: clip;
   background: linear-gradient(var(--floor-top), var(--floor-end));
   color: var(--die-mark);
 }

@@ -8,11 +8,14 @@ import { button, DEV } from './known-dice.ts';
 const SIZES = [
   ['ember', 360, 640],
   ['ember', 390, 844],
+  ['ember', 1000, 700],
   ['ember', 1024, 640],
+  ['ember', 1024, 768],
   ['ember', 1280, 720],
   ['ember', 1280, 800],
   ['wine', 360, 640],
   ['wine', 390, 844],
+  ['wine', 1000, 700],
   ['wine', 1024, 640],
   ['wine', 1280, 800],
 ] as const;
@@ -41,6 +44,11 @@ async function caseNames(page: Page): Promise<string[]> {
   return Promise.all(links.map(async (link) => (await link.innerText()).split(' ')[0] ?? ''));
 }
 
+async function openCards(page: Page) {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+}
+
 /** What does not fit, is cut, lies on something else or is too small to tap. */
 const faults = (page: Page) =>
   page.evaluate(() => {
@@ -52,7 +60,9 @@ const faults = (page: Page) =>
       !element.closest('.unseen, [inert]') &&
       element.getBoundingClientRect().width > 0;
     const named = (element: Element) => `${element.className} "${element.textContent?.trim()}"`;
-    const targets = [...document.querySelectorAll('button, input')].filter(isShown);
+    // A dialog covers the rest.
+    const shown = document.querySelector('dialog') ?? document;
+    const targets = [...shown.querySelectorAll('button, input')].filter(isShown);
     for (const target of targets) {
       const { left, top, right, bottom, width, height } = target.getBoundingClientRect();
       if (width < 44 || height < 44) wrong.push(`small: ${named(target)} ${width} x ${height}`);
@@ -68,7 +78,7 @@ const faults = (page: Page) =>
       }
     }
     // Two texts next to each other, and a text and the edge of what holds it.
-    const texts = [...document.querySelectorAll('.app *')].filter(
+    const texts = [...shown.querySelectorAll('.app *')].filter(
       (element) =>
         isShown(element) &&
         [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
@@ -103,9 +113,9 @@ const faults = (page: Page) =>
       if (new Set(names).size < names.length) wrong.push(`the same name twice: ${names}`);
     }
     const bars = [...document.querySelectorAll('.die[aria-pressed=true] .die-bar')];
-    const top =
+    const edge =
       document.querySelector('.studio-button')?.getBoundingClientRect().top ?? innerHeight;
-    if (bars.some((bar) => bar.getBoundingClientRect().bottom > top - 2)) {
+    if (bars.some((bar) => bar.getBoundingClientRect().bottom > edge - 2)) {
       wrong.push('the bar of a held die touches the button');
     }
     return wrong;
@@ -122,6 +132,11 @@ for (const [theme, width, height] of SIZES) {
     await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
+    for (const name of ['high-scores', 'joker']) {
+      await show(page, `case=${name}&theme=${theme}`);
+      await openCards(page);
+      expect.soft(await faults(page), `all scorecards of ${name}`).toEqual([]);
+    }
     await show(page, `open=broken&theme=${theme}`);
     expect.soft(await faults(page), 'start').toEqual([]);
     await show(page, `open=no-storage&theme=${theme}`);
@@ -189,6 +204,9 @@ for (const [themes, width, height] of [
         if (name === 'joker') await button(page, /^Large straight, worth/).click();
         expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
       }
+      await show(page, `case=joker&theme=${theme}`);
+      await openCards(page);
+      expect.soft(await lowContrast(page), `all scorecards in ${theme}`).toEqual([]);
       await show(page, `open=broken&theme=${theme}`);
       expect.soft(await lowContrast(page), `start in ${theme}`).toEqual([]);
     }
@@ -243,6 +261,9 @@ test('each problem in a game says what to do', async ({ page }) => {
   await expect(line(page, 'Cannot save yet. Keep the app open.')).toBeVisible();
   await button(page, 'Try again').click();
   expect(await asked(page)).toEqual(['tryAgain']);
+  await expect(page.getByRole('status')).toHaveText('Cannot save yet. Keep the app open.');
+  await show(page, 'case=elsewhere');
+  await expect(page.getByRole('status')).toHaveText('This game went on in another tab.');
   await show(page, 'case=bot');
   await button(page, 'Faster').click();
   await page.locator('.die').first().click({ force: true });
@@ -253,7 +274,7 @@ test('the start opens when there is no game, and says so when one cannot be open
   page,
 }) => {
   await show(page, 'open=none');
-  await expect(button(page, 'Start').or(page.getByRole('button', { name: 'Start' }))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
   await show(page, 'open=broken');
   await expect(line(page, 'There is an older game that cannot be opened.')).toBeVisible();
   await show(page, 'open=newer');
@@ -287,12 +308,19 @@ test('a game that cannot start says why, and nobody loses what they chose', asyn
   await expect(line(page, 'Round 8 of 13')).toBeVisible();
 });
 
+/** How much paper flies right now. It goes away by itself, so waiting for none proves nothing. */
+const paper = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll('.celebration i')].filter((i) => i.checkVisibility()).length,
+  );
+
 test('with less motion a Yahtzee has words but no paper, and no dice fly', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await show(page, 'case=yahtzee-comes');
   await button(page, /^Roll/).click();
   await expect(line(page, 'Yahtzee!')).toBeVisible();
-  await expect(page.locator('.celebration')).toBeHidden();
+  expect(await paper(page)).toBe(0);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -301,7 +329,7 @@ test('a Yahtzee is celebrated when it is rolled, and not when its game is opened
 }) => {
   await show(page, 'case=joker');
   await page.waitForTimeout(200);
-  await expect(page.locator('.celebration')).toHaveCount(0);
+  expect(await paper(page)).toBe(0);
   await show(page, 'case=yahtzee-comes');
   await button(page, /^Roll/).click();
   await expect(line(page, 'Yahtzee!')).toHaveCount(0);
@@ -310,7 +338,7 @@ test('a Yahtzee is celebrated when it is rolled, and not when its game is opened
   await expect(page.locator('.celebration')).toHaveCount(0);
 });
 
-test('the dice of a bot that hurries do not fly', async ({ page }) => {
+test('the dice of a bot that hurries do not fly, and nothing is celebrated', async ({ page }) => {
   await show(page, 'case=bot-starts');
   await page.evaluate(() => {
     const flying = { ever: false };
@@ -320,8 +348,88 @@ test('the dice of a bot that hurries do not fly', async ({ page }) => {
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
   });
   await button(page, 'Faster').click();
-  await expect(page.getByRole('button', { name: /^Die 3: 2/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Die 3: 5/ })).toBeVisible();
   await expect(line(page, 'Hurrying')).toBeVisible();
+  await expect(line(page, 'Yahtzee!')).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(await paper(page)).toBe(0);
   const flying = () => (window as unknown as { flying: { ever: boolean } }).flying.ever;
   expect(await page.evaluate(flying)).toBe(false);
 });
+
+test('there is paper when a person wins, but not for a bot or a game that was over', async ({
+  page,
+}) => {
+  const finish = async (name: string) => {
+    await show(page, `case=${name}`);
+    await button(page, /^Chance, worth/).click();
+    await button(page, /^Score/).click();
+  };
+  await finish('you-win');
+  await expect(page.getByRole('heading', { name: 'You win' })).toBeFocused();
+  await expect(page.locator('.celebration')).toHaveCount(1);
+  await finish('bot-wins');
+  await expect(page.getByRole('heading', { name: 'Dot wins' })).toBeFocused();
+  expect(await paper(page)).toBe(0);
+  await show(page, 'case=end');
+  await expect(page.getByRole('heading', { name: 'Player 6 wins' })).toBeVisible();
+  expect(await paper(page)).toBe(0);
+});
+
+test('two taps right after each other hold two dice', async ({ page }) => {
+  await show(page, 'case=alone');
+  await page.evaluate(() => {
+    for (const die of [...document.querySelectorAll<HTMLElement>('.die')].slice(0, 2)) die.click();
+  });
+  const held = [true, true, false, false, false];
+  expect((await asked(page)).at(-1)).toEqual({ type: 'hold', held });
+});
+
+test('all scorecards open from the menu and from the others, and close again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await show(page, 'case=turn');
+  const cards = page.getByRole('dialog', { name: 'All scorecards' });
+  for (const opener of ['Menu', /^All scorecards/]) {
+    await page.getByRole('button', { name: opener }).click();
+    await page.keyboard.press('Escape');
+    await expect(cards).toHaveCount(0);
+    await page.getByRole('button', { name: opener }).click();
+    await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
+    await cards.getByRole('button', { name: 'Back to the game' }).click();
+    await expect(cards).toHaveCount(0);
+  }
+});
+
+test('a table has at most six places, and at least one person', async ({ page }) => {
+  await show(page, 'open=none');
+  const tap = (name: string) => page.getByRole('button', { name }).click({ force: true });
+  await tap('One person less');
+  for (let more = 0; more < 7; more++) await tap('One person more');
+  await tap('One bot more');
+  await tap('Start');
+  await expect(line(page, 'Round 1 of 13')).toBeVisible();
+  const [{ setup }] = (await asked(page)) as [{ setup: { seats: { kind: string }[] } }];
+  const kinds = setup.seats.map(({ kind }) => kind);
+  expect(kinds).toEqual(['person', 'person', 'person', 'person', 'person', 'bot']);
+});
+
+for (const theme of ['ember', 'wine']) {
+  test(`dice that fly in do not make the page wider in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    // The path of a throw is made up with this. Now every die comes from far on the right.
+    await page.addInitScript(() => Object.assign(Math, { random: () => 0.99 }));
+    await show(page, `case=first&theme=${theme}`);
+    await button(page, /^Roll/).click();
+    const widest = await page.evaluate(async () => {
+      let [most, flying] = [0, 0];
+      const end = performance.now() + 1000;
+      while (performance.now() < end) {
+        most = Math.max(most, document.documentElement.scrollWidth);
+        flying = Math.max(flying, document.querySelectorAll('.die-moving').length);
+        await new Promise(requestAnimationFrame);
+      }
+      return { most, flying };
+    });
+    expect(widest).toEqual({ most: 360, flying: 5 });
+  });
+}

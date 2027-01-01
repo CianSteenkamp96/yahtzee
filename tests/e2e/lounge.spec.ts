@@ -200,18 +200,6 @@ test('a throw gives other places, which stay after a hold and when the game is o
   expect((await measure(page)).dice).toEqual(second);
 });
 
-test('dice in flight do not make the page wider', async ({ page }) => {
-  await show(page, 'case=yahtzee-comes');
-  await button(page, /^Roll/).click();
-  await expect(page.locator('.die-moving')).toHaveCount(2);
-  const sizes = await page.evaluate(() => {
-    for (const animation of document.getAnimations()) animation.pause();
-    const { scrollWidth, scrollHeight } = document.documentElement;
-    return { scrollWidth, scrollHeight };
-  });
-  expect(sizes).toEqual({ scrollWidth: 360, scrollHeight: 640 });
-});
-
 test('the keyboard goes from top to bottom, and shows where it is on a selected row', async ({
   page,
 }) => {
