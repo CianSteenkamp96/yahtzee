@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { button, knownDice, nextDice, saved, startWith } from './known-dice.ts';
+import { button, DEV, knownDice, nextDice, saved, startWith } from './known-dice.ts';
 
-/** Every look plays the same game. Issue #7 adds Lounge. */
-const LOOKS = ['studio'];
+/** Every look plays the same game. The app cannot choose one before issue #8. */
+const LOOKS = { Studio: '/', Lounge: `${DEV}?real&theme=wine` };
 
 /** Dice, the row, and the points that the button must say. Worked out by hand from docs/rules.md. */
 type Turn = [dice: number[], row: string, points: string];
@@ -50,11 +50,11 @@ async function play(page: Page, [dice, row, points]: Turn) {
 const shown = (page: Page, text: string | RegExp) => page.getByRole('main').getByText(text);
 const name = (page: Page) => page.getByRole('heading', { level: 1 });
 
-for (const look of LOOKS) {
+for (const [look, address] of Object.entries(LOOKS)) {
   test(`two people and a bot play a whole game in ${look}`, async ({ page }) => {
     test.setTimeout(90_000);
     await knownDice(page);
-    await page.goto('/');
+    await page.goto(address);
     await startWith(page, { people: 2, bots: 1, savedRolls: true });
 
     for (let round = 0; round < 13; round++) {

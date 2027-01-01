@@ -1,17 +1,23 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { button } from './known-dice.ts';
+import { button, DEV } from './known-dice.ts';
 
-/** Made-up states of the screens, on the page for developers, which the built app does not contain. */
-const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/game.html`;
+// Made-up states of the screens, on the page for developers.
+
+/** For each look a theme, and the sizes where something else changes. */
 const SIZES = [
-  [360, 640],
-  [390, 844],
-  [1024, 640],
-  [1280, 720],
-  [1280, 800],
+  ['ember', 360, 640],
+  ['ember', 390, 844],
+  ['ember', 1024, 640],
+  ['ember', 1280, 720],
+  ['ember', 1280, 800],
+  ['wine', 360, 640],
+  ['wine', 390, 844],
+  ['wine', 1024, 640],
+  ['wine', 1280, 800],
 ] as const;
-const THEMES = ['ember', 'cobalt', 'citrus', 'blush', 'night'];
+const STUDIO = ['ember', 'cobalt', 'citrus', 'blush', 'night'];
+const LOUNGE = ['wine', 'felt', 'ocean', 'smoke'];
 
 // Every test sets its own size.
 test.beforeEach(({ browserName: _ }, info) => {
@@ -92,7 +98,7 @@ const faults = (page: Page) =>
           wrong.push(`touch: ${named(element)}, ${named(other.element)}`);
       }
     }
-    for (const group of document.querySelectorAll('.studio-others, thead')) {
+    for (const group of document.querySelectorAll('.studio-others, .lounge-pills, thead')) {
       const names = [...group.querySelectorAll('.player-name')].map((name) => name.textContent);
       if (new Set(names).size < names.length) wrong.push(`the same name twice: ${names}`);
     }
@@ -105,20 +111,20 @@ const faults = (page: Page) =>
     return wrong;
   });
 
-for (const [width, height] of SIZES) {
-  test(`everything fits at ${width} x ${height}`, async ({ page }) => {
+for (const [theme, width, height] of SIZES) {
+  test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
-      await show(page, `case=${name}`);
+      await show(page, `case=${name}&theme=${theme}`);
       expect.soft(await faults(page), name).toEqual([]);
     }
-    await show(page, 'case=joker');
+    await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
-    await show(page, 'open=broken');
+    await show(page, `open=broken&theme=${theme}`);
     expect.soft(await faults(page), 'start').toEqual([]);
-    await show(page, 'open=no-storage');
+    await show(page, `open=no-storage&theme=${theme}`);
     expect.soft(await faults(page), 'trouble').toEqual([]);
   });
 }
@@ -169,16 +175,15 @@ const lowContrast = (page: Page) =>
     return [...wrong];
   });
 
-for (const [width, height] of [
-  [360, 640],
-  [1280, 800],
+for (const [themes, width, height] of [
+  [STUDIO, 360, 640],
+  [STUDIO, 1280, 800],
+  [LOUNGE, 360, 640],
 ] as const) {
-  test(`every text has enough contrast in every theme at ${width} x ${height}`, async ({
-    page,
-  }) => {
+  test(`every text has enough contrast in ${themes} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
-    for (const theme of THEMES) {
+    for (const theme of themes) {
       for (const name of ['turn', 'joker', 'pass', 'choose', 'end', 'end-shared']) {
         await show(page, `case=${name}&theme=${theme}`);
         if (name === 'joker') await button(page, /^Large straight, worth/).click();

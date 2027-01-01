@@ -10,9 +10,11 @@ function seeded(seed: number) {
     return state / 2 ** 32;
   };
 }
-const moves = Array.from({ length: 5000 }, (_, seed) => planMove(seeded(seed * 7919)));
-const ALWAYS_LOWEST = planMove(() => 0);
-const ALWAYS_HIGHEST = planMove(() => 1 - Number.EPSILON);
+const moves = Array.from({ length: 5000 }, (_, seed) =>
+  planMove(seeded(seed * 7919), seed % 2 ? 1 : -1),
+);
+const ALWAYS_LOWEST = planMove(() => 0, -1);
+const ALWAYS_HIGHEST = planMove(() => 1 - Number.EPSILON, 1);
 const all = [...moves, ALWAYS_LOWEST, ALWAYS_HIGHEST];
 
 describe('a throw', () => {
@@ -33,6 +35,15 @@ describe('a throw', () => {
     const distances = all.flatMap(({ poses }) => poses.map((pose) => Math.hypot(...middle(pose))));
     expect(Math.max(...distances)).toBeLessThanOrEqual(REACH);
     expect(Math.max(...distances)).toBeGreaterThan(REACH - 0.3);
+  });
+
+  test('hits the table close to the resting place, and comes from the given side', () => {
+    for (const { poses } of all) {
+      for (const { height, x, y } of poses)
+        if (height === 0) expect(Math.hypot(x, y)).toBeLessThan(0.25);
+    }
+    expect(planMove(Math.random, 1).poses[0]?.x).toBeGreaterThan(0);
+    expect(planMove(Math.random, -1).poses[0]?.x).toBeLessThan(0);
   });
 
   test('is over within THROW_MS, with time to spare for a slow first frame', () => {

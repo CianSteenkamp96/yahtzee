@@ -3,6 +3,7 @@ import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
 import { Points } from '../game/points.tsx';
+import { Rolls } from '../game/rolls.tsx';
 import { LiveScorecards, PlayerName } from '../game/scorecards.tsx';
 import type { Table } from '../game/table.ts';
 import { bonusOf } from '../game/words.ts';
@@ -95,7 +96,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
       key={row.row}
       type="button"
       class={`studio-row ${row.selected ? 'studio-row-selected' : ''} ${row.blocked ? 'studio-row-blocked' : ''}`}
-      aria-label={row.row === 'yahtzee' && extra > 0 ? `${row.label}, plus ${extra}` : row.label}
+      aria-label={row.label}
       aria-disabled={!row.canTap}
       onClick={() => onRow(row)}
     >
@@ -168,13 +169,8 @@ function BigButton({ table, onButton }: { table: Table; onButton: () => void }) 
     >
       <b>{button.label}</b>
       <span class="studio-rolls">
-        <span class="unseen">
-          , {rollsLeft} {rollsLeft === 1 ? 'roll' : 'rolls'} left
-        </span>
-        {[0, 1, 2].map((dot) => (
-          <i key={dot} class={dot < rollsLeft ? '' : 'studio-roll-used'} />
-        ))}
-        {savedRolls !== null && <span class="studio-saved">{savedRolls} saved</span>}
+        <Rolls left={rollsLeft} />
+        {savedRolls !== null && <span>{savedRolls} saved</span>}
       </span>
     </button>
   );

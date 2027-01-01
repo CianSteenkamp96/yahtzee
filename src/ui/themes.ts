@@ -11,12 +11,7 @@ export type Theme = {
   readonly mark: string;
   /** The dice of this theme, unless someone chooses others. */
   readonly dice: DiceSkin;
-};
-
-/** What Studio needs besides that. */
-export type StudioTheme = Theme & {
-  readonly look: 'studio';
-  /** What the scorecard is written on. */
+  /** What the scorecard is written on. In Lounge it is also most of what is behind everything. */
   readonly paper: string;
   readonly ink: string;
   /** For what matters less. */
@@ -26,6 +21,19 @@ export type StudioTheme = Theme & {
   /** Behind points that a row is worth now. */
   readonly worth: string;
   readonly onWorth: string;
+};
+
+/** What only Lounge needs. */
+export type LoungeTheme = Theme & {
+  readonly look: 'lounge';
+  /** Behind everything: the light around the tray, and the darkest corner. */
+  readonly ground: readonly [string, string];
+  /** The rim of the tray, from its light side around to the other. */
+  readonly rim: readonly [string, string, string];
+  /** The big button, from top to bottom. */
+  readonly button: readonly [string, string];
+  /** Around the saved rolls, and a button that waits for something else. */
+  readonly edge: string;
 };
 
 /** Saved games and settings use these names, so they never change. */
@@ -101,6 +109,16 @@ export const THEMES = {
     shadow: '20 0 6',
     mark: '#ffeae2',
     dice: { colour: 'ivory', material: 'shiny' },
+    paper: '#46101f',
+    ink: '#ffeae2',
+    softInk: '#f3c8ba',
+    line: '#6b2c3e',
+    worth: '#ffc2ae',
+    onWorth: '#3a0b18',
+    ground: ['#7c1f38', '#380b18'],
+    rim: ['#a2506a', '#4d1324', '#7a2b42'],
+    button: ['#ffd3c3', '#ffb39b'],
+    edge: '#b6637a',
   },
   felt: {
     look: 'lounge',
@@ -108,6 +126,16 @@ export const THEMES = {
     shadow: '2 20 10',
     mark: '#f3f6ea',
     dice: { colour: 'red', material: 'shiny' },
+    paper: '#0e412c',
+    ink: '#f3f6ea',
+    softInk: '#c9dcc8',
+    line: '#2b5b45',
+    worth: '#f2dfb4',
+    onWorth: '#10301f',
+    ground: ['#1e6747', '#093221'],
+    rim: ['#b57c49', '#5b3519', '#8d5a30'],
+    button: ['#fbefcf', '#ecd39b'],
+    edge: '#6a9a7c',
   },
   ocean: {
     look: 'lounge',
@@ -115,6 +143,16 @@ export const THEMES = {
     shadow: '2 14 26',
     mark: '#eaf6fc',
     dice: { colour: 'white', material: 'shiny' },
+    paper: '#0f3552',
+    ink: '#eaf6fc',
+    softInk: '#b5d3e3',
+    line: '#2c4f6a',
+    worth: '#bfe7fb',
+    onWorth: '#0a2840',
+    ground: ['#1d5b82', '#0a2840'],
+    rim: ['#7fb2d0', '#1b4664', '#427b9f'],
+    button: ['#dcf3fe', '#a5dbf5'],
+    edge: '#5b93b3',
   },
   smoke: {
     look: 'lounge',
@@ -122,7 +160,17 @@ export const THEMES = {
     shadow: '0 0 0',
     mark: '#f5f1ee',
     dice: { colour: 'orange', material: 'shiny' },
+    paper: '#2a2726',
+    ink: '#f5f1ee',
+    softInk: '#cdc6c1',
+    line: '#454140',
+    worth: '#ffb98a',
+    onWorth: '#2b1a0e',
+    ground: ['#54504e', '#1f1d1c'],
+    rim: ['#c9c6c3', '#565250', '#8f8b88'],
+    button: ['#ffcda9', '#ffa66b'],
+    edge: '#8a827d',
   },
-} satisfies Record<string, Theme | StudioTheme>;
+} satisfies Record<string, (Theme & { look: 'studio' }) | LoungeTheme>;
 
 export type ThemeId = keyof typeof THEMES;

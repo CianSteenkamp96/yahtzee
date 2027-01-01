@@ -1,4 +1,5 @@
 import '@fontsource-variable/geist';
+import '@fontsource-variable/outfit';
 import { render } from 'preact';
 import { gamesOnThisDevice } from '../session/index.ts';
 import { App } from './app.tsx';
