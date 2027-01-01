@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** Where a pip can be on a die, as parts of its size. The numbers on a die are made of these. */
 const SPOTS = [
@@ -76,13 +76,14 @@ export async function contrastOfPips(area: Locator): Promise<{ die: string; cont
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const origin = element.getBoundingClientRect();
     const scale = image.width / origin.width;
+    const linear = Array.from({ length: 256 }, (_, byte) => {
+      const value = byte / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
     const light = (x: number, y: number) => {
       const start = (Math.floor(y) * image.width + Math.floor(x)) * 4;
-      const [red, green, blue] = [0, 1, 2].map((part) => {
-        const value = (data[start + part] as number) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      }) as [number, number, number];
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      const part = (offset: number) => linear[data[start + offset] as number] as number;
+      return 0.2126 * part(0) + 0.7152 * part(1) + 0.0722 * part(2);
     };
     return [...element.querySelectorAll('.die-pip')].map((pip) => {
       const box = pip.getBoundingClientRect();
@@ -115,4 +116,28 @@ export async function contrastOfPips(area: Locator): Promise<{ die: string; cont
       return { die: pip.closest('[title]')?.getAttribute('title') ?? '', contrast };
     });
   }, png);
+}
+
+/** Which part of the pixels clearly differs between two pictures of the same size, from 0 to 1. */
+export async function difference(page: Page, one: Buffer, other: Buffer): Promise<number> {
+  return page.evaluate(
+    async (pictures) => {
+      const [first, second] = await Promise.all(
+        pictures.map(async (png) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [image.width, image.height];
+          const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height).data;
+        }),
+      );
+      if (!first || first.length !== second?.length) return 1;
+      const differs = first.filter((value, index) => Math.abs(value - (second[index] ?? 0)) > 24);
+      return differs.length / first.length;
+    },
+    [one.toString('base64'), other.toString('base64')],
+  );
 }

@@ -1,4 +1,4 @@
-import { totals, UPPER_ROWS } from '../../game/index.ts';
+import { REGULAR_ROLLS, ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
@@ -28,7 +28,9 @@ export function Studio(props: LookProps) {
       <h1>
         <PlayerName player={player} short={false} />
       </h1>
-      <span>Round {table.round} of 13</span>
+      <span>
+        Round {table.round} of {ROWS.length}
+      </span>
       {!isWide && menu}
     </div>
   );
@@ -121,6 +123,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
 }
 
 const PLACES = [0, 1, 2, 3, 4] as const;
+const ROLLS = Array.from({ length: REGULAR_ROLLS }, (_, index) => index);
 
 function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
   const { table, skin, moves, celebrating, onDie, onButton, onHurry, top } = props;
@@ -133,7 +136,8 @@ function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
       <div class="studio-area" onClick={onHurry}>
         {sign && (
           <p class="studio-sign" key={`${sign.above} ${sign.big}`}>
-            {sign.above} <strong>{sign.big}</strong> {sign.below}
+            {sign.above} <strong style={{ '--letters': sign.big.length }}>{sign.big}</strong>{' '}
+            {sign.below}
           </p>
         )}
         {/* Always there, because a die that appears during a throw lies still. */}
@@ -171,7 +175,7 @@ function BigButton({ table, onButton }: { table: Table; onButton: () => void }) 
         <span class="unseen">
           , {rollsLeft} {rollsLeft === 1 ? 'roll' : 'rolls'} left
         </span>
-        {[0, 1, 2].map((dot) => (
+        {ROLLS.map((dot) => (
           <i key={dot} class={dot < rollsLeft ? '' : 'studio-roll-used'} />
         ))}
         {savedRolls !== null && <span class="studio-saved">{savedRolls} saved</span>}

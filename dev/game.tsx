@@ -5,9 +5,17 @@
  */
 import '@fontsource-variable/geist';
 import { render } from 'preact';
-import type { Dice } from '../src/game/index.ts';
-import { ROWS } from '../src/game/index.ts';
-import type { Games, Listener, Seat, Session, Step, View } from '../src/session/index.ts';
+import type { Action, Dice } from '../src/game/index.ts';
+import { play, ROWS } from '../src/game/index.ts';
+import type {
+  ActResult,
+  Games,
+  Listener,
+  Seat,
+  Session,
+  Step,
+  View,
+} from '../src/session/index.ts';
 import { App } from '../src/ui/app.tsx';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
@@ -29,15 +37,18 @@ const six = people(6);
 const mixed: Seat[] = [...people(3), dot, pip, { kind: 'bot', name: 'Robin', level: 'medium' }];
 const half = six.map((_, seat) => player({ ...HALF, chance: 10 + seat }, 0, 12));
 const turn = { dice: DICE, held: HELD };
-/** As wide as names can be, and two that start the same. */
+/** As long as names can be, and two that start the same. */
 const named: Seat[] = [
-  { kind: 'person', name: 'WWWWWWWWWWWW' },
+  { kind: 'person', name: 'Bartholomeus' },
   { kind: 'person', name: 'Maximiliaan' },
   { kind: 'bot', name: 'Maximiliaa 2', level: 'medium' },
   { kind: 'person', name: 'Ömür' },
-  { kind: 'bot', name: 'MMMMMMMMMMMM', level: 'hard' },
+  { kind: 'bot', name: 'Wilhelmina W', level: 'hard' },
   { kind: 'person', name: 'Anna' },
 ];
+const widest = named.map((seat): Seat => ({ ...seat, name: 'W'.repeat(12) }));
+const { chance: _, ...allButChance } = full();
+const lastTurn = player(allButChance);
 
 const CASES: Record<string, View> = {
   first: viewOf({ seats: six }),
@@ -60,6 +71,7 @@ const CASES: Record<string, View> = {
     you: 3,
   },
   'six-names-pass': viewOf({ seats: named, players: half }),
+  'widest-names': viewOf({ seats: widest, players: half }),
   'six-names-bot': viewOf({ seats: named, players: half, seat: 4 }),
   'six-names-end': viewOf({
     seats: named,
@@ -84,6 +96,22 @@ const CASES: Record<string, View> = {
     players: six.map((_, seat) => player(full({ chance: 12 + seat, sixes: 30 }), seat)),
     seat: null,
   }),
+  'end-high': viewOf({
+    seats: mixed,
+    players: six.map((_, seat) => player(full({ yahtzee: 50, chance: 20 + seat }), 11)),
+    seat: null,
+  }),
+  /** Any score in Chance ends the game. */
+  'you-win': viewOf({
+    seats: [...you, dot],
+    players: [lastTurn, player(full({ sixes: 0 }))],
+    ...turn,
+  }),
+  'bot-wins': viewOf({
+    seats: [...you, dot],
+    players: [lastTurn, player(full({ sixes: 30 }))],
+    ...turn,
+  }),
   'end-alone': viewOf({ players: [player(full())], seat: null }),
   'end-shared': viewOf({
     seats: mixed,
@@ -96,15 +124,26 @@ const CASES: Record<string, View> = {
 const asked: unknown[] = [];
 Object.assign(window, { asked });
 
-/** It stands still, and writes down what it is asked. Holding works, rolling a Yahtzee,
- * and a bot that hurries. */
-function still(view: View): Session {
-  let now = view;
+/** Plays by the rules without waits or storage, and every die falls on 5. Bots only roll when they hurry. */
+function simple(first: View): Session {
+  let now = first;
   const listeners = new Set<Listener>();
-  const tell = (view: View, step: Step | null) => {
-    now = view;
+  const tell = (change: Partial<View>, step: Step | null) => {
+    now = { ...now, ...change };
     for (const listener of listeners) listener(now, step);
   };
+  function act(action: Action, hurrying = false): ActResult {
+    const before = now.state;
+    const result = play(before, action, () => 5);
+    if (!result.ok || !before.turn) return { ok: false, reason: 'not-now' };
+    const { state } = result;
+    const rolling = action.type === 'roll';
+    const canAct = state.turn !== null && now.seats[state.turn.seat]?.kind === 'person';
+    const step = { seat: before.turn.seat, action, before, after: state };
+    tell({ state, rolling, hurrying, canAct: canAct && !rolling }, step);
+    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : 900);
+    return { ok: true };
+  }
   return {
     get view() {
       return now;
@@ -115,32 +154,21 @@ function still(view: View): Session {
     },
     act(action) {
       asked.push(action);
-      const before = now.state;
-      const { turn } = before;
-      if (!turn || action.type === 'score') return { ok: true };
-      const isRoll = action.type === 'roll';
-      if (isRoll && view !== CASES['yahtzee-comes']) return { ok: true };
-      const change = isRoll ? { dice: FIVES, rollsLeft: 1 } : { held: action.held };
-      const after = { ...before, turn: { ...turn, ...change } };
-      const step = { seat: turn.seat, action, before, after };
-      tell({ ...now, state: after, rolling: isRoll, canAct: !isRoll }, step);
-      if (isRoll) setTimeout(() => tell({ ...now, rolling: false, canAct: true }, null), 900);
-      return { ok: true };
+      return act(action);
     },
     hurry() {
       asked.push('hurry');
-      const before = now.state;
-      if (!before.turn || before.turn.dice) return;
-      const after = { ...before, turn: { ...before.turn, dice: DICE, rollsLeft: 2 } };
-      const step = { seat: before.turn.seat, action: { type: 'roll' }, before, after } as const;
-      tell({ ...now, state: after, rolling: true, hurrying: true }, step);
+      if (!now.state.turn?.dice) act({ type: 'roll' }, true);
     },
     tryAgain: () => asked.push('tryAgain'),
     close: async () => void asked.push('close'),
   };
 }
 
-/** `?open=broken&start=no-storage` gives these answers, one after the other, and then it works. */
+/**
+ * `?open=broken&start=no-storage` gives these answers, one after the other, and then it works. With
+ * `slow` a start waits until a test calls `answer()`.
+ */
 const wanted = new URLSearchParams(location.search);
 const opens = wanted.getAll('open');
 const starts = wanted.getAll('start');
@@ -148,13 +176,16 @@ const found = CASES[wanted.get('case') ?? ''];
 const games: Games = {
   async open() {
     const status = opens.shift() as 'none' | undefined;
-    return status ? { status } : { status: 'ready', session: still(found ?? viewOf()) };
+    return status ? { status } : { status: 'ready', session: simple(found ?? viewOf()) };
   },
   async start(setup, replaces) {
     asked.push({ setup, replaces });
+    if (wanted.has('slow')) {
+      await new Promise<void>((answer) => Object.assign(window, { answer }));
+    }
     const reason = starts.shift() as 'game-on' | undefined;
     if (reason) return { ok: false, reason };
-    return { ok: true, session: still(viewOf({ seats: setup.seats })) };
+    return { ok: true, session: simple(viewOf({ seats: setup.seats })) };
   },
   finished: async () => ({ ok: true, games: [], unreadable: 0 }),
 };

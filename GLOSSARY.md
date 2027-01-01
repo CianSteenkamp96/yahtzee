@@ -21,22 +21,25 @@ Use these words in code, tests and on screen.
 | Worth | The points a row would give for the dice on the table. |
 | Select, confirm | The first tap on a row, and the button that makes it final. |
 | Setup | What is chosen before a game: the seats, who is "you", and saved rolls on or off. `setup`. |
+| Start | The first page, with "Play" or "Go on". `start`. |
+| Go on | Playing the game that was on. Only "End it and start new" ends it. |
+| Menu | What you can do in a game besides playing. `menu`. |
 | Step | One action that was done, with the game before and after it. In a saved game, `step` is how many there were. |
 | Session | A game that is being played on this device. The screen talks only to it. `session`. |
-| Hurry | Letting the bots play on quickly until it is a person's turn. `hurry`. |
+| Hurry | Letting the bots play on quickly until it is a person's turn. On screen: Faster. `hurry`. |
 | Finished game | A game that was played to its end. It is kept for the statistics. In code: `finished`. |
 | Set aside | Kept, but not used: a saved game that this version cannot read. `setAside`. |
 | Blocked | An empty row that the joker rules do not allow now. `blocked`. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
 | Stand-in | A bot that plays for someone who is away, online. |
 | Outlook | The points that the rest of the game still gives on average. Hard reads it from a table. `outlook`. |
-| Hurry | Letting bots play on quickly until it is a person's turn. On screen: Faster. |
 | Sign | The big words on the floor or tray between two turns, such as "Pass the phone to". `sign`. |
 | Shared phone | A game in which people pass one device around. |
 | You | The one person whose statistics this device keeps. `you`. |
 | Look | How the game screen is laid out: Studio or Lounge. `look`. |
 | Theme | The colours of a look, such as Ember or Felt. `theme`. |
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
+| Skin | A dice colour and a dice material together. In code: `skin`. |
 | Tray | The round place where the dice land in Lounge. |
 | Rail | The row of five places for held dice in Lounge. |
 | Floor | The coloured lower part with the dice in Studio. |

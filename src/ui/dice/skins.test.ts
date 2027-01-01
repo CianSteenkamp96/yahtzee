@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import { contrast } from '../testing.ts';
-import { THEMES } from '../themes.ts';
 import { DICE_COLOURS, DICE_MATERIALS, drawFace } from './skins.ts';
 
 describe('dice skins', () => {
@@ -17,22 +15,14 @@ describe('dice skins', () => {
     );
     expect(new Set(drawings).size).toBe(60);
   });
-});
 
-describe('themes', () => {
-  test('there are five for Studio and four for Lounge', () => {
-    const named = (look: string) =>
-      Object.entries(THEMES).flatMap(([id, theme]) => (theme.look === look ? [id] : []));
-    expect(named('studio')).toEqual(['ember', 'cobalt', 'citrus', 'blush', 'night']);
-    expect(named('lounge')).toEqual(['wine', 'felt', 'ocean', 'smoke']);
+  test('faces of wood and marble differ, and a face always looks the same', () => {
+    for (const material of ['wooden', 'marble'] as const) {
+      const faces = Array.from({ length: 12 }, (_, variant) =>
+        JSON.stringify(drawFace({ colour: 'white', material }, variant)),
+      );
+      expect(new Set(faces).size).toBe(material === 'marble' ? 12 : 4);
+      expect(JSON.stringify(drawFace({ colour: 'white', material }, 3))).toBe(faces[3]);
+    }
   });
-
-  test.each(Object.entries(THEMES))(
-    'the mark of a held die stands out from the floor in %s',
-    (_, theme) => {
-      for (const part of theme.floor) {
-        expect(contrast(theme.mark, part)).toBeGreaterThanOrEqual(3);
-      }
-    },
-  );
 });

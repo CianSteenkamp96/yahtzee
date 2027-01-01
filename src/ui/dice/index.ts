@@ -1,4 +1,4 @@
-/** The dice. Both looks use only this. See decision 0007. */
+/** The dice. Both looks use only this. See decision 0008. */
 export { DiePicture, DieView } from './die-view.tsx';
 export type { DiceColour, DiceMaterial, DiceSkin } from './skins.ts';
 export { DICE_COLOURS, DICE_MATERIALS } from './skins.ts';

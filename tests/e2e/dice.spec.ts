@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
+import { THROW_MS } from '../../src/ui/dice/throw.ts';
 import { THEMES } from '../../src/ui/themes.ts';
-import { contrastOfPips, readDie } from './pixels.ts';
+import { contrastOfPips, difference, readDie } from './pixels.ts';
 
 /** The page for developers, which is not in the built app. See playwright.config.ts. */
 const address = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/dice.html`;
@@ -20,6 +21,19 @@ const tray = (page: Page) => page.locator('.tray .die');
 const still = (page: Page) => expect(page.locator('output')).toHaveText('still');
 const animations = (page: Page) => page.evaluate(() => document.getAnimations().length);
 
+/** Stops all motion at one moment of the throw, in ms, or just before the end of each path. */
+const freeze = (page: Page, moment = Number.POSITIVE_INFINITY) =>
+  page.evaluate(
+    (moment) => {
+      for (const animation of document.getAnimations()) {
+        const end = Number(animation.effect?.getComputedTiming().endTime) - 0.001;
+        animation.pause();
+        animation.currentTime = Math.min(moment ?? end, end);
+      }
+    },
+    Number.isFinite(moment) ? moment : null,
+  );
+
 /** What the dice on the screen show, found by looking for their pips. */
 async function shown(page: Page) {
   const numbers = [];
@@ -36,8 +50,8 @@ test.describe('the throw', () => {
     test(`ends with a ${number} on the screen when the roll is a ${number}`, async ({ page }) => {
       await openStill(page);
       await press(page, `Roll ${number}`);
-      // The clock of the throw stands still, so this is the tumbling die itself at its end.
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      // First the tumbling die itself, on the last frame of its path.
+      await freeze(page);
       await expect(page.locator('.die-cube').first()).toBeAttached();
       expect(await shown(page)).toEqual(all(number));
       await page.clock.runFor(1000);
@@ -47,6 +61,70 @@ test.describe('the throw', () => {
     });
   }
 
+  test('takes exactly THROW_MS', async ({ page }) => {
+    await openStill(page);
+    await press(page, 'Roll 6');
+    await page.clock.runFor(THROW_MS - 1);
+    // Drawn again, so that an end would show.
+    await row(page).first().dispatchEvent('click');
+    await expect(row(page).first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('output')).toHaveText('throwing');
+    await page.clock.runFor(1);
+    await still(page);
+  });
+
+  for (const material of ['wooden', 'marble', 'glass']) {
+    test(`lands without a jump in ${material}`, async ({ page }) => {
+      await openStill(page);
+      await page.getByLabel('Material').selectOption(material);
+      await press(page, 'Roll 3');
+      await freeze(page);
+      const face = row(page).nth(2).locator('.die-body');
+      const landing = await face.screenshot();
+      await press(page, 'Finish');
+      await still(page);
+      // Edges are drawn a little softer on a cube. Another pattern differs more than 0.1.
+      expect(await difference(page, landing, await face.screenshot())).toBeLessThan(0.05);
+    });
+  }
+
+  test('is different for each die', async ({ page }) => {
+    await openStill(page);
+    await press(page, 'Roll 6');
+    await freeze(page, 200);
+    const poses = await page
+      .locator('.row .die-body')
+      .evaluateAll((bodies) => bodies.map((body) => getComputedStyle(body).transform));
+    expect(new Set(poses).size).toBe(5);
+  });
+
+  test('lets taps through to what lies under a die in flight', async ({ page }) => {
+    await openStill(page);
+    await press(page, 'Roll 6');
+    await freeze(page, 100);
+    const caught = await page.locator('.die').evaluateAll((dice) =>
+      dice.slice(0, 10).flatMap((die) => {
+        const box = (die.querySelector('.die-body') as HTMLElement).getBoundingClientRect();
+        const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return under ? [under.closest('.die') === die] : [];
+      }),
+    );
+    expect(caught.length).toBeGreaterThan(0);
+    expect(caught).not.toContain(true);
+  });
+
+  test('never makes the page wider', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openStill(page);
+    const widths = () => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+    expect(await widths()).toEqual([360, 360]);
+    for (let roll = 0; roll < 8; roll++) {
+      await press(page, 'Roll');
+      await freeze(page, 0);
+      expect(await widths()).toEqual([360, 360]);
+    }
+  });
+
   test('never shows the new number before the die has moved', async ({ page }) => {
     await open(page);
     const frames = await page.evaluate(async () => {
@@ -55,7 +133,7 @@ test.describe('the throw', () => {
       );
       const die = document.querySelector('.row .die') as HTMLElement;
       const body = die.querySelector('.die-body') as HTMLElement;
-      const seen: { name: string | null; away: number; cube: boolean }[] = [];
+      const seen: { name: string | null; away: number; pips: number }[] = [];
       button?.click();
       for (let frame = 0; frame < 20; frame++) {
         await new Promise(requestAnimationFrame);
@@ -63,15 +141,16 @@ test.describe('the throw', () => {
         seen.push({
           name: die.ariaLabel,
           away: Math.hypot(m41, m42) / body.offsetWidth,
-          cube: Boolean(die.querySelector('.die-cube')),
+          // The number on a die that lies still.
+          pips: die.querySelectorAll('.die-angle > .die-face .die-pip').length,
         });
       }
       return seen;
     });
-    const withResult = frames.filter((frame) => frame.name === 'Die 1: 6');
-    expect(withResult.length).toBeGreaterThan(3);
-    expect(withResult[0]?.cube).toBe(true);
-    expect(withResult[0]?.away).toBeGreaterThan(1);
+    const moving = frames.filter((frame) => frame.name === 'Die 1: rolling');
+    expect(moving.length).toBeGreaterThan(3);
+    expect(moving[0]?.away).toBeGreaterThan(1);
+    expect(frames.filter((frame) => frame.pips === 6 || frame.name === 'Die 1: 6')).toEqual([]);
   });
 
   test('moves only the dice that are not held', async ({ page }) => {
@@ -150,6 +229,7 @@ test.describe('the throw', () => {
     await expect(row(page).first()).toHaveAccessibleName('Die 1: 6');
     await still(page);
     expect(await animations(page)).toBe(0);
+    await expect(row(page).first().locator('.die-angle')).toHaveCSS('transition-duration', '0s');
     await row(page).first().click();
     expect(await animations(page)).toBe(0);
     expect(await shown(page)).toEqual(all(6));
@@ -171,13 +251,42 @@ test.describe('a die', () => {
     await expect(die).toHaveAccessibleName('Die 2: 2');
     await expect(die).toHaveAttribute('aria-pressed', 'false');
     await expect(die.locator('.die-bar')).toHaveCSS('opacity', '0');
-    await die.focus();
+    await row(page).first().focus();
+    await page.keyboard.press('Tab');
+    await expect(die).toBeFocused();
+    const ring = () =>
+      die.locator('.die-angle').evaluate((angle) => {
+        const { content, borderTopWidth, borderTopColor } = getComputedStyle(angle, '::after');
+        return content === 'none' ? 'none' : `${borderTopWidth} ${borderTopColor}`;
+      });
+    expect(await ring()).toMatch(/^3\S*px rgb\(20, 20, 20\)$/);
+    const top = async () => (await die.locator('.die-body').boundingBox())?.y ?? 0;
+    const low = await top();
     await page.keyboard.press('Space');
     await expect(die).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => low - (await top())).toBeGreaterThan(5);
     await expect(die.locator('.die-bar')).toHaveCSS('opacity', '1');
     await page.keyboard.press('Enter');
     await expect(die).toHaveAttribute('aria-pressed', 'false');
     await expect(die).toBeFocused();
+  });
+
+  test('keeps its pips when the device forces its own colours', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page);
+    expect((await shown(page)).slice(0, 5)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test('has no shadow of another die on it', async ({ page }) => {
+    await open(page);
+    // The second die right above the first, so that its shadow falls there.
+    const stacked = 'flex-flow: column-reverse; align-items: center; gap: 0';
+    await page.addStyleTag({ content: `.row { ${stacked} }` });
+    const die = row(page).first().locator('.die-body');
+    const before = await die.screenshot();
+    await page.addStyleTag({ content: '.die + .die .die-shadow { visibility: hidden }' });
+    // Only what shows beside the round corners may change.
+    expect(await difference(page, before, await die.screenshot())).toBeLessThan(0.01);
   });
 
   test('cannot be held before it is rolled', async ({ page }) => {
@@ -201,6 +310,7 @@ test.describe('pips have a contrast of at least 3 to 1 on every kind of dice', (
   for (const theme of Object.keys(THEMES)) {
     test(`on the floor of ${theme}`, async ({ page }, { project }) => {
       test.skip(project.name !== 'phone', 'The screen of a laptop shows nothing new here');
+      test.slow();
       await page.setViewportSize({ width: 1200, height: 900 });
       // A 5 and a 6 together have a pip in all seven places.
       for (const size of [50, 66, 86]) {

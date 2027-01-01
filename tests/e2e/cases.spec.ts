@@ -7,7 +7,9 @@ const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev
 const SIZES = [
   [360, 640],
   [390, 844],
+  [1000, 700],
   [1024, 640],
+  [1024, 768],
   [1280, 720],
   [1280, 800],
 ] as const;
@@ -35,6 +37,12 @@ async function caseNames(page: Page): Promise<string[]> {
   return Promise.all(links.map(async (link) => (await link.innerText()).split(' ')[0] ?? ''));
 }
 
+async function openCards(page: Page) {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'All scorecards' }).click();
+  await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+}
+
 /** What does not fit, is cut, lies on something else or is too small to tap. */
 const faults = (page: Page) =>
   page.evaluate(() => {
@@ -46,7 +54,9 @@ const faults = (page: Page) =>
       !element.closest('.unseen, [inert]') &&
       element.getBoundingClientRect().width > 0;
     const named = (element: Element) => `${element.className} "${element.textContent?.trim()}"`;
-    const targets = [...document.querySelectorAll('button, input')].filter(isShown);
+    // A dialog covers the rest.
+    const shown = document.querySelector('dialog') ?? document;
+    const targets = [...shown.querySelectorAll('button, input, select, summary')].filter(isShown);
     for (const target of targets) {
       const { left, top, right, bottom, width, height } = target.getBoundingClientRect();
       if (width < 44 || height < 44) wrong.push(`small: ${named(target)} ${width} x ${height}`);
@@ -62,7 +72,7 @@ const faults = (page: Page) =>
       }
     }
     // Two texts next to each other, and a text and the edge of what holds it.
-    const texts = [...document.querySelectorAll('.app *')].filter(
+    const texts = [...shown.querySelectorAll('.app *')].filter(
       (element) =>
         isShown(element) &&
         [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
@@ -73,7 +83,9 @@ const faults = (page: Page) =>
         .map((node) => {
           const range = document.createRange();
           range.selectNode(node);
-          return { element, box: range.getBoundingClientRect() };
+          // Of a name that ends in dots, only what shows.
+          const isCut = getComputedStyle(element).textOverflow === 'ellipsis';
+          return { element, box: (isCut ? element : range).getBoundingClientRect() };
         }),
     );
     for (const { element, box } of boxes) {
@@ -97,9 +109,9 @@ const faults = (page: Page) =>
       if (new Set(names).size < names.length) wrong.push(`the same name twice: ${names}`);
     }
     const bars = [...document.querySelectorAll('.die[aria-pressed=true] .die-bar')];
-    const top =
+    const edge =
       document.querySelector('.studio-button')?.getBoundingClientRect().top ?? innerHeight;
-    if (bars.some((bar) => bar.getBoundingClientRect().bottom > top - 2)) {
+    if (bars.some((bar) => bar.getBoundingClientRect().bottom > edge - 2)) {
       wrong.push('the bar of a held die touches the button');
     }
     return wrong;
@@ -111,15 +123,65 @@ for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
       await show(page, `case=${name}`);
-      expect.soft(await faults(page), name).toEqual([]);
+      const found = await faults(page);
+      // Twelve times the widest letter ends in dots in a narrow place. The sign has the whole name.
+      const wrong =
+        name === 'widest-names' ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
+      expect.soft(wrong, name).toEqual([]);
     }
     await show(page, 'case=joker');
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
+    for (const name of ['high-scores', 'joker']) {
+      await show(page, `case=${name}`);
+      await openCards(page);
+      expect.soft(await faults(page), `all scorecards of ${name}`).toEqual([]);
+    }
     await show(page, 'open=broken');
     expect.soft(await faults(page), 'start').toEqual([]);
     await show(page, 'open=no-storage');
     expect.soft(await faults(page), 'trouble').toEqual([]);
+  });
+}
+
+/** The pages around the game, with six long names. */
+const PAGES = ['start', 'setup', 'settings', 'guide', 'about'];
+
+/**
+ * Shows a page on a screen that is high enough for all of it, because these pages scroll. Not on a
+ * laptop: higher than wide it would get the layout of a phone.
+ */
+async function showWhole(page: Page, name: string, width: number, height: number, theme = 'ember') {
+  await page.setViewportSize({ width, height });
+  await show(page, `case=six-names&page=${name}&theme=${theme}`);
+  const all = await page.evaluate(() =>
+    Math.max(
+      ...[...document.querySelectorAll('.menu-page, .menu-paper')].map((part) => part.scrollHeight),
+    ),
+  );
+  if (height > width) await page.setViewportSize({ width, height: Math.max(height, all) });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+  [1280, 800],
+] as const) {
+  test(`the pages around the game fit at ${width} x ${height}`, async ({ page }) => {
+    for (const name of PAGES) {
+      await showWhole(page, name, width, height);
+      const found = await faults(page);
+      const wrong = width > height ? found.filter((each) => !/outside/.test(each)) : found;
+      expect.soft(wrong, name).toEqual([]);
+    }
+    await page.setViewportSize({ width, height });
+    await show(page, 'case=six-names');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    expect.soft(await faults(page), 'menu').toEqual([]);
+    await show(page, 'case=six-names&page=start');
+    await page.getByRole('button', { name: 'New game' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect.soft(await faults(page), 'the question').toEqual([]);
   });
 }
 
@@ -144,7 +206,9 @@ const lowContrast = (page: Page) =>
     const behind = (element: Element | null): string[] => {
       if (!element) return ['#ffffff'];
       for (const style of [getComputedStyle(element, '::before'), getComputedStyle(element)]) {
+        // Nothing there, or something small next to the text, such as the number of a step.
         if (style.content === 'none') continue;
+        if (Number.parseFloat(style.width) < element.clientWidth / 2) continue;
         const gradient = style.backgroundImage.match(/rgba?\([^)]*\)/g);
         if (gradient) return gradient;
         if (read(style.backgroundColor)[3] === 255) return [style.backgroundColor];
@@ -184,11 +248,24 @@ for (const [width, height] of [
         if (name === 'joker') await button(page, /^Large straight, worth/).click();
         expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
       }
+      await show(page, `case=joker&theme=${theme}`);
+      await openCards(page);
+      expect.soft(await lowContrast(page), `all scorecards in ${theme}`).toEqual([]);
       await show(page, `open=broken&theme=${theme}`);
       expect.soft(await lowContrast(page), `start in ${theme}`).toEqual([]);
     }
   });
 }
+
+test('the pages around the game have enough contrast in every theme', async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const theme of THEMES) {
+    for (const name of PAGES) {
+      await showWhole(page, name, 390, 844, theme);
+      expect.soft(await lowContrast(page), `${name} in ${theme}`).toEqual([]);
+    }
+  }
+});
 
 test('the first tap selects a row, and it can be taken back', async ({ page }) => {
   await show(page, 'case=alone');
@@ -238,6 +315,9 @@ test('each problem in a game says what to do', async ({ page }) => {
   await expect(line(page, 'Cannot save yet. Keep the app open.')).toBeVisible();
   await button(page, 'Try again').click();
   expect(await asked(page)).toEqual(['tryAgain']);
+  await expect(page.getByRole('status')).toHaveText('Cannot save yet. Keep the app open.');
+  await show(page, 'case=elsewhere');
+  await expect(page.getByRole('status')).toHaveText('This game went on in another tab.');
   await show(page, 'case=bot');
   await button(page, 'Faster').click();
   await page.locator('.die').first().click({ force: true });
@@ -280,12 +360,36 @@ test('a game that cannot start says why, and nobody loses what they chose', asyn
   await expect(page.getByRole('button', { name: 'Go on Round 8 of 13' })).toBeVisible();
 });
 
+test('a start that takes long does not take you away from where you went', async ({ page }) => {
+  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
+  const title = page.getByRole('heading', { level: 1 });
+  await show(page, 'case=turn&page=setup&slow');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'End it and start new' }).click();
+  await expect(line(page, 'Opening your game')).toBeVisible();
+  await page.goBack();
+  await expect(title).toHaveText('New game');
+  await answer();
+  await page.getByRole('button', { name: 'Back' }).click();
+  // The new game is there, and waits.
+  await expect(page.getByRole('button', { name: 'Go on Round 1 of 13' })).toBeVisible();
+  await page.goForward();
+  await expect(title).toHaveText('New game');
+});
+
+/** How much paper flies right now. It goes away by itself, so waiting for none proves nothing. */
+const paper = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll('.celebration i')].filter((i) => i.checkVisibility()).length,
+  );
+
 test('with less motion a Yahtzee has words but no paper, and no dice fly', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await show(page, 'case=yahtzee-comes');
   await button(page, /^Roll/).click();
   await expect(line(page, 'Yahtzee!')).toBeVisible();
-  await expect(page.locator('.celebration')).toBeHidden();
+  expect(await paper(page)).toBe(0);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -294,7 +398,7 @@ test('a Yahtzee is celebrated when it is rolled, and not when its game is opened
 }) => {
   await show(page, 'case=joker');
   await page.waitForTimeout(200);
-  await expect(page.locator('.celebration')).toHaveCount(0);
+  expect(await paper(page)).toBe(0);
   await show(page, 'case=yahtzee-comes');
   await button(page, /^Roll/).click();
   await expect(line(page, 'Yahtzee!')).toHaveCount(0);
@@ -303,7 +407,7 @@ test('a Yahtzee is celebrated when it is rolled, and not when its game is opened
   await expect(page.locator('.celebration')).toHaveCount(0);
 });
 
-test('the dice of a bot that hurries do not fly', async ({ page }) => {
+test('the dice of a bot that hurries do not fly, and nothing is celebrated', async ({ page }) => {
   await show(page, 'case=bot-starts');
   await page.evaluate(() => {
     const flying = { ever: false };
@@ -313,8 +417,76 @@ test('the dice of a bot that hurries do not fly', async ({ page }) => {
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
   });
   await button(page, 'Faster').click();
-  await expect(page.getByRole('button', { name: /^Die 3: 2/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Die 3: 5/ })).toBeVisible();
   await expect(line(page, 'Hurrying')).toBeVisible();
+  await expect(line(page, 'Yahtzee!')).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(await paper(page)).toBe(0);
   const flying = () => (window as unknown as { flying: { ever: boolean } }).flying.ever;
   expect(await page.evaluate(flying)).toBe(false);
+});
+
+test('there is paper when a person wins, but not for a bot or a game that was over', async ({
+  page,
+}) => {
+  const finish = async (name: string) => {
+    await show(page, `case=${name}`);
+    await button(page, /^Chance, worth/).click();
+    await button(page, /^Score/).click();
+  };
+  await finish('you-win');
+  await expect(page.getByRole('heading', { name: 'You win' })).toBeFocused();
+  await expect(page.locator('.celebration')).toHaveCount(1);
+  await finish('bot-wins');
+  await expect(page.getByRole('heading', { name: 'Bot Dot wins' })).toBeFocused();
+  expect(await paper(page)).toBe(0);
+  await show(page, 'case=end');
+  await expect(page.getByRole('heading', { name: 'Player 6 wins' })).toBeVisible();
+  expect(await paper(page)).toBe(0);
+});
+
+test('two taps right after each other hold two dice', async ({ page }) => {
+  await show(page, 'case=alone');
+  await page.evaluate(() => {
+    for (const die of [...document.querySelectorAll<HTMLElement>('.die')].slice(0, 2)) die.click();
+  });
+  const held = [true, true, false, false, false];
+  expect((await asked(page)).at(-1)).toEqual({ type: 'hold', held });
+});
+
+test('all scorecards open from the menu and from the others, and close again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await show(page, 'case=turn');
+  const cards = page.getByRole('dialog', { name: 'All scorecards' });
+  for (const open of [
+    () => openCards(page),
+    () => page.getByRole('button', { name: /^All scorecards/ }).click(),
+  ]) {
+    await open();
+    await page.keyboard.press('Escape');
+    await expect(cards).toHaveCount(0);
+    await open();
+    await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
+    await cards.getByRole('button', { name: 'Back to the game' }).click();
+    await expect(cards).toHaveCount(0);
+  }
+});
+
+test('dice that fly in do not make the page wider', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  // The path of a throw is made up with this. Now every die comes from far on the right.
+  await page.addInitScript(() => Object.assign(Math, { random: () => 0.99 }));
+  await show(page, 'case=first');
+  await button(page, /^Roll/).click();
+  const widest = await page.evaluate(async () => {
+    let [most, flying] = [0, 0];
+    const end = performance.now() + 1000;
+    while (performance.now() < end) {
+      most = Math.max(most, document.documentElement.scrollWidth);
+      flying = Math.max(flying, document.querySelectorAll('.die-moving').length);
+      await new Promise(requestAnimationFrame);
+    }
+    return { most, flying };
+  });
+  expect(widest).toEqual({ most: 360, flying: 5 });
 });

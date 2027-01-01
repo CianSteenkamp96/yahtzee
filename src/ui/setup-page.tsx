@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { BotLevel } from '../bots/index.ts';
 import { BOT_LEVELS } from '../bots/index.ts';
 import { MAX_PLAYERS } from '../game/index.ts';
@@ -44,7 +44,7 @@ export function SetupPage({ skin, last, onBack, onStart }: Props) {
   const names = shownNames(draft);
   const { players, you } = draft;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focus) return;
     const row = rows.current?.querySelector(`[data-key="${focus.key}"]`);
     const target = row?.querySelector(`[data-does=${focus.on}]`) ?? row?.querySelector('input');

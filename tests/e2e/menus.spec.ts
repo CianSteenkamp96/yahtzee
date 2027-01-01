@@ -119,7 +119,7 @@ test('every page has a way back to where you came from', async ({ page }) => {
   await expect(page.getByText('nothing to do with Hasbro')).toBeVisible();
   await expect(page.getByText(/Version \d+\.\d+\.\d+/)).toBeVisible();
   await page.getByText('Preact').click();
-  await expect(page.getByText('Permission is hereby granted')).toBeVisible();
+  await expect(page.getByText('The MIT License')).toBeVisible();
   await page.reload();
   await tap(page, 'Back');
   await expect(title(page)).toHaveText('Settings');
@@ -229,38 +229,12 @@ test('the setup works with only a keyboard, and the focus is never lost', async 
   await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Maximilian t');
 });
 
-test('a slow answer does not take you away from where you went', async ({ page }) => {
-  await knownDice(page);
-  await page.goto('/');
-  await startWith(page, {});
-  await page.goBack();
-  await expect(title(page)).toHaveText('Yahtzee');
-  await tap(page, 'Change players');
-  // The storage answers late.
-  await page.evaluate(() => {
-    const real = IDBDatabase.prototype.transaction;
-    let isLate = true;
-    Object.assign(window, { answer: () => (isLate = false) });
-    IDBDatabase.prototype.transaction = function (...args) {
-      if (isLate) throw new Error('Not yet');
-      return real.apply(this, args);
-    };
-  });
-  await tap(page, 'Start');
-  await tap(page, 'End it and start new');
-  await expect(page.getByText('Opening your game')).toBeVisible();
-  await page.goBack();
-  await expect(title(page)).toHaveText('New game');
-  await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
-  await page.waitForTimeout(600);
-  await expect(title(page)).toHaveText('New game');
-});
-
 test('the guide says what each row gives', async ({ page }) => {
   await page.goto('/');
   await tap(page, 'How to play');
-  const row = (name: string) => page.getByRole('listitem').filter({ hasText: name });
-  await expect(row('Large straight5 in a row')).toContainText('40');
+  const row = (name: string) =>
+    page.getByRole('listitem').filter({ hasText: new RegExp(`^${name}`) });
+  await expect(row('Large straight')).toContainText('40');
   await expect(page.getByText('with 63 points or more')).toContainText('35 on top');
   await expect(page.getByText('Full house 25, Small straight 30, Large straight 40')).toBeVisible();
 });
