@@ -29,6 +29,8 @@ export type Apk = {
     readonly server: { readonly androidScheme: string; readonly hostname: string };
     readonly android: { readonly webContentsDebuggingEnabled: boolean };
   };
+  /** The HTML that the app opens. */
+  readonly page: string;
 };
 export type Wanted = { readonly id: string; readonly name: string; readonly version: string };
 
@@ -88,6 +90,10 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   const address = `${androidScheme}://${hostname}`;
   check(address === 'https://localhost', `The page is at ${address}`);
   check(!settings.android.webContentsDebuggingEnabled, 'Others can look inside the page');
+  const isSafe = /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; /.test(
+    apk.page,
+  );
+  check(isSafe, 'The page has no Content-Security-Policy');
   return problems;
 }
 
@@ -115,6 +121,7 @@ function readApk(path: string): Apk {
     versionCode: Number(code),
     manifest: readManifest(tool('aapt2', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', file)),
     settings: JSON.parse(tool('unzip', '-p', file, 'assets/capacitor.config.json')),
+    page: tool('unzip', '-p', file, 'assets/public/index.html'),
   };
 }
 

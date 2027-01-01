@@ -5,6 +5,13 @@ import * as phone from './phone.ts';
 
 /** What only the Android app has, and the browser tests cannot see. The rest is tested in `tests/e2e/`. */
 
+declare global {
+  interface Window {
+    /** What the page tried to load and may not. */
+    refused: string[];
+  }
+}
+
 const APK = process.env.ANDROID_APK ?? 'android/app/build/outputs/apk/trial/app-trial.apk';
 let id = '';
 
@@ -22,6 +29,12 @@ test.afterEach(async ({}, info) => {
 /** The page with dice that the test knows. A page of the app itself cannot do that. */
 async function known(page: Page) {
   await knownDice(page);
+  await page.addInitScript(() => {
+    window.refused = [];
+    addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) =>
+      window.refused.push(`${effectiveDirective} ${blockedURI}`),
+    );
+  });
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).waitFor();
   return page;
@@ -78,6 +91,7 @@ test('a throw is heard and felt, and shaking the phone rolls', async () => {
   await expect.poll(() => phone.isPlaying(id)).toBe(true);
   await expect(button(page, /^Roll/)).toBeVisible();
   await expect.poll(() => phone.lastVibration(id)).not.toBe(atFirst);
+  expect(await page.evaluate(() => window.refused)).toEqual([]);
   const before = phone.lastVibration(id);
 
   await nextDice(page, 6, 6, 6, 6, 6);

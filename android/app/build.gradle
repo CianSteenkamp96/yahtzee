@@ -53,6 +53,10 @@ android {
     }
 }
 
+/** What the page may load: only what is in the app. On the web, the server says this. */
+ext.pagePolicy = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
+    "connect-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ')
+
 /** Puts the built web app and the settings of Capacitor in the app. */
 abstract class WebFiles extends DefaultTask {
     @InputDirectory
@@ -63,6 +67,9 @@ abstract class WebFiles extends DefaultTask {
 
     @Input
     abstract Property<Boolean> getDebugging()
+
+    @Input
+    abstract Property<String> getPolicy()
 
     @OutputDirectory
     abstract DirectoryProperty getOutput()
@@ -76,6 +83,8 @@ abstract class WebFiles extends DefaultTask {
             from(dist) { into 'public' }
             into output
         }
+        def page = output.file('public/index.html').get().asFile
+        page.text = page.text.replaceFirst('<head>', "<head><meta http-equiv=\"Content-Security-Policy\" content=\"${policy.get()}\" />")
         def settings = new JsonSlurper().parse(config.get().asFile)
         settings.android.webContentsDebuggingEnabled = debugging.get()
         settings.loggingBehavior = debugging.get() ? 'debug' : 'none'
@@ -91,6 +100,7 @@ androidComponents {
             dist = new File(root, 'dist')
             config = rootProject.file('capacitor.config.json')
             debugging = variant.buildType != 'release'
+            policy = pagePolicy
         }
         variant.sources.assets.addGeneratedSourceDirectory(webFiles) { it.output }
     }

@@ -37,6 +37,7 @@ const good: Apk = {
     server: { androidScheme: 'https', hostname: 'localhost' },
     android: { webContentsDebuggingEnabled: false },
   },
+  page: `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'" />`,
 };
 const wanted = { id: ID, name: 'Dice', version: '2.1.3' };
 
@@ -61,6 +62,7 @@ test.each<[string, Apk]>([
   ['debuggable', plus(element('application', { debuggable: 'true', allowBackup: 'false' }))],
   ['allowBackup', plus(element('application', { allowBackup: 'true' }))],
   ['usesCleartextTraffic', plus(element('application', { usesCleartextTraffic: 'true' }))],
+  ['no Content-Security-Policy', { ...good, page: '<head>' }],
   ['one.two.three', { ...good, id: 'one.two.three' }],
   ['Other', { ...good, name: 'Other' }],
   ['2001002', { ...good, versionCode: 2001002 }],
