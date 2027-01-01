@@ -65,3 +65,19 @@ test('a page that nobody sees does not vibrate', () => {
   expect(motor).toHaveBeenCalledTimes(1);
   vi.unstubAllGlobals();
 });
+
+test('with a gap, every pulse can be felt by itself, and of two close hits the harder one is', () => {
+  const close = [
+    { at: 300, force: 0.4 },
+    { at: 340, force: 0.9 },
+    { at: 390, force: 0.5 },
+    { at: 420, force: 0.3 },
+  ];
+  const [, wait, pulse, pause, last, ...more] = pulsesOf(close, 65);
+  expect(wait).toBe(340);
+  expect(pulse).toBe(19);
+  expect(340 + (pulse ?? 0) + (pause ?? 0)).toBe(420);
+  expect(last).toBeGreaterThanOrEqual(8);
+  expect(more).toEqual([]);
+  expect(pulsesOf(close, 0)).toEqual(pulsesOf(close));
+});

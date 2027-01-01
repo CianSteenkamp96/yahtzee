@@ -1,4 +1,4 @@
-import { DICE_COLOURS, DICE_MATERIALS } from './dice/index.ts';
+import { DICE_COLOURS, DICE_MATERIALS, ROLL_LENGTHS } from './dice/index.ts';
 import type { Settings } from './settings.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { SOUNDS } from './sounds/sets.ts';
@@ -26,7 +26,7 @@ const yesOrNo = (value: unknown, otherwise: boolean) =>
   typeof value === 'boolean' ? value : otherwise;
 
 /** Each field by itself, so one that is broken or unknown does not take the others with it. */
-function read({ theme, dice, oneTap, sound, vibrate, shake }: Fields): Settings {
+function read({ theme, dice, oneTap, sound, rollLength, vibrate, shake }: Fields): Settings {
   const { colour, material } = fieldsOf(dice);
   const known = {
     theme: THEME_IDS.find((id) => id === theme),
@@ -41,6 +41,7 @@ function read({ theme, dice, oneTap, sound, vibrate, shake }: Fields): Settings 
         : DEFAULT_SETTINGS.dice,
     oneTap: yesOrNo(oneTap, DEFAULT_SETTINGS.oneTap),
     sound: SOUNDS.find((name) => name === sound) ?? DEFAULT_SETTINGS.sound,
+    rollLength: ROLL_LENGTHS.find((name) => name === rollLength) ?? DEFAULT_SETTINGS.rollLength,
     vibrate: yesOrNo(vibrate, DEFAULT_SETTINGS.vibrate),
     shake: yesOrNo(shake, DEFAULT_SETTINGS.shake),
   };

@@ -588,3 +588,85 @@ test('someone who stops listening gets nothing more', async () => {
   await clock.pass(1_000);
   expect(seen.views).toEqual([]);
 });
+
+test('a person says how long the dice roll, and nobody can do anything until then', async () => {
+  const { session, seen, clock, store } = await annPlays([ann, ben]);
+  session.act(ROLL, { rollMs: 2_500 });
+  expect(session.view).toMatchObject({ rolling: true, rollMs: 900 });
+  await clock.pass(0);
+  expect(session.view).toMatchObject({ rolling: true, rollMs: 2_500 });
+  await clock.pass(2_499);
+  expect(session.act(ROLL)).toEqual(notNow);
+  expect(session.act(CHANCE)).toEqual(notNow);
+  await clock.pass(1);
+  expect(session.view).toMatchObject({ rolling: false, canAct: true });
+  // It only says how this device shows a roll.
+  expect(JSON.stringify([seen.steps, savedIn(store)])).not.toMatch(/rollMs|2500/);
+});
+
+test.each([
+  [undefined, 900],
+  [Number.NaN, 900],
+  [Number.POSITIVE_INFINITY, 900],
+  ['2500', 900],
+  [0, 900],
+  [-5, 900],
+  [1_234, 1_234],
+  [60_000, 2_500],
+])('dice that should roll for %s ms roll for %i', async (rollMs, time) => {
+  const { session, clock } = await annPlays();
+  session.act(ROLL, { rollMs: rollMs as number });
+  await clock.pass(0);
+  expect(session.view.rollMs).toBe(time);
+  await clock.pass(time - 1);
+  expect(session.view.rolling).toBe(true);
+  await clock.pass(1);
+  expect(session.view.rolling).toBe(false);
+});
+
+test('after a long roll of a person a bot rolls as short as always, and waits for the dice', async () => {
+  const { session, seen, clock } = await annPlays([ann, bot]);
+  session.act(ROLL, { rollMs: 2_500 });
+  await clock.pass(2_500);
+  session.act(CHANCE);
+  // The pause after a score, and then the time that a bot thinks after one.
+  await clock.pass(700 + 600);
+  expect(seen.steps.at(-1)).toMatchObject({ seat: 1, action: ROLL });
+  expect(session.view).toMatchObject({ rolling: true, rollMs: 900 });
+  await clock.pass(899);
+  expect(session.view.rolling).toBe(true);
+  await clock.pass(1);
+  expect(session.view.rolling).toBe(false);
+});
+
+test('a long roll keeps its time when it is saved late, and when it is not the last thing that was asked', async () => {
+  const { session, clock, store } = await annPlays();
+  store.does = 'fails';
+  session.act(ROLL, { rollMs: 1_600 });
+  await clock.pass(5_000);
+  session.act(ROLL, { rollMs: 2_500 });
+  store.does = 'works';
+  session.tryAgain();
+  await clock.pass(1_599);
+  expect(session.view).toMatchObject({ rolling: true, rollMs: 1_600 });
+  await clock.pass(1);
+  expect(session.view.rolling).toBe(false);
+  // A hold or a score rolls nothing, so the last roll stays what it was.
+  session.act(HOLD);
+  session.act(CHANCE);
+  await clock.pass(0);
+  expect(session.view.rollMs).toBe(1_600);
+});
+
+test('a long roll lasts as long when someone starts or stops watching in it', async () => {
+  const { session, seen, clock } = await annPlays([ann, bot]);
+  session.act(ROLL, { rollMs: 2_500 });
+  await clock.pass(1_000);
+  seen.stop();
+  await clock.pass(1_000);
+  watch(session);
+  await clock.pass(499);
+  expect(session.view.rolling).toBe(true);
+  await clock.pass(1);
+  expect(session.view.rolling).toBe(false);
+});

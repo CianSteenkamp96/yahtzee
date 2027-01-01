@@ -1,12 +1,13 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { hitsOf, hitsOfDice, planMove, putDown, THROW_MS } from '../dice/throw.ts';
+import { planMove, putDown, THROW_MS } from '../dice/throw.ts';
+import { ROLL_MS } from '../dice/use-throw.ts';
 import { seeded } from '../testing.ts';
 import { arcade } from './arcade.ts';
 import { planKnocks, samplesOf } from './plan.ts';
 import { KNOCK_MS, KNOCKS, RATE, SOUNDS, type SoundSet } from './sets.ts';
-import { mix } from './testing.ts';
+import { hitsOfDice, mix } from './testing.ts';
 
 const SETS = SOUNDS.filter((sound) => sound !== 'none');
 const RECORDED = SETS.filter((set) => set !== 'arcade');
@@ -16,9 +17,12 @@ const samples = (set: SoundSet) => {
   const file = readFileSync(pathOf(set));
   return samplesOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 };
-function planned(set: SoundSet, count: number) {
+const LENGTHS = Object.values(ROLL_MS);
+function planned(set: SoundSet, count: number, rollMs: number = THROW_MS, throws = 60) {
   const random = seeded(1);
-  return Array.from({ length: 200 }, () => planKnocks(hitsOfDice(count, random), set, random));
+  return Array.from({ length: throws }, () =>
+    planKnocks(hitsOfDice(count, random, rollMs), set, random),
+  );
 }
 
 describe.each(SETS)('a throw on %s', (set) => {
@@ -45,25 +49,31 @@ describe.each(SETS)('a throw on %s', (set) => {
   });
 
   test('is silent again when the dice lie still, with the length of every knock', () => {
-    for (const knocks of planned(set, 5)) {
-      for (const { at, speed } of knocks) {
-        expect(at).toBeGreaterThanOrEqual(0);
-        expect(at + KNOCK_MS / speed).toBeLessThanOrEqual(THROW_MS);
-      }
+    for (const rollMs of LENGTHS) {
+      const knocks = planned(set, 5, rollMs).flat();
+      const ends = knocks.map(({ at, speed }) => at + KNOCK_MS / speed);
+      expect(Math.min(...knocks.map(({ at }) => at))).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...ends)).toBeLessThanOrEqual(rollMs);
+      // Sound and dice end together, so it is not silent long before that either.
+      expect(Math.max(...ends)).toBeGreaterThan(rollMs - 120);
     }
   });
 
   test('is never too loud for the speaker, and with more dice louder', () => {
     const sound = samples(set);
-    const loudest = (count: number) =>
-      planned(set, count).map((knocks) =>
-        mix(knocks, sound).reduce((top, each) => Math.max(top, Math.abs(each)), 0),
-      );
-    expect(Math.max(...loudest(5))).toBeLessThanOrEqual(1);
+    // Few, because every sample is worked out. Above 1 the speaker would cut it off.
+    const sums = (count: number, rollMs: number) =>
+      planned(set, count, rollMs, 10).map((knocks) => mix(knocks, sound, rollMs));
+    for (const rollMs of LENGTHS) {
+      for (const each of sums(5, rollMs)) {
+        expect(each.reduce((top, now) => Math.max(top, Math.abs(now)), 0)).toBeLessThanOrEqual(1);
+      }
+    }
     const power = (count: number) =>
-      planned(set, count)
-        .flatMap((knocks) => [...mix(knocks, sound)])
-        .reduce((sum, each) => sum + each ** 2, 0);
+      sums(count, THROW_MS).reduce(
+        (sum, each) => each.reduce((total, now) => total + now ** 2, sum),
+        0,
+      );
     expect(power(5)).toBeGreaterThan(power(1) * 2);
   });
 
@@ -105,5 +115,5 @@ test('the recordings are small, and in a form that every browser plays', () => {
 
 test('the hits of a throw are those of its dice, so a held die is not heard', () => {
   const move = planMove(Math.random, 1);
-  expect(planKnocks(hitsOf(move), 'wood', Math.random)).toHaveLength(3);
+  expect(planKnocks(move.hits, 'wood', Math.random)).toHaveLength(3);
 });

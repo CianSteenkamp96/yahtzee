@@ -1,8 +1,8 @@
 import type { Die } from '../../game/index.ts';
 
-/** How long a throw takes, until all dice lie still. The session keeps a game waiting just as long. */
+/** How long a short throw takes, until all dice lie still. The session keeps a game waiting just as long. */
 export const THROW_MS = 900;
-/** While it moves, the middle of a die stays within this distance of its resting place, in die sizes. */
+/** In a short throw, the middle of a die stays within this distance of its resting place, in die sizes. */
 export const REACH = 2.5;
 
 /** Where a die is at one moment of a throw. Distances are in die sizes, from its resting place. */
@@ -13,14 +13,29 @@ export type Pose = {
   readonly y: number;
   /** Above the table. */
   readonly height: number;
-  /** Degrees that it still has to turn, around the z, x and y axis. */
-  readonly turn: readonly [number, number, number];
+  /**
+   * How it still has to turn: in degrees around the z, x and y axis, or as a rotation matrix of three
+   * rows when it rolls in any direction.
+   */
+  readonly turn: readonly [number, number, number] | Rotation;
   /** How it goes on from here to the next pose. */
   readonly easing: string;
 };
 
+/** Three rows of three. */
+export type Rotation = readonly [
+  ...[number, number, number],
+  ...[number, number, number],
+  ...[number, number, number],
+];
+
 /** The path of one thrown die. It holds no number: a path cannot know or decide the result. */
-export type Move = { readonly ms: number; readonly poses: readonly Pose[] };
+export type Move = {
+  readonly ms: number;
+  readonly poses: readonly Pose[];
+  /** When this die is heard and felt. */
+  readonly hits: readonly Hit[];
+};
 
 /** A die that touches the table. All that sound and vibration know of a throw, so they cannot tell a number. */
 export type Hit = {
@@ -63,50 +78,45 @@ export function planMove(random: () => number, side: 1 | -1): Move {
   const firstHit = between(0.38, 0.44);
   const secondHit = between(0.76, 0.82);
   const bounce = between(0.35, 0.6);
-  return {
-    ms: between(680, THROW_MS - 100),
-    poses: [
-      {
-        at: 0,
-        x,
-        y,
-        height: between(1.45, HIGHEST),
-        turn: [spin * 2, turnX + between(200, 380), turnY + side * between(200, 380)],
-        easing: FALL,
-      },
-      {
-        at: firstHit,
-        x: x * 0.15,
-        y: y * 0.15,
-        height: 0,
-        turn: [spin, turnX, turnY],
-        easing: RISE,
-      },
-      {
-        at: (firstHit + secondHit) / 2,
-        x: x * 0.07,
-        y: y * 0.07,
-        height: bounce,
-        turn: [spin * 0.45, lastX * 0.75, lastY * 0.75],
-        easing: FALL,
-      },
-      { at: secondHit, x: 0, y: 0, height: 0, turn: [spin * 0.12, 0, 0], easing: RISE },
-      { at: 0.92, x: 0, y: 0, height: 0.05, turn: [spin * 0.03, 0, 0], easing: FALL },
-      { at: 1, x: 0, y: 0, height: 0, turn: [0, 0, 0], easing: 'linear' },
-    ],
-  };
+  const ms = between(680, THROW_MS - 100);
+  const poses: Pose[] = [
+    {
+      at: 0,
+      x,
+      y,
+      height: between(1.45, HIGHEST),
+      turn: [spin * 2, turnX + between(200, 380), turnY + side * between(200, 380)],
+      easing: FALL,
+    },
+    {
+      at: firstHit,
+      x: x * 0.15,
+      y: y * 0.15,
+      height: 0,
+      turn: [spin, turnX, turnY],
+      easing: RISE,
+    },
+    {
+      at: (firstHit + secondHit) / 2,
+      x: x * 0.07,
+      y: y * 0.07,
+      height: bounce,
+      turn: [spin * 0.45, lastX * 0.75, lastY * 0.75],
+      easing: FALL,
+    },
+    { at: secondHit, x: 0, y: 0, height: 0, turn: [spin * 0.12, 0, 0], easing: RISE },
+    { at: 0.92, x: 0, y: 0, height: 0.05, turn: [spin * 0.03, 0, 0], easing: FALL },
+    { at: 1, x: 0, y: 0, height: 0, turn: [0, 0, 0], easing: 'linear' },
+  ];
+  return { ms, poses, hits: landings(ms, poses) };
 }
 
-/** When this die is heard and felt. What falls from higher hits harder. */
-export const hitsOf = ({ ms, poses }: Move): Hit[] =>
+/** What falls from higher hits harder. */
+const landings = (ms: number, poses: readonly Pose[]): Hit[] =>
   poses.flatMap(({ at, height }, index) => {
     const from = poses[index - 1]?.height ?? 0;
     return height === 0 && from > 0 ? [{ at: at * ms, force: Math.sqrt(from / HIGHEST) }] : [];
   });
-
-/** A whole throw, for where there are no dice to look at. */
-export const hitsOfDice = (dice: number, random: () => number = Math.random): Hit[] =>
-  Array.from({ length: dice }, () => hitsOf(planMove(random, 1))).flat();
 
 /** For someone who asks for less motion: dice that are put down, one just after the other. */
 export const putDown = (random: () => number, dice: number): Hit[] =>

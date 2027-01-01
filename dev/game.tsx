@@ -2,6 +2,7 @@
  * A page for developers: the screens in states that are hard to reach. For example
  * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `page=settings`
  * shows that page instead of the game. `page=statistics&finished=both` has made-up finished games.
+ * `roll=long` makes the dice roll long.
  */
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
@@ -19,6 +20,7 @@ import type {
   View,
 } from '../src/session/index.ts';
 import { App } from '../src/ui/app.tsx';
+import { ROLL_LENGTHS } from '../src/ui/dice/index.ts';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
 import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
@@ -141,9 +143,6 @@ Object.assign(window, { asked });
 const slow = wanted.get('slow');
 const waitFor = (what: string) =>
   slow === what && new Promise<void>((answer) => Object.assign(window, { answer }));
-/** In milliseconds. */
-const THROW = slow === 'throw' ? 3000 : 900;
-
 /** Plays by the rules without waits or storage, and every die falls on 5. Bots only roll when they hurry. */
 function simple(first: View): Session {
   let now = first;
@@ -152,7 +151,7 @@ function simple(first: View): Session {
     now = { ...now, ...change };
     for (const listener of listeners) listener(now, step);
   };
-  function act(action: Action, hurrying = false): ActResult {
+  function act(action: Action, hurrying = false, rollMs = 900): ActResult {
     const before = now.state;
     const result = play(before, action, () => 5);
     if (!result.ok || !before.turn) return { ok: false, reason: 'not-now' };
@@ -160,8 +159,9 @@ function simple(first: View): Session {
     const rolling = action.type === 'roll';
     const canAct = state.turn !== null && now.seats[state.turn.seat]?.kind === 'person';
     const step = { seat: before.turn.seat, action, before, after: state };
-    tell({ state, rolling, hurrying, canAct: canAct && !rolling }, step);
-    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), hurrying ? 180 : THROW);
+    tell({ state, rolling, rollMs, hurrying, canAct: canAct && !rolling }, step);
+    const wait = hurrying ? 180 : slow === 'throw' ? 3000 : rollMs;
+    if (rolling) setTimeout(() => tell({ rolling: false, canAct }, null), wait);
     return { ok: true };
   }
   return {
@@ -172,9 +172,9 @@ function simple(first: View): Session {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    act(action) {
+    act(action, how) {
       asked.push(action);
-      return act(action);
+      return act(action, false, how?.rollMs);
     },
     hurry() {
       asked.push('hurry');
@@ -255,6 +255,8 @@ const settings = {
   theme,
   oneTap: wanted.has('oneTap'),
   shake: wanted.has('shake'),
+  rollLength:
+    ROLL_LENGTHS.find((name) => name === wanted.get('roll')) ?? DEFAULT_SETTINGS.rollLength,
 };
 const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');
 if (page !== 'start' && history.state === null) {
