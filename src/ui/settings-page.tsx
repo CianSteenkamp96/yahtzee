@@ -1,7 +1,15 @@
-import { useState } from 'preact/hooks';
-import { canVibrate, vibrate } from '../platform/vibration.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { canVibrate, stopVibrating, vibrate } from '../platform/vibration.ts';
 import { Choice, Switch } from './controls.tsx';
-import { DICE_COLOURS, DICE_MATERIALS, DiePicture, hitsOfDice } from './dice/index.ts';
+import {
+  DICE_COLOURS,
+  DICE_MATERIALS,
+  DiePicture,
+  pulseGap,
+  ROLL_LENGTHS,
+  rollMsOf,
+  throwDice,
+} from './dice/index.ts';
 import { Icon } from './icons.tsx';
 import { DiceRow, LinkLine, MenuPage, SOME_DICE } from './page.tsx';
 import type { Settings } from './settings.ts';
@@ -27,14 +35,27 @@ const LOOKS = Object.entries(LOOK_NAMES)
   .map(([look, name]) => ({ name, themes: THEME_IDS.filter((id) => THEMES[id].look === look) }))
   .filter(({ themes }) => themes.length > 0);
 
-/** To hear and feel what was chosen. */
-const fiveDice = () => hitsOfDice(SOME_DICE.length);
-
 /** Everything shows at once what it does: the whole page has the theme, and real dice on top. */
 export function SettingsPage(props: Props) {
   const { settings, speaker, shaking, onChange, onBack, onAbout } = props;
   const [isKept, setIsKept] = useState(true);
   const change = (next: Partial<Settings>) => setIsKept(onChange(next));
+  const stop = () => {
+    speaker.stop();
+    stopVibrating();
+  };
+  useEffect(() => stop, []);
+  /** Lets someone hear and feel a throw of five dice as it is in a game with this choice. */
+  function play({ roll = settings.roll, sound = settings.sound, heard = true, felt = false }) {
+    stop();
+    const rollMs = rollMsOf(roll);
+    const { hits } = throwDice(
+      SOME_DICE.map(() => true),
+      rollMs,
+    );
+    if (heard) speaker.hear(sound, hits);
+    if (felt) vibrate(hits, pulseGap(rollMs));
+  }
   const skin = skinOf(settings);
   const follows = settings.dice === 'theme';
   const look = `${capital(skin.colour)} and ${skin.material}`;
@@ -118,10 +139,28 @@ export function SettingsPage(props: Props) {
               class="sound"
               label={SOUND_NAMES[sound]}
               checked={sound === settings.sound}
-              onTap={() => speaker.hear(sound, fiveDice())}
+              onTap={() => play({ sound })}
               onChoose={() => change({ sound })}
             >
               {SOUND_NAMES[sound]}
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>How long the dice roll</legend>
+        <div class="sounds">
+          {ROLL_LENGTHS.map((roll) => (
+            <Choice
+              key={roll}
+              group="roll"
+              class="sound"
+              label={capital(roll)}
+              checked={roll === settings.roll}
+              onTap={() => play({ roll, felt: settings.vibrate })}
+              onChoose={() => change({ roll })}
+            >
+              {capital(roll)}
             </Choice>
           ))}
         </div>
@@ -135,7 +174,8 @@ export function SettingsPage(props: Props) {
               hint="When you throw, not for bots"
               checked={settings.vibrate}
               onChange={(isOn) => {
-                if (isOn) vibrate(fiveDice());
+                if (isOn) play({ heard: false, felt: true });
+                else stop();
                 change({ vibrate: isOn });
               }}
             />

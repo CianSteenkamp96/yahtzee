@@ -122,7 +122,7 @@ export function tableOf(view: View, moment: Moment): Table {
     player,
     round: scoredBy === null ? roundOf(state) : filled,
     rows,
-    roll: rollOf(view),
+    roll: rollKey(view),
     dice,
     held: dice && turn ? turn.held : NOBODY_HELD,
     canHold: canAct && dice !== null,
@@ -134,7 +134,8 @@ export function tableOf(view: View, moment: Moment): Table {
   };
 }
 
-function rollOf({ id, state: { players, turn } }: View): string {
+/** See `roll` of `Table`. */
+export function rollKey({ id, state: { players, turn } }: View): string {
   const filled = players.reduce((sum, { card }) => sum + filledIn(card), 0);
   const saved = turn && players[turn.seat]?.savedRolls;
   return [id, filled, turn?.rollsLeft, saved].join(' ');

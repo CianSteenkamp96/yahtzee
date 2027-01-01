@@ -7,6 +7,8 @@ Use these words in code, tests and on screen.
 | Roll | Throwing the dice that are not held. The result is five dice. |
 | Throw | The dice tumbling on the screen. It shows a roll that is already known. |
 | Hit | A die that touches the table during a throw: when, and how hard. In code: `hits`. |
+| Roll length | How long the dice of a person roll: short, longer or long. `roll` in the settings, `rollMs` in milliseconds. |
+| Ground | What the dice of a throw land on: where each of them lies, and the edge. `Ground`. |
 | Put down | What dice do instead of a throw when the device asks for less motion. `putDown`. |
 | Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
 | Turn | From the first roll until a score is chosen. |

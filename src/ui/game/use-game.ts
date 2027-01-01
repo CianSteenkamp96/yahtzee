@@ -3,10 +3,10 @@ import type { Held } from '../../game/index.ts';
 import { isYahtzee } from '../../game/index.ts';
 import { onShake } from '../../platform/shaking.ts';
 import type { Session, Step, View } from '../../session/index.ts';
-import type { Hit } from '../dice/index.ts';
-import { useThrow } from '../dice/index.ts';
+import type { Ground, Hit, RollLength } from '../dice/index.ts';
+import { rollMsOf, useThrow } from '../dice/index.ts';
 import type { RowView } from './table.ts';
-import { tableOf, whyBlocked } from './table.ts';
+import { rollKey, tableOf, whyBlocked } from './table.ts';
 import { type Score, saysStep, scoreIn } from './words.ts';
 
 type Now = {
@@ -24,7 +24,11 @@ export type Options = {
   oneTap: boolean;
   onReopen: () => void;
   /** What people hear and feel of a throw. */
-  feel: { start(hits: readonly Hit[], isByPerson: boolean): void; stop(): void };
+  feel: { start(hits: readonly Hit[], isByPerson: boolean, rollMs: number): void; stop(): void };
+  /** How long the dice roll when a person throws. */
+  rollLength: RollLength;
+  /** What the dice of this roll land on. `roll` is the one of `Table`. */
+  groundOf: (roll: string) => Ground;
   /** If shaking the phone rolls. */
   shake: boolean;
   /** If something lies over the game. */
@@ -62,12 +66,17 @@ export function useGame(session: Session, options: Options) {
 
   const { view, step, selected, note } = now;
   const thrown = step?.before.turn?.held.map((held) => !held) ?? [];
-  const { moves, hits, throwing, finish } = useThrow({ roll: now.rolls, thrown });
+  const { moves, hits, throwing, finish } = useThrow({
+    roll: now.rolls,
+    thrown,
+    rollMs: view.rollMs,
+    ground: () => options.groundOf(rollKey(view)),
+  });
   const { feel } = options;
   useLayoutEffect(() => {
     // Dice that hurry do not fly, so there is nothing to hear.
     if (hits.length === 0 || !step || view.hurrying) return;
-    feel.start(hits, view.seats[step.seat]?.kind === 'person');
+    feel.start(hits, view.seats[step.seat]?.kind === 'person', view.rollMs);
     return feel.stop;
   }, [hits]);
   useLayoutEffect(() => {
@@ -101,6 +110,9 @@ export function useGame(session: Session, options: Options) {
     if (warning) say(warning);
   }, [warning]);
 
+  /** Every roll of a person, however they ask for it. */
+  const roll = () => void session.act({ type: 'roll' }, { rollMs: rollMsOf(options.rollLength) });
+
   /** Does what the button does now, if that is a normal roll. */
   const shaken = useRef(() => {});
   useLayoutEffect(() => {
@@ -108,9 +120,7 @@ export function useGame(session: Session, options: Options) {
       // People wave their phone when they roll a Yahtzee. That must not roll it away.
       const dice = session.view.state.turn?.dice;
       const isJoy = celebrated !== null || (dice && isYahtzee(dice));
-      if (table.button.does === 'roll' && !isJoy && !options.isCovered) {
-        session.act({ type: 'roll' });
-      }
+      if (table.button.does === 'roll' && !isJoy && !options.isCovered) roll();
     };
   });
   // All the time, also when a shake does nothing, because only then it is known when one is over.
@@ -151,7 +161,7 @@ export function useGame(session: Session, options: Options) {
       switch (table.button.does) {
         case 'roll':
         case 'useSavedRoll':
-          return void session.act({ type: 'roll' });
+          return roll();
         case 'score':
           return selected ? void session.act({ type: 'score', row: selected }) : undefined;
         case 'hurry':

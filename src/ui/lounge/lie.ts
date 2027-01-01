@@ -1,3 +1,5 @@
+import type { Ground } from '../dice/index.ts';
+
 /** How a die lies. Distances are in die sizes, from the middle of the tray. The angle is in degrees. */
 export type Lie = { readonly x: number; readonly y: number; readonly angle: number };
 
@@ -11,6 +13,13 @@ const ROOM = TRAY - CORNER - 0.1;
 const APART = 2 * CORNER + 0.036;
 /** With this many, where the dice began no longer shows. */
 const JUMPS = 200;
+
+/** The ground of this roll. Held dice are on the rail, so they are not in the way. */
+export const loungeGround = ({ roll }: { roll: string }): Ground => ({
+  places: lieOf(roll),
+  keepsHeld: false,
+  room: { radius: ROOM },
+});
 
 /** Random numbers that are always the same for the same text. Only for how things look. */
 function randomFrom(text: string): () => number {

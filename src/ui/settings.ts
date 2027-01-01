@@ -1,4 +1,4 @@
-import type { DiceSkin } from './dice/index.ts';
+import type { DiceSkin, RollLength } from './dice/index.ts';
 import type { Sound } from './sounds/sets.ts';
 import type { LoungeTheme, ThemeId } from './themes.ts';
 import { THEMES } from './themes.ts';
@@ -12,6 +12,8 @@ export type Settings = {
   readonly oneTap: boolean;
   /** What a throw sounds like. */
   readonly sound: Sound;
+  /** How long the dice roll when a person throws. Bots always take the short time. */
+  readonly roll: RollLength;
   /** For a throw of a person. Also kept on a device that cannot do it, as is `shake`. */
   readonly vibrate: boolean;
   /** Shaking the phone rolls. */
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dice: 'theme',
   oneTap: false,
   sound: 'wood',
+  roll: 'longer',
   vibrate: true,
   shake: false,
 };

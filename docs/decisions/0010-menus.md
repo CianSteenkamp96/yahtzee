@@ -33,11 +33,12 @@
 
 ## Settings
 
-They are in `localStorage`, under `settings`: `version`, `theme`, `dice` (`theme`, or a colour and a material), `oneTap`, `sound`, `vibrate` and `shake`.
+They are in `localStorage`, under `settings`: `version`, `theme`, `dice` (`theme`, or a colour and a material), `oneTap`, `sound`, `roll` (`short`, `longer` or `long`), `vibrate` and `shake`.
 
 - **Not in IndexedDB like the games,** because the first thing on the screen needs the theme, and `localStorage` answers at once. A change in the last seconds before
   the app is killed can be lost ([0007](0007-session.md)). For a colour that is fine.
 - **Each field is read by itself.** An unknown theme becomes Ember, and unknown dice follow the theme. The rest stays.
+- **What you choose for the dice plays at once,** with the same code as in a game: as long, as loud and with less motion the same few knocks. The next choice and leaving the page stop it.
 - **A field never changes its meaning.** Something new gets a new name. So every version reads what it knows from an older or a newer one.
 - **Only what changed is written,** into what is stored at that moment. Fields of a newer version stay, and two tabs do not undo each other.
 

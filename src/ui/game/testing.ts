@@ -56,6 +56,7 @@ export function viewOf(made: Made & Partial<View> = {}): View {
     you: null,
     state,
     rolling,
+    rollMs: 900,
     hurrying,
     scoredBy,
     problem,

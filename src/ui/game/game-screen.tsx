@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { stopVibrating, vibrate } from '../../platform/vibration.ts';
 import type { Session, Setup } from '../../session/index.ts';
 import { Dialog } from '../dialog.tsx';
 import type { Hit } from '../dice/index.ts';
+import { IN_A_ROW, pulseGap } from '../dice/index.ts';
+import { loungeGround } from '../lounge/lie.ts';
 import { Lounge } from '../lounge/lounge.tsx';
 import { PageButtons } from '../page.tsx';
 import type { DialogId } from '../pages.ts';
@@ -10,6 +12,7 @@ import type { Settings } from '../settings.ts';
 import { skinOf } from '../settings.ts';
 import { setupIn } from '../setup.ts';
 import type { Speaker } from '../sounds/index.ts';
+import { studioGround } from '../studio/ground.ts';
 import { Studio } from '../studio/studio.tsx';
 import { THEMES } from '../themes.ts';
 import { End } from './end.tsx';
@@ -17,7 +20,11 @@ import { Menu } from './menu.tsx';
 import { Scorecards } from './scorecards.tsx';
 import { type Options, useGame } from './use-game.ts';
 
-const LOOKS = { studio: Studio, lounge: Lounge };
+/** Each look, and what its dice land on. */
+const LOOKS = {
+  studio: { Look: Studio, groundOf: studioGround },
+  lounge: { Look: Lounge, groundOf: loungeGround },
+};
 
 type Props = {
   session: Session;
@@ -41,15 +48,18 @@ type Props = {
 /** A game from the first roll to the end. Give it a `key` for each session. */
 export function GameScreen(props: Props) {
   const { session, settings, dialog, onDialog, onCloseDialog, onReopen } = props;
+  const { Look, groundOf } = LOOKS[THEMES[settings.theme].look];
+  const diceRef = useRef<HTMLDivElement>(null);
   const game = useGame(session, {
     oneTap: settings.oneTap,
     onReopen,
     feel: useFeel(props.speaker, settings.vibrate),
     shake: props.canShake,
     isCovered: dialog !== null,
+    rollLength: settings.roll,
+    groundOf: (roll) => (diceRef.current ? groundOf({ roll, dice: diceRef.current }) : IN_A_ROW),
   });
   const { view, table, said } = game;
-  const Look = LOOKS[THEMES[settings.theme].look];
   const isOver = view.state.turn === null && view.scoredBy === null;
   return (
     <>
@@ -67,6 +77,7 @@ export function GameScreen(props: Props) {
           table={table}
           skin={skinOf(settings)}
           moves={game.moves}
+          diceRef={diceRef}
           celebrating={game.celebrating}
           onDie={game.onDie}
           onRow={game.onRow}
@@ -105,9 +116,9 @@ export function GameScreen(props: Props) {
 function useFeel(speaker: Speaker, vibrates: boolean): Options['feel'] {
   const feel = useMemo(
     () => ({
-      start(hits: readonly Hit[], isByPerson: boolean) {
+      start(hits: readonly Hit[], isByPerson: boolean, rollMs: number) {
         speaker.throw(hits);
-        if (vibrates && isByPerson) vibrate(hits);
+        if (vibrates && isByPerson) vibrate(hits, pulseGap(rollMs));
       },
       stop() {
         speaker.stop();

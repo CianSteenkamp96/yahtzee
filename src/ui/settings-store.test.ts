@@ -20,6 +20,7 @@ const CHOSEN = {
   dice: { colour: 'blue', material: 'glass' },
   oneTap: true,
   sound: 'felt',
+  roll: 'long',
   vibrate: false,
   shake: true,
 } as const;
@@ -63,6 +64,13 @@ describe('one field that is unknown does not take the others with it:', () => {
     expect(readFrom({ ...CHOSEN, sound })).toEqual({ ...CHOSEN, sound: 'wood' });
   });
 
+  test.each(['slow', 'toString', '', 2500, null])(
+    'dice that roll %s take the usual time',
+    (roll) => {
+      expect(readFrom({ ...CHOSEN, roll })).toEqual({ ...CHOSEN, roll: DEFAULT_SETTINGS.roll });
+    },
+  );
+
   test.each(['oneTap', 'vibrate', 'shake'] as const)('%s that is no yes or no', (name) => {
     expect(readFrom({ ...CHOSEN, [name]: 'yes' })).toEqual({
       ...CHOSEN,
@@ -74,7 +82,20 @@ describe('one field that is unknown does not take the others with it:', () => {
 test('settings from before there were sounds keep what they say, and get the rest as new', () => {
   const older = { version: 1, theme: 'night', dice: 'theme', oneTap: true };
   expect(readFrom(older)).toEqual({ ...DEFAULT_SETTINGS, theme: 'night', oneTap: true });
-  expect(DEFAULT_SETTINGS).toMatchObject({ sound: 'wood', vibrate: true, shake: false });
+  expect(DEFAULT_SETTINGS).toMatchObject({
+    sound: 'wood',
+    roll: 'longer',
+    vibrate: true,
+    shake: false,
+  });
+});
+
+test('the time that dice roll stays when something else changes', () => {
+  const { settings } = device(JSON.stringify(CHOSEN));
+  settings.keep({ sound: 'glass' });
+  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass' });
+  settings.keep({ roll: 'short' });
+  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass', roll: 'short' });
 });
 
 test('a theme of a look that this version does not have gives the first theme', () => {

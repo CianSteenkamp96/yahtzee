@@ -11,6 +11,9 @@ the same one. What is allowed, rolled or won still comes only from `src/game/`.
   score. There is no way to play on without saving, because then a restart would give another roll. A new game needs working storage too.
 - **After a roll or a score nobody can act for a moment**, so a double tap does one thing. In that pause
   `scoredBy` says whose score it was. Bots play only while someone listens. The dice roll for as long as `rolling` says.
+- **A screen says how long the dice of a person roll,** as `rollMs` next to the action. It is not part of the action and never saved, because it only says how this device shows a roll.
+  The session keeps it between 900 and 2500 ms, and the view gives it back as `rollMs`, so that dice, sound and the wait have one length. A bot always takes 900 ms.
+  **Online the server must never use the `rollMs` of a client,** least of all for its time limits. How long you see the rolls of others is for step 2 to decide.
 
 ## IndexedDB
 

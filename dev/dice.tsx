@@ -8,6 +8,8 @@ import {
   DICE_MATERIALS,
   type DiceSkin,
   DieView,
+  ROLL_LENGTHS,
+  ROLL_MS,
   useThrow,
 } from '../src/ui/dice/index.ts';
 import { THEMES, type Theme, type ThemeId } from '../src/ui/themes.ts';
@@ -16,6 +18,8 @@ import './dice.css';
 const rollDie = fairDie(() => crypto.getRandomValues(new Uint8Array(1))[0] ?? 0);
 
 const wanted = new URLSearchParams(location.search);
+/** `?roll=long` for dice that roll long. */
+const rollMs = ROLL_MS[ROLL_LENGTHS.find((name) => name === wanted.get('roll')) ?? 'short'];
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 const NUMBERS = [1, 2, 3, 4, 5, 6] as const;
 /** Two of them nearly touch, to see that no shadow falls on a die. */
@@ -62,7 +66,11 @@ function Throws() {
     held: [false, false, false, false, false],
   });
   const { roll, dice, held } = table;
-  const { moves, throwing, finish } = useThrow({ roll, thrown: held.map((isHeld) => !isHeld) });
+  const { moves, throwing, finish } = useThrow({
+    roll,
+    thrown: held.map((isHeld) => !isHeld),
+    rollMs,
+  });
 
   const throwDice = (next: () => Die | null) =>
     setTable({ ...table, roll: roll + 1, dice: dice.map((die, i) => (held[i] ? die : next())) });
