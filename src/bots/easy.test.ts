@@ -137,6 +137,14 @@ test('easy goes for an extra Yahtzee when it has four alike', () => {
   const card = fullCardExcept({ sixes: null, chance: null, yahtzee: 50 });
   expect(heldBy({ card }, [4, 4, 4, 4, 5])).toEqual([4, 4, 4, 4]);
   expect(heldBy({ card, savedRolls: 1 }, [6, 6, 6, 6, 5], 0, true)).toEqual([6, 6, 6, 6]);
+  // Its habit alone also knows this, before the check of the cost.
+  const state = gameAt({
+    players: [{ card, savedRolls: 1 }],
+    dice: [6, 6, 6, 6, 5],
+    rollsLeft: 0,
+    withSavedRolls: true,
+  });
+  expect(keptBy(state, byHabit(state))).toEqual([6, 6, 6, 6]);
 });
 
 describe('easy keeps what belongs together', () => {
