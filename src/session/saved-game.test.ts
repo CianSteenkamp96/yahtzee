@@ -62,6 +62,38 @@ test('games that version 1 saved can still be read', () => {
   expect(ended.state.turn).toBeNull();
 });
 
+test('a later change of a rule does not lose finished games', () => {
+  const [player] = ended.state.players as [(typeof ended.state.players)[0]];
+  const { rows } = player.card;
+  // None of this is possible with the rules of today.
+  const card = { rows: { ...rows, fullHouse: 28, yahtzee: 60, ones: 7 }, extraYahtzees: 40 };
+  const players = [{ card, savedRolls: 999 }, ...ended.state.players.slice(1)];
+  const old = change(ended, { state: { ...ended.state, players } });
+  expect(readSavedGame(old)).toEqual({ ok: true, game: old });
+});
+
+test.each<[string, object]>([
+  ['points that are no number', { card: { rows: { ones: 'x' } } }],
+  ['a negative number of extra Yahtzees', { card: { extraYahtzees: -1 } }],
+  ['no saved rolls', { savedRolls: undefined }],
+])('a finished game with %s is broken', (_, wrong) => {
+  const players = ended.state.players.map((player) => {
+    const { card = {}, ...others } = wrong as { card?: { rows?: object } };
+    const rows = { ...player.card.rows, ...card.rows };
+    return { ...player, ...others, card: { ...player.card, ...card, rows } };
+  });
+  expect(readSavedGame(change(ended, { state: { ...ended.state, players } }))).toEqual(broken);
+});
+
+test.each<[string, object]>([
+  ['players that are no list', { players: {} }],
+  ['a player without a card', { players: [null, null, null] }],
+  ['no option for saved rolls', { withSavedRolls: undefined }],
+  ['a strange version of the rules', { version: 0 }],
+])('a finished game with %s is broken', (_, wrong) => {
+  expect(readSavedGame(change(ended, { state: { ...ended.state, ...wrong } }))).toEqual(broken);
+});
+
 test('a saved game can be read after every step', async () => {
   const { games, clock, store } = app();
   const session = await started(games, setup([bot, ann], true));

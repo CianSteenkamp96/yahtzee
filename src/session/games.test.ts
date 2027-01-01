@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { seededDie } from '../game/testing.ts';
-import type { SavedGame, Setup } from './saved-game.ts';
+import type { SavedGame, Seat, Setup } from './saved-game.ts';
 import {
   ann,
   app,
@@ -26,6 +26,11 @@ test.each<[string, Setup]>([
   ['nobody', setup([])],
   ['only bots', { ...setup([bot, bot]), you: null }],
   ['seven players', setup(Array(7).fill(ann))],
+  ['a name that is no text', setup([{ kind: 'person', name: 3 } as unknown as Seat])],
+  [
+    'saved rolls neither on nor off',
+    { ...setup([ann]), withSavedRolls: null as unknown as boolean },
+  ],
   ['a bot as "you"', { ...setup([ann, bot]), you: 1 }],
 ])('a game with %s does not start', async (_, wrong) => {
   const { games, store } = app();
@@ -38,6 +43,16 @@ test('a new game starts with what was chosen, and nobody has to be "you"', async
   const chosen = { seats: [bot, ann], you: null, withSavedRolls: true };
   const { view } = await started(games, chosen);
   expect(view).toMatchObject({ seats: chosen.seats, you: null, state: { withSavedRolls: true } });
+});
+
+test('only what belongs to a seat is saved', async () => {
+  const { games, store } = app();
+  const photo = { photo: 'large' };
+  const typed = { ...ann, ...photo };
+  const { view } = await started(games, setup([typed, { ...bot, ...photo }]));
+  typed.name = 'changed later';
+  expect(savedIn(store).seats).toEqual([ann, bot]);
+  expect(view.seats).toEqual([ann, bot]);
 });
 
 test.each(['closing', 'losing'])(
@@ -151,6 +166,49 @@ test('a game that is on is not replaced without saying so', async () => {
   const second = await started(games, setup([ben]), first.view.id);
   expect(savedIn(store).id).toBe(second.view.id);
   expect(first.view.canAct).toBe(false);
+});
+
+test('a game that is replaced in this tab does not say that it went on elsewhere', async () => {
+  const { games, clock, store } = app();
+  const old = await started(games, setup([ann]));
+  const seen = watch(old);
+  store.does = 'late';
+  const starting = games.start(setup([ben]), old.view.id);
+  await clock.pass(0);
+  old.act(ROLL);
+  await clock.pass(5_000);
+  expect(await starting).toMatchObject({ ok: true });
+  expect(old.view).toMatchObject({ problem: null, canAct: false, rolling: false });
+  expect(seen.views.filter(({ problem }) => problem === 'elsewhere')).toEqual([]);
+});
+
+test('storage that never answers does not keep anyone waiting for ever', async () => {
+  const { games, clock, store } = app();
+  store.does = 'stuck';
+  const results = Promise.all([games.start(setup([ann]), null), games.open(), games.finished()]);
+  await clock.pass(20_000);
+  expect(await results).toEqual([
+    { ok: false, reason: 'no-storage' },
+    { status: 'no-storage' },
+    { ok: false, reason: 'no-storage' },
+  ]);
+});
+
+test('opening does not wait for ever for a save that never ends', async () => {
+  const { games, clock, store } = app();
+  const session = await started(games, setup([ann]));
+  store.does = 'stuck';
+  session.act(ROLL);
+  await clock.pass(0);
+  store.does = 'works';
+  const opening = games.open();
+  await clock.pass(10_000);
+  expect(await opening).toEqual({ status: 'no-storage' });
+  expect(store.tries).toBe(2);
+  store.release();
+  await clock.pass(0);
+  expect((await opened(games)).view.state.turn?.dice).toHaveLength(5);
+  expect(store.busiest).toBe(1);
 });
 
 test('a double tap on Start starts one game', async () => {

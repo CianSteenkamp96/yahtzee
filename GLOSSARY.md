@@ -19,7 +19,8 @@ Use these words in code, tests and on screen.
 | Joker | A Yahtzee when the Yahtzee row is filled. It counts as a full house or straight, under the joker rules. |
 | Worth | The points a row would give for the dice on the table. |
 | Select, confirm | The first tap on a row, and the button that makes it final. |
-| Step | One action that was done, with the game before and after it. `step`. |
+| Setup | What is chosen before a game: the seats, who is "you", and saved rolls on or off. `setup`. |
+| Step | One action that was done, with the game before and after it. In a saved game, `step` is how many there were. |
 | Session | A game that is being played on this device. The screen talks only to it. `session`. |
 | Hurry | Letting the bots play on quickly until it is a person's turn. `hurry`. |
 | Finished game | A game that was played to its end. It is kept for the statistics. In code: `finished`. |

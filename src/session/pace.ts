@@ -28,6 +28,15 @@ export const pauseAfter = (action: Action['type']): number =>
 /** How long a bot thinks after the last action, or when a game goes on after opening it. */
 export const botWait = (last: Action['type'] | null): number => BOT_WAITS[last ?? 'roll'];
 
+/** Gives `otherwise` when the storage does not even answer after it was asked to stop. */
+export function inTime<T>(clock: Clock, work: Promise<T>, otherwise: T): Promise<T> {
+  let stop = () => {};
+  const limit = new Promise<T>((resolve) => {
+    stop = clock.after(2 * PATIENCE, () => resolve(otherwise));
+  });
+  return Promise.race([work, limit]).finally(stop);
+}
+
 /** Does something with the storage, and asks it to stop when that takes too long. */
 export function withPatience<T>(
   clock: Clock,
