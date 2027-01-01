@@ -10,3 +10,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0004](0004-looks.md) | Two looks, and themes as data |
 | [0005](0005-rules-engine.md) | The rules as one function on plain data |
 | [0006](0006-bots.md) | How the bots decide, and how strong they are |
+| [0007](0007-session.md) | A game on this device, and how it is saved |

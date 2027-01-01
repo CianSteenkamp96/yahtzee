@@ -1,0 +1,47 @@
+# 0007: A game on this device, and how it is saved
+
+A screen plays through one `Session` from `src/session/`. It asks for actions, and gets a new view and the step that was done. Online games get
+the same one. What is allowed, rolled or won still comes only from `src/game/`.
+
+## Saved first, then shown
+
+- **Nothing is played that is not saved.** A roll or a score is worked out once, saved, and only then shown. So closing the app never
+  gives a second roll. Only holding a die shows at once, because there is no luck in it and quick taps must all count.
+- **When saving fails, the game waits.** It keeps the same step, does not show it, and tries again every 10 seconds or when asked, also after the last
+  score. There is no way to play on without saving, because then a restart would give another roll. A new game needs working storage too.
+- **After a roll or a score nobody can act for a moment**, so a double tap does one thing. The dice roll for as long as `rolling` says.
+
+## IndexedDB
+
+We killed Chromium on a computer right after a write, 6 times with each kind of storage. `localStorage` lost all 6, IndexedDB none. It also has room for thousands of
+games, and should work the same in the Android app, which #12 tests.
+
+- **Every change is one transaction:** it reads the stored game, decides, and writes. That covers a save, a start and the last score. Writes ask for
+  `strict`, and count only at `complete`.
+- **After 5 seconds without an answer** the game says that there is a problem and aborts. It still waits for the real end, because a late write may
+  count. So there are never two saves at once.
+- **Two tabs:** a save happens only if the stored game is the one that this session knew, or wrote itself. Otherwise this tab stops with `elsewhere`.
+- **The database is opened without a version number**, so that an older app can open what a newer one made. That happens when Android goes back to the
+  last working version. If our stores are missing, that counts as `newer`. An app that must change the stores adds to them.
+- It closes when another tab wants to change it, and opens again at the next use. Its name does not contain the name of the app.
+
+| Store | Key | Holds |
+|---|---|---|
+| `current` | `game`, `savedBy` | The game to go on with, or the last one that ended, and which session wrote it |
+| `finished` | the `id` of the game | Every finished game, once |
+| `set-aside` | a number | Games that could not be read when a new one started, as they were |
+
+The last score writes to `current` and `finished` together. So a game is finished exactly once, whenever the app closes.
+
+## The saved game
+
+One shape, `SavedGame`, for a game that is on and a finished one: the seats, who is "you", the state of the rules engine, every roll, and the times.
+
+- **Every roll is five characters**, such as `--3-6`: two dice fell, and three were held. With the row of each turn, all statistics in the spec follow from
+  it. A game of three takes about 3 KB.
+- **The time played** counts each gap between two actions up to 5 minutes, and nothing while the app was closed. Otherwise a game that was left
+  for a night would be the longest.
+- **Reading checks only the structure.** It never plays the old game again, or a later change in the rules would make old games unreadable.
+- **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
+  next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
+- **A game that is broken or newer is never removed.** The screen says so, and a new game sets it aside.

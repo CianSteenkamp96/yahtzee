@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "id": "id-1",
+  "step": 212,
+  "startedAt": 1798761600000,
+  "finishedAt": 1798761768800,
+  "playedMs": 168800,
+  "seats": [
+    { "kind": "person", "name": "Ann" },
+    { "kind": "bot", "name": "Robin", "level": "easy" },
+    { "kind": "person", "name": "Ben" }
+  ],
+  "you": 0,
+  "state": {
+    "version": 1,
+    "withSavedRolls": true,
+    "players": [
+      {
+        "card": {
+          "rows": {
+            "ones": 0,
+            "twos": 10,
+            "threes": 3,
+            "fours": 12,
+            "fives": 5,
+            "sixes": 12,
+            "threeOfAKind": 20,
+            "fourOfAKind": 0,
+            "fullHouse": 25,
+            "smallStraight": 30,
+            "largeStraight": 40,
+            "yahtzee": 50,
+            "chance": 23
+          },
+          "extraYahtzees": 1
+        },
+        "savedRolls": 0
+      },
+      {
+        "card": {
+          "rows": {
+            "ones": 4,
+            "twos": 0,
+            "threes": 6,
+            "fours": 16,
+            "fives": 10,
+            "sixes": 6,
+            "threeOfAKind": 11,
+            "fourOfAKind": 18,
+            "fullHouse": 25,
+            "smallStraight": 30,
+            "largeStraight": 0,
+            "yahtzee": 0,
+            "chance": 19
+          },
+          "extraYahtzees": 0
+        },
+        "savedRolls": 0
+      },
+      {
+        "card": {
+          "rows": {
+            "ones": 3,
+            "twos": 8,
+            "threes": 6,
+            "fours": 8,
+            "fives": 10,
+            "sixes": 18,
+            "threeOfAKind": 23,
+            "fourOfAKind": 22,
+            "fullHouse": 25,
+            "smallStraight": 30,
+            "largeStraight": 40,
+            "yahtzee": 50,
+            "chance": 10
+          },
+          "extraYahtzees": 0
+        },
+        "savedRolls": 0
+      }
+    ],
+    "turn": null
+  },
+  "turns": [
+    { "rolls": ["41466", "-2---", "-4---"], "row": "fullHouse" },
+    { "rolls": ["53633", "1----", "3----"], "row": "fourOfAKind" },
+    { "rolls": ["21313", "5----", "2----"], "row": "chance" },
+    { "rolls": ["21345"], "row": "largeStraight" },
+    { "rolls": ["22445", "----2"], "row": "fullHouse" },
+    { "rolls": ["53562", "-5--1", "----2"], "row": "threeOfAKind" },
+    { "rolls": ["32154"], "row": "smallStraight" },
+    { "rolls": ["12146", "-2-6-", "-5---"], "row": "chance" },
+    { "rolls": ["32566", "566--", "6----"], "row": "yahtzee" },
+    { "rolls": ["11626", "---4-", "---6-"], "row": "threeOfAKind" },
+    { "rolls": ["51561", "---6-", "---1-", "--3--"], "row": "threeOfAKind" },
+    { "rolls": ["13244"], "row": "smallStraight" },
+    { "rolls": ["41562", "-1--2", "-6--2"], "row": "chance" },
+    { "rolls": ["14421", "---1-", "--1--"], "row": "ones" },
+    { "rolls": ["25414", "4--2-", "---5-"], "row": "fullHouse" },
+    { "rolls": ["26661", "2---1", "6---2", "----5", "----6"], "row": "yahtzee" },
+    { "rolls": ["12655", "21---", "13---"], "row": "fives" },
+    { "rolls": ["42626", "6----", "-4-5-"], "row": "sixes" },
+    { "rolls": ["23222", "-6---", "-6---", "-1---", "-2---"], "row": "twos" },
+    { "rolls": ["11532", "-15--", "-26--"], "row": "sixes" },
+    { "rolls": ["43532", "---4-", "---5-", "---5-", "---1-"], "row": "largeStraight" },
+    { "rolls": ["24412", "3--64", "3----"], "row": "fours" },
+    { "rolls": ["34164", "4-41-", "---1-"], "row": "fours" },
+    { "rolls": ["51524", "-2-46", "-1-1-"], "row": "fives" },
+    { "rolls": ["25143", "5-216", "--61-"], "row": "sixes" },
+    { "rolls": ["61344", "35--1", "-2-64"], "row": "threes" },
+    { "rolls": ["41142", "----1", "---4-"], "row": "fours" },
+    { "rolls": ["41113", "----5", "4----"], "row": "fives" },
+    { "rolls": ["54561", "--6-6", "15---"], "row": "twos" },
+    { "rolls": ["44311", "-53--", "1-4--"], "row": "ones" },
+    { "rolls": ["45635", "1--3-", "5--2-"], "row": "ones" },
+    { "rolls": ["65125", "--156", "--366"], "row": "largeStraight" },
+    { "rolls": ["43432", "--1-6", "4-1--"], "row": "threes" },
+    { "rolls": ["44116", "--21-", "--32-"], "row": "threes" },
+    { "rolls": ["64314", "1--56"], "row": "smallStraight" },
+    { "rolls": ["24644", "3----", "4----"], "row": "fourOfAKind" },
+    { "rolls": ["45635", "5--2-", "---1-"], "row": "fourOfAKind" },
+    { "rolls": ["63644", "-3-15", "-4-51", "-1-55"], "row": "yahtzee" },
+    { "rolls": ["22512", "--12-", "--6--"], "row": "twos" }
+  ]
+}

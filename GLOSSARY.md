@@ -19,6 +19,11 @@ Use these words in code, tests and on screen.
 | Joker | A Yahtzee when the Yahtzee row is filled. It counts as a full house or straight, under the joker rules. |
 | Worth | The points a row would give for the dice on the table. |
 | Select, confirm | The first tap on a row, and the button that makes it final. |
+| Step | One action that was done, with the game before and after it. `step`. |
+| Session | A game that is being played on this device. The screen talks only to it. `session`. |
+| Hurry | Letting the bots play on quickly until it is a person's turn. `hurry`. |
+| Finished game | A game that was played to its end. It is kept for the statistics. In code: `finished`. |
+| Set aside | Kept, but not used: a saved game that this version cannot read. `setAside`. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
 | Stand-in | A bot that plays for someone who is away, online. |
 | Outlook | The points that the rest of the game still gives on average. Hard reads it from a table. `outlook`. |
