@@ -248,7 +248,7 @@ test('the start opens when there is no game, and says so when one cannot be open
   page,
 }) => {
   await show(page, 'open=none');
-  await expect(button(page, 'Start').or(page.getByRole('button', { name: 'Start' }))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await show(page, 'open=broken');
   await expect(line(page, 'There is an older game that cannot be opened.')).toBeVisible();
   await show(page, 'open=newer');
@@ -260,26 +260,24 @@ test('the start opens when there is no game, and says so when one cannot be open
 });
 
 test('a game that cannot start says why, and nobody loses what they chose', async ({ page }) => {
-  const start = async () => {
-    await page.getByRole('button', { name: 'One bot more' }).click();
-    await page.getByRole('button', { name: 'Start' }).click();
-  };
+  const play = () => page.getByRole('button', { name: 'Play' }).click();
   await show(page, 'open=none&start=no-storage');
-  await start();
+  await play();
   await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(line(page, 'Round 1 of 13')).toBeVisible();
   const [first, second] = await asked(page);
   expect(second).toEqual(first);
-  expect(first).toMatchObject({ replaces: null, setup: { you: 0, seats: { length: 3 } } });
+  expect(first).toMatchObject({ replaces: null, setup: { you: 0, seats: { length: 2 } } });
 
   await show(page, 'open=none&start=newer&open=newer');
-  await start();
+  await play();
   await expect(page.getByRole('heading', { name: 'Update first' })).toBeVisible();
 
+  // Another tab started a game. It is not replaced, and not opened without asking.
   await show(page, 'case=alone&open=none&start=game-on');
-  await start();
-  await expect(line(page, 'Round 8 of 13')).toBeVisible();
+  await play();
+  await expect(page.getByRole('button', { name: 'Go on Round 8 of 13' })).toBeVisible();
 });
 
 test('with less motion a Yahtzee has words but no paper, and no dice fly', async ({ page }) => {

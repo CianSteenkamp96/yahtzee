@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import { expect } from '@playwright/test';
 
 declare global {
   interface Window {
@@ -35,18 +34,18 @@ export const nextDice = (page: Page, ...dice: number[]) =>
 export const button = (page: Page, name: string | RegExp) =>
   page.locator('[aria-disabled=false]').and(page.getByRole('button', { name }));
 
-/** Starts a game with this many people and bots from the start. */
+/** Starts a game with this many people and bots, in a browser that has no game yet. */
 export async function startWith(
   page: Page,
   { people = 1, bots = 0, savedRolls = false }: Record<string, number | boolean>,
 ) {
-  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change players' }).click();
+  await page.getByRole('button', { name: 'Remove Dot' }).click();
   for (let more = 1; more < Number(people); more++) {
-    await page.getByRole('button', { name: 'One person more' }).click();
+    await page.getByRole('button', { name: 'Add a person' }).click();
   }
-  await page.getByRole('button', { name: 'One bot less' }).click();
   for (let more = 0; more < Number(bots); more++) {
-    await page.getByRole('button', { name: 'One bot more' }).click();
+    await page.getByRole('button', { name: 'Add a bot' }).click();
   }
   if (savedRolls) await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
   await page.getByRole('button', { name: 'Start' }).click();

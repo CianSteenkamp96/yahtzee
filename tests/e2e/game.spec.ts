@@ -101,7 +101,7 @@ for (const look of LOOKS) {
 
     const before = await saved(page);
     expect(before.finished).toBe(1);
-    expect(before.game.you).toBeNull();
+    expect(before.game.you).toBe(0);
     await page.reload();
     await expect(name(page)).toHaveText('Player 1 wins');
     await page.getByRole('button', { name: 'Same game again' }).click();
@@ -109,7 +109,7 @@ for (const look of LOOKS) {
     await expect(shown(page, '0 saved')).toBeVisible();
     const again = await saved(page);
     expect(again.finished).toBe(1);
-    expect(again.game).toMatchObject({ seats: before.game.seats, you: null, finishedAt: null });
+    expect(again.game).toMatchObject({ seats: before.game.seats, you: 0, finishedAt: null });
   });
 }
 
@@ -191,8 +191,8 @@ test('bots wait while you look at the start, and the game goes on from there', a
   await button(page, /^Chance, worth/).click();
   await button(page, 'Score 19').click();
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'New game' }).click();
-  await expect(shown(page, 'A game is on')).toBeVisible();
+  await page.getByRole('button', { name: 'To the start' }).click();
+  await expect(page.getByRole('button', { name: 'Go on' })).toBeVisible();
   const { step } = (await saved(page)).game;
   await page.waitForTimeout(500);
   expect((await saved(page)).game.step).toBe(step);
@@ -203,11 +203,6 @@ test('bots wait while you look at the start, and the game goes on from there', a
       .or(page.getByText('Your turn'))
       .first(),
   ).toBeVisible();
-
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'New game' }).click();
-  await page.getByRole('button', { name: 'Start new' }).click();
-  await expect(shown(page, 'Round 1 of 13')).toBeVisible();
 });
 
 test('a game that went on in another tab can come back', async ({ page, context }) => {
@@ -215,6 +210,7 @@ test('a game that went on in another tab can come back', async ({ page, context 
   await startWith(page, {});
   const other = await context.newPage();
   await other.goto('/');
+  await other.getByRole('button', { name: 'Go on' }).click();
   await button(other, /^Roll/).click();
   await button(other, /^Chance, worth/).click();
   await button(other, /^Score/).click();
