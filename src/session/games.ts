@@ -15,7 +15,8 @@ export type OpenResult =
 export type StartResult =
   | { readonly ok: true; readonly session: Session }
   /**
-   * `game-on`: another game is not finished, and `replaces` does not say that it may go.
+   * `game-on`: another game is not finished, and `replaces` does not say that it may go. Or it cannot be
+   * read, and `open` did not tell that yet.
    * `newer`: a later version of the app changed the storage.
    */
   | { readonly ok: false; readonly reason: 'game-on' | 'invalid' | 'newer' | 'no-storage' };
@@ -54,6 +55,8 @@ export function gamesOn(device: Device): Games {
   const { store, clock, newId } = device;
   /** Stays until all its steps are saved, also after the end or `close`. */
   let session: OwnSession | null = null;
+  /** If `open` told that the saved game cannot be read. Only then another one may take its place. */
+  let toldUnreadable = false;
   let last: Promise<unknown> = Promise.resolve();
 
   /** One after the other, also when someone taps twice. */
@@ -67,15 +70,20 @@ export function gamesOn(device: Device): Games {
   const settled = async () => !session || inTime(clock, session.settle(), false);
 
   const ask = <T>(work: (signal: AbortSignal) => Promise<Stored<T>>): Promise<Stored<T>> =>
-    inTime(clock, withPatience(clock, work), { ok: false, reason: 'failed' });
+    inTime(clock, withPatience(clock, work), FAILED);
 
   async function open(): Promise<OpenResult> {
+    // It does nothing while we read, and plays on if that fails.
+    session?.freeze(true);
+    const result = (await settled()) ? await ask((signal) => store.current(signal)) : FAILED;
+    if (!result.ok) {
+      session?.freeze(false);
+      return { status: reasonOf(result) };
+    }
     session?.close();
-    if (!(await settled())) return { status: 'no-storage' };
-    const result = await ask((signal) => store.current(signal));
-    if (!result.ok) return { status: reasonOf(result) };
     if (!result.value) return { status: 'none' };
     const read = readSavedGame(result.value.game);
+    toldUnreadable = !read.ok;
     if (!read.ok) return { status: read.reason };
     session = startSession(read.game, { ...device, token: newId() });
     return { status: 'ready', session };
@@ -87,7 +95,10 @@ export function gamesOn(device: Device): Games {
     const game = newGame(setup, newId(), clock.now());
     const token = newId();
     const result = await ask((signal) =>
-      store.change((current) => changeToNew(game, token, current, replaces), signal),
+      store.change((current) => {
+        const change = changeToNew(game, token, current, replaces);
+        return change?.setAside === undefined || toldUnreadable ? change : null;
+      }, signal),
     );
     if (!result.ok) return { ok: false, reason: reasonOf(result) };
     if (!result.value) return { ok: false, reason: 'game-on' };
@@ -109,6 +120,8 @@ export function gamesOn(device: Device): Games {
     finished,
   };
 }
+
+const FAILED = { ok: false, reason: 'failed' } as const;
 
 const reasonOf = ({ reason }: { reason: 'failed' | 'newer' }) =>
   reason === 'newer' ? 'newer' : 'no-storage';

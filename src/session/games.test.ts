@@ -289,6 +289,80 @@ test.each<['broken' | 'newer', unknown]>([
   expect(store.setAside).toEqual([data]);
 });
 
+test('a game that cannot be read is not set aside before someone was told', async () => {
+  const { games, store } = app();
+  store.game = { game: 'nonsense', savedBy: 'another' };
+  const startBen = () => games.start(setup([ben]), null);
+  expect(await startBen()).toEqual({ ok: false, reason: 'game-on' });
+  expect(await startBen()).toEqual({ ok: false, reason: 'game-on' });
+  expect(store.game.game).toBe('nonsense');
+  expect(await games.open()).toEqual({ status: 'broken' });
+  expect(await startBen()).toMatchObject({ ok: true });
+  expect(store.setAside).toEqual(['nonsense']);
+});
+
+test.each(['full', 'fails'] as const)(
+  'when opening again fails because the storage %s, the old session can play on',
+  async (how) => {
+    const { games, clock, store } = app();
+    const session = await started(games, setup([ann, bot]));
+    const seen = watch(session);
+    if (how === 'full') {
+      store.does = how;
+      session.act(ROLL);
+      await clock.pass(0);
+    }
+    store.does = how;
+    expect(await games.open()).toEqual({ status: 'no-storage' });
+    expect(session.view.problem).toBe(how === 'full' ? 'no-storage' : null);
+    expect(seen.views.at(-1)).toBe(session.view);
+    store.does = 'works';
+    session.tryAgain();
+    await clock.pass(900);
+    expect(session.view).toMatchObject({ problem: null, canAct: true });
+    // The bot plays on too.
+    await playOn(session, clock);
+    expect(store.ended.size).toBe(1);
+  },
+);
+
+test('a bot does nothing while its game is being opened again', async () => {
+  const { games, clock, store } = app();
+  const session = await started(games, setup([bot, ann]));
+  const seen = watch(session);
+  store.does = 'hangs';
+  const opening = games.open();
+  await clock.pass(4_999);
+  session.hurry();
+  expect(session.view).toMatchObject({ rolling: false, hurrying: false });
+  expect(seen.steps).toEqual([]);
+  await clock.pass(1);
+  expect(await opening).toEqual({ status: 'no-storage' });
+  await clock.pass(700);
+  expect(session.view.rolling).toBe(true);
+});
+
+test('nobody can roll while the game is being opened again', async () => {
+  const { games, clock, store } = app();
+  const session = await started(games, setup([ann]));
+  store.does = 'hangs';
+  const opening = games.open();
+  await clock.pass(0);
+  expect(session.act(ROLL)).toEqual({ ok: false, reason: 'not-now' });
+  await clock.pass(5_000);
+  await opening;
+  expect(session.act(ROLL)).toEqual({ ok: true });
+});
+
+test('a session that was closed stays closed when opening fails', async () => {
+  const { games, store } = app();
+  const session = await started(games, setup([ann]));
+  await session.close();
+  store.does = 'fails';
+  await games.open();
+  expect(session.view.canAct).toBe(false);
+});
+
 test('finished games that cannot be read are counted and kept', async () => {
   const { games, store } = app();
   store.ended.set('x', { version: 2 } as unknown as SavedGame);

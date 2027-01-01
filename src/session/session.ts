@@ -61,6 +61,8 @@ export type Session = {
 export type OwnSession = Session & {
   /** Saves what is not saved yet. `false` if that does not work. */
   settle(): Promise<boolean>;
+  /** Nobody can play, also no bot, until it is called with `false`. */
+  freeze(isFrozen: boolean): void;
 };
 
 type Options = {
@@ -94,6 +96,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
   let pausing = false;
   let hurrying = false;
   let closed = false;
+  let frozen = false;
   let wait: { ms: number; until: number; then: () => void; stop: () => void } | null = null;
   let stopTrying = () => {};
 
@@ -101,7 +104,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
 
   function look(): View {
     const { id, seats, you, state } = shown;
-    const isFree = !closed && !problem && !unseen && !pausing;
+    const isFree = !closed && !frozen && !problem && !unseen && !pausing;
     return {
       id,
       seats,
@@ -173,7 +176,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
   function goOn(): void {
     wait?.stop();
     wait = null;
-    if (closed || problem || unseen) return;
+    if (closed || frozen || problem || unseen) return;
     const bot = botToPlay();
     if (pausing) {
       later(pauseAfter(lastAction ?? 'hold'), () => {
@@ -267,7 +270,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     },
     act: (action) => (view.canAct ? perform(action) : { ok: false, reason: 'not-now' }),
     hurry() {
-      if (hurrying || closed || problem || !botToPlay()) return;
+      if (hurrying || closed || frozen || problem || !botToPlay()) return;
       hurrying = true;
       if (wait) {
         const { ms, until, then, stop } = wait;
@@ -288,5 +291,10 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
       await settle();
     },
     settle,
+    freeze(isFrozen) {
+      frozen = isFrozen;
+      goOn();
+      tell();
+    },
   };
 }

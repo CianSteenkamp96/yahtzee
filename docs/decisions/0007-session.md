@@ -52,5 +52,5 @@ One shape, `SavedGame`, for a game that is on and a finished one: the seats, who
   so a level that was once saved must stay known.
 - **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
   next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
-- **A game that is broken or newer is never removed.** The screen says so, and a new game sets it aside. Nothing offers it again yet, also not after going
+- **A game that is broken or newer is never removed.** `open` says so, and only after that a new game sets it aside. Nothing offers it again yet, also not after going
   back to the version that can read it.
