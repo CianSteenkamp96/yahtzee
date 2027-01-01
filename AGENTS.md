@@ -53,6 +53,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
 | `android/` | The Capacitor Android project. | |
+| `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
 | `scripts/` | Building, signing and putting a release online. | |
 | `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser. Unit tests sit next to the code. | |
 

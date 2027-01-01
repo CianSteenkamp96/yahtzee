@@ -5,6 +5,7 @@ Use these words in code, tests and on screen.
 | Word | Meaning |
 |---|---|
 | Roll | Throwing the dice that are not held. The result is five dice. |
+| Throw | The dice tumbling on the screen. It shows a roll that is already known. |
 | Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
 | Turn | From the first roll until a score is chosen. |
 | Regular rolls | The 3 rolls of every turn. `rollsLeft`. |
