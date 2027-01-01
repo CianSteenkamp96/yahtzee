@@ -9,8 +9,9 @@ export type ReadResult =
   | { readonly ok: false; readonly reason: 'broken' | 'newer' };
 
 /**
- * Checks a saved game after `JSON.parse`. It accepts exactly what `play` can lead to as far as the
- * state shows it, so a game that is read never gets stuck. It repairs nothing.
+ * Checks a saved game after `JSON.parse`, so that a game it accepts can be played to its end. Not
+ * every impossible card is noticed, such as more extra Yahtzees than the other rows allow. It repairs
+ * nothing.
  */
 export function readGame(data: unknown): ReadResult {
   if (!isObject(data)) return { ok: false, reason: 'broken' };

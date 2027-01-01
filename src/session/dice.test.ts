@@ -1,5 +1,19 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { rollDie } from './dice.ts';
+
+test('the dice of the app come from crypto.getRandomValues', () => {
+  const bytes = [0, 255, 5, 251, 2];
+  const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+    (array as unknown as Uint8Array)[0] = bytes.shift() ?? 0;
+    return array;
+  });
+  try {
+    expect([rollDie(), rollDie(), rollDie(), rollDie()]).toEqual([1, 6, 6, 3]);
+    expect(bytes).toEqual([]);
+  } finally {
+    random.mockRestore();
+  }
+});
 
 test('the dice of the app show every face as often', () => {
   const rolls = 600_000;

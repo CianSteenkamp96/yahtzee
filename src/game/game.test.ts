@@ -120,6 +120,8 @@ describe('actions that do not exist', () => {
   const game = done(newGame(), ROLL, fallsAs(1, 2, 3, 4, 5));
 
   test.each([
+    null,
+    undefined,
     { type: 'cheat' },
     {},
     { type: 'score' },
@@ -131,6 +133,7 @@ describe('actions that do not exist', () => {
     { type: 'hold', held: [true, true, true, true, true, true] },
     { type: 'hold', held: [1, 0, 0, 0, 0] },
     { type: 'hold', held: 'abcde' },
+    { type: 'hold', held: new Array(5) },
   ])('%j is refused', (action) => {
     refused(game, action, 'invalid');
   });

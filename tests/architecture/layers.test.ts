@@ -26,14 +26,22 @@ const importsOf = (text: string) =>
     (match) => match[1] ?? '',
   );
 
+/** The rules have one way in. Tests may also use their made-up cards and dice. */
+const isOpen = (target: string, isTest: boolean) =>
+  target.split('/')[0] !== 'game' ||
+  target === 'game/index.ts' ||
+  (isTest && target === 'game/testing.ts');
+
 /** What in a file breaks the table. */
 function problems(file: string, text: string): string[] {
   const folder = file.split('/')[0] ?? '';
   const isTest = file.includes('.test.');
   const wrong = importsOf(text).filter((path) => {
     if (path.startsWith('.')) {
-      const target = relative(SRC, resolve(SRC, file, '..', path)).split('/')[0] ?? '';
-      return target !== folder && !(MAY_IMPORT[folder] ?? []).includes(target);
+      const target = relative(SRC, resolve(SRC, file, '..', path));
+      const targetFolder = target.split('/')[0] ?? '';
+      if (targetFolder === folder) return false;
+      return !(MAY_IMPORT[folder] ?? []).includes(targetFolder) || !isOpen(target, isTest);
     }
     if (path.startsWith('@capacitor')) return folder !== 'platform';
     if (path.startsWith('cloudflare:')) return folder !== 'server';
@@ -62,6 +70,15 @@ describe('layers', () => {
     expect(problems('ui/a.ts', "import '@capacitor/core'; import '../server/b.ts';")).toHaveLength(
       2,
     );
+  });
+
+  test('going around the one way into the rules is noticed', () => {
+    const text =
+      "import '../game/index.ts'; import '../game/card.ts'; import '../game/testing.ts';";
+    expect(problems('bots/a.ts', text)).toEqual(['../game/card.ts', '../game/testing.ts']);
+    expect(problems('bots/a.test.ts', text)).toEqual(['../game/card.ts']);
+    expect(problems('bots/a.ts', "import '../game';")).toEqual(['../game']);
+    expect(problems('game/a.ts', "import './card.ts';")).toEqual([]);
   });
 
   test('rules that roll by themselves are noticed', () => {

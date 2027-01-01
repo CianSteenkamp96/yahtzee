@@ -49,6 +49,7 @@ export type PlayResult =
 export type RollDie = () => Die;
 
 export const MAX_PLAYERS = 6;
+/** Regular rolls in every turn. */
 export const REGULAR_ROLLS = 3;
 
 const newTurn = (seat: number): Turn => ({
@@ -79,7 +80,7 @@ export function play(state: GameState, action: Action, rollDie: RollDie): PlayRe
   const { turn } = state;
   const player = turn && state.players[turn.seat];
   if (!player) return refuse('game-over');
-  switch (action.type) {
+  switch (action?.type) {
     case 'roll':
       return roll(state, turn, player, rollDie);
     case 'hold':
@@ -109,8 +110,11 @@ export function winners(state: GameState): readonly number[] {
   return results.flatMap((total, seat) => (total === highest ? [seat] : []));
 }
 
+/** `Array.from` turns holes into values, which `every` would skip. */
 export const isHeld = (held: unknown): held is Held =>
-  Array.isArray(held) && held.length === 5 && held.every((value) => typeof value === 'boolean');
+  Array.isArray(held) &&
+  held.length === 5 &&
+  Array.from(held).every((value) => typeof value === 'boolean');
 
 export const isDie = (die: unknown): die is Die =>
   Number.isInteger(die) && Number(die) >= 1 && Number(die) <= 6;

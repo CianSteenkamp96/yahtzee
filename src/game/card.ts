@@ -1,6 +1,12 @@
 import type { Dice, Row } from './rows.ts';
 import { isYahtzee, ROWS, sum, UPPER_ROWS, worth } from './rows.ts';
 
+/** Points for `UPPER_BONUS_FROM` or more in the upper half. */
+export const UPPER_BONUS = 35;
+export const UPPER_BONUS_FROM = 63;
+/** Points on top for each extra Yahtzee. */
+export const EXTRA_YAHTZEE_POINTS = 100;
+
 export type Scorecard = {
   /** The points in each row, or `null` while it is empty. */
   readonly rows: Readonly<Record<Row, number | null>>;
@@ -55,9 +61,9 @@ export function scoreRow(card: Scorecard, dice: Dice, row: Row): Scorecard {
 export function totals(card: Scorecard) {
   const pointsIn = (rows: readonly Row[]) => sum(rows.map((row) => card.rows[row] ?? 0));
   const upper = pointsIn(UPPER_ROWS);
-  const upperBonus = upper >= 63 ? 35 : 0;
+  const upperBonus = upper >= UPPER_BONUS_FROM ? UPPER_BONUS : 0;
   const lower = pointsIn(ROWS) - upper;
-  const extraYahtzeeBonus = 100 * card.extraYahtzees;
+  const extraYahtzeeBonus = EXTRA_YAHTZEE_POINTS * card.extraYahtzees;
   const total = upper + upperBonus + lower + extraYahtzeeBonus;
   return { upper, upperBonus, lower, extraYahtzeeBonus, total };
 }
