@@ -28,9 +28,10 @@ export function useThrow({
   const [state, setState] = useState({ roll, moves: STILL });
   let now = state;
   if (roll !== state.roll) {
+    const side = Math.random() < 0.5 ? -1 : 1;
     const moves = lessMotion().matches
       ? STILL
-      : thrown.map((isThrown) => (isThrown ? planMove(Math.random) : null));
+      : thrown.map((isThrown) => (isThrown ? planMove(Math.random, side) : null));
     now = { roll, moves };
     setState(now);
   }

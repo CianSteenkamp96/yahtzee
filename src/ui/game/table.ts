@@ -33,6 +33,8 @@ export type RowView = {
   readonly label: string;
   /** The points on the card, or `null` while the row is empty. */
   readonly points: number | null;
+  /** The points on top that stand in the Yahtzee row, for extra Yahtzees. */
+  readonly extra: number;
   /** What it gives for the dice on the table. */
   readonly worth: Choice | null;
   /** The joker rules ask for another row first. */
@@ -58,6 +60,11 @@ export type Table = {
   readonly player: Player;
   readonly round: number;
   readonly rows: readonly RowView[];
+  /**
+   * Another text for every roll of every game, and the same until the next one. It is made without
+   * looking at the dice, so nothing that follows from it can give them away.
+   */
+  readonly roll: string;
   readonly dice: Turn['dice'];
   readonly held: Held;
   readonly canHold: boolean;
@@ -113,6 +120,7 @@ export function tableOf(view: View, moment: Moment): Table {
     player,
     round: Math.min(scoredBy === null ? filled + 1 : filled, ROWS.length),
     rows,
+    roll: rollOf(view),
     dice,
     held: dice && turn ? turn.held : NOBODY_HELD,
     canHold: canAct && dice !== null,
@@ -122,6 +130,12 @@ export function tableOf(view: View, moment: Moment): Table {
     line: lineOf(view, moment.note, settled),
     button: buttonOf(view, rows),
   };
+}
+
+function rollOf({ id, state: { players, turn } }: View): string {
+  const filled = players.reduce((sum, { card }) => sum + filledIn(card), 0);
+  const saved = turn && players[turn.seat]?.savedRolls;
+  return [id, filled, turn?.rollsLeft, saved].join(' ');
 }
 
 function rowView(
@@ -136,13 +150,24 @@ function rowView(
   const blocked = offered !== null && points === null && !worth;
   const selected = worth !== null && row === selectedRow;
   const name = ROW_NAMES[row];
+  const extra = row === 'yahtzee' ? totals(card).extraYahtzeeBonus : 0;
   const says = () => {
-    if (points !== null) return `scored ${points}`;
+    if (points !== null) return `scored ${points}${extra > 0 ? `, plus ${extra}` : ''}`;
     if (blocked) return 'blocked by the joker rules';
     return worth ? `worth ${pointsOf(withExtra(worth))}${selected ? ', selected' : ''}` : 'empty';
   };
   const label = `${name}, ${says()}`;
-  return { row, name, label, points, worth, blocked, selected, canTap: canTap && points === null };
+  return {
+    row,
+    name,
+    label,
+    points,
+    extra,
+    worth,
+    blocked,
+    selected,
+    canTap: canTap && points === null,
+  };
 }
 
 function signOf(

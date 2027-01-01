@@ -7,6 +7,9 @@ declare global {
   }
 }
 
+/** The page for developers, which the built app does not contain. See playwright.config.ts. */
+export const DEV = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}/dev/game.html`;
+
 /**
  * Lets the test choose the dice and shortens the waits, in its own browser only. The app has no way
  * to do this. Dice come from calls for one random byte; ids ask for 16, and stay random.

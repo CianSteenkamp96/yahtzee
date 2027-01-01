@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Dice, Row } from '../../game/index.ts';
-import { ROWS } from '../../game/index.ts';
+import { nextRoll, play, ROWS, startGame } from '../../game/index.ts';
+import type { View } from '../../session/index.ts';
 import type { Moment, Table } from './table.ts';
 import { tableOf, whyBlocked } from './table.ts';
 import { dot, people, pip, player, viewOf } from './testing.ts';
@@ -59,6 +60,12 @@ describe('a joker', () => {
     const now = table({ dice: FIVES, players: [player(filled)] }, { selected: 'smallStraight' });
     expect(now.line).toBe('This Yahtzee is a joker');
     expect(now.button.label).toBe('Score 30');
+  });
+
+  test('the Yahtzee row tells how much the extra ones gave', () => {
+    const now = table({ players: [player({ yahtzee: 50, ones: 1 }, 2)] });
+    expect(row(now, 'yahtzee')?.label).toBe('Yahtzee, scored 50, plus 200');
+    expect(row(now, 'ones')?.label).toBe('Ones, scored 1');
   });
 
   test('blocks the other rows, and says why', () => {
@@ -234,4 +241,37 @@ test('a problem comes before everything else on the line', () => {
 test('with all five held it says how to roll again', () => {
   expect(table({ dice: DICE, held: ALL_HELD }).line).toBe('Let go of a die to roll again');
   expect(table({ dice: DICE, held: ALL_HELD, rollsLeft: 0 }).line).toBeNull();
+});
+
+describe('the text of a roll', () => {
+  const rollOf = (view: Partial<View>) => tableOf({ ...viewOf(), ...view }, QUIET).roll;
+
+  test('is another one for every roll of a whole game, and stays when dice are held', () => {
+    let state = startGame({ players: 2, withSavedRolls: true });
+    const seen: string[] = [rollOf({ state })];
+    const act = (action: Parameters<typeof play>[1]) => {
+      const result = play(state, action, () => 3);
+      if (!result.ok) throw new Error(result.reason);
+      state = result.state;
+    };
+    for (let turn = 0; state.turn; turn++) {
+      // In some turns no roll is saved, and in the next ones all saved rolls are used.
+      const rolls = turn % 6 < 4 ? 1 : 99;
+      for (let roll = 0; roll < rolls && nextRoll(state); roll++) {
+        act({ type: 'roll' });
+        seen.push(rollOf({ state }));
+        act({ type: 'hold', held: [true, false, true, false, false] });
+        expect(rollOf({ state })).toBe(seen.at(-1));
+      }
+      const row = ROWS.find((name) => state.players[turn % 2]?.card.rows[name] === null) as Row;
+      act({ type: 'score', row });
+    }
+    expect(seen.length).toBeGreaterThan(40);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  test('says nothing about the dice, and differs between games', () => {
+    expect(rollOf(viewOf({ dice: FIVES }))).toBe(rollOf(viewOf({ dice: DICE })));
+    expect(rollOf({ id: 'one' })).not.toBe(rollOf({ id: 'another' }));
+  });
 });

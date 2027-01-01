@@ -1,8 +1,9 @@
-import { REGULAR_ROLLS, ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
+import { ROWS, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
 import { Points } from '../game/points.tsx';
+import { Rolls } from '../game/rolls.tsx';
 import { LiveScorecards, PlayerName } from '../game/scorecards.tsx';
 import type { Table } from '../game/table.ts';
 import { bonusOf } from '../game/words.ts';
@@ -91,18 +92,17 @@ function Others({ table, onMenu }: Pick<LookProps, 'table' | 'onMenu'>) {
 function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
   const { card } = table.player;
   const bonus = bonusOf(card);
-  const extra = totals(card).extraYahtzeeBonus;
   const rows = table.rows.map((row) => (
     <button
       key={row.row}
       type="button"
       class={`studio-row ${row.selected ? 'studio-row-selected' : ''} ${row.blocked ? 'studio-row-blocked' : ''}`}
-      aria-label={row.row === 'yahtzee' && extra > 0 ? `${row.label}, plus ${extra}` : row.label}
+      aria-label={row.label}
       aria-disabled={!row.canTap}
       onClick={() => onRow(row)}
     >
       <span class="studio-row-name">{row.name}</span>
-      <Points row={row} extra={extra} />
+      <Points row={row} />
     </button>
   ));
   return (
@@ -123,7 +123,6 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
 }
 
 const PLACES = [0, 1, 2, 3, 4] as const;
-const ROLLS = Array.from({ length: REGULAR_ROLLS }, (_, index) => index);
 
 function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
   const { table, skin, moves, celebrating, onDie, onButton, onHurry, top } = props;
@@ -171,13 +170,8 @@ function BigButton({ table, onButton }: { table: Table; onButton: () => void }) 
     >
       <b>{button.label}</b>
       <span class="studio-rolls">
-        <span class="unseen">
-          , {rollsLeft} {rollsLeft === 1 ? 'roll' : 'rolls'} left
-        </span>
-        {ROLLS.map((dot) => (
-          <i key={dot} class={dot < rollsLeft ? '' : 'studio-roll-used'} />
-        ))}
-        {savedRolls !== null && <span class="studio-saved">{savedRolls} saved</span>}
+        <Rolls left={rollsLeft} />
+        {savedRolls !== null && <span>{savedRolls} saved</span>}
       </span>
     </button>
   );

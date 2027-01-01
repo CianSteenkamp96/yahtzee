@@ -83,7 +83,7 @@ export function LiveScorecards({
                 each === player ? (
                   <td key={each.seat} class="cards-marked">
                     <button type="button" aria-label={row.label} aria-disabled={!row.canTap}>
-                      <Points row={row} extra={extraOf(each)} />
+                      <Points row={row} />
                     </button>
                   </td>
                 ) : (

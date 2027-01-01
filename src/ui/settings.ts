@@ -1,5 +1,5 @@
 import type { DiceSkin } from './dice/index.ts';
-import type { StudioTheme, ThemeId } from './themes.ts';
+import type { LoungeTheme, ThemeId } from './themes.ts';
 import { THEMES } from './themes.ts';
 
 /** What someone likes. Issue #8 lets them choose, and keeps it. */
@@ -16,12 +16,14 @@ export const DEFAULT_SETTINGS: Settings = { theme: 'ember', dice: 'theme', oneTa
 export const skinOf = ({ theme, dice }: Settings): DiceSkin =>
   dice === 'theme' ? THEMES[theme].dice : dice;
 
-/** The colours of the theme for the style sheets. */
+const FONTS = { studio: '"Geist Variable"', lounge: '"Outfit Variable"' };
+
+/** The colours of the theme for the style sheets, and the font of its look. */
 export function coloursOf({ theme }: Settings): Record<string, string> {
-  const { floor, shadow, mark, paper, ink, softInk, line, worth, onWorth } = THEMES[
-    theme
-  ] as StudioTheme;
+  const colours = THEMES[theme];
+  const { floor, shadow, mark, paper, ink, softInk, line, worth, onWorth } = colours;
   return {
+    '--font': FONTS[colours.look],
     '--floor-top': floor[0],
     '--floor-end': floor[1],
     '--die-shadow': shadow,
@@ -32,5 +34,17 @@ export function coloursOf({ theme }: Settings): Record<string, string> {
     '--line': line,
     '--worth': worth,
     '--on-worth': onWorth,
+    ...(colours.look === 'lounge' && loungeColours(colours)),
   };
 }
+
+const loungeColours = ({ ground, rim, button, edge }: LoungeTheme) => ({
+  '--ground-light': ground[0],
+  '--ground-dark': ground[1],
+  '--rim-light': rim[0],
+  '--rim-dark': rim[1],
+  '--rim-end': rim[2],
+  '--button-top': button[0],
+  '--button-end': button[1],
+  '--edge': edge,
+});

@@ -1,8 +1,10 @@
 /**
  * A page for developers: the screens in states that are hard to reach. For example
- * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all.
+ * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `?real&theme=wine`
+ * is the app itself, with its own session and storage.
  */
 import '@fontsource-variable/geist';
+import '@fontsource-variable/outfit';
 import { render } from 'preact';
 import type { Action, Dice } from '../src/game/index.ts';
 import { play, ROWS } from '../src/game/index.ts';
@@ -15,10 +17,11 @@ import type {
   Step,
   View,
 } from '../src/session/index.ts';
+import { gamesOnThisDevice } from '../src/session/index.ts';
 import { App } from '../src/ui/app.tsx';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
-import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../src/ui/settings.ts';
 import { THEMES, type ThemeId } from '../src/ui/themes.ts';
 
 const FIVES: Dice = [5, 5, 5, 5, 5];
@@ -165,21 +168,32 @@ const List = () => (
   <ul>
     {Object.keys(CASES).map((name) => (
       <li key={name}>
-        {Object.entries(THEMES)
-          .filter(([, { look }]) => look === 'studio')
-          .map(([theme]) => (
-            <a key={theme} href={`?case=${name}&theme=${theme}`}>
-              {name} {theme},{' '}
-            </a>
-          ))}
+        {Object.keys(THEMES).map((theme) => (
+          <a key={theme} href={`?case=${name}&theme=${theme}`}>
+            {name} {theme},{' '}
+          </a>
+        ))}
       </li>
     ))}
   </ul>
 );
 
+/** Another `id` gives the dice other places in the tray. `name` is for everyone. */
+if (found && wanted.has('id')) Object.assign(found, { id: wanted.get('id') });
+if (found && wanted.has('name')) {
+  Object.assign(found, {
+    seats: found.seats.map((seat) => ({ ...seat, name: wanted.get('name') })),
+  });
+}
+const isGame = wanted.has('real') || found !== undefined || opens.length > 0;
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
 const settings = { ...DEFAULT_SETTINGS, theme, oneTap: wanted.has('oneTap') };
-render(
-  found || opens.length > 0 ? <App games={games} settings={settings} /> : <List />,
-  document.getElementById('app') as HTMLElement,
-);
+const real = wanted.has('real') ? gamesOnThisDevice() : games;
+const show = (changed: Partial<Settings>) =>
+  render(
+    isGame ? <App games={real} settings={{ ...settings, ...changed }} /> : <List />,
+    document.getElementById('app') as HTMLElement,
+  );
+show({});
+/** Changes a setting while the page is open. For tests. */
+Object.assign(window, { changeSettings: show });

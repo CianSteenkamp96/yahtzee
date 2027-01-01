@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Session, Setup } from '../../session/index.ts';
+import { Lounge } from '../lounge/lounge.tsx';
 import { PageButtons } from '../page.tsx';
 import type { Settings } from '../settings.ts';
 import { skinOf } from '../settings.ts';
 import { Studio } from '../studio/studio.tsx';
+import { THEMES } from '../themes.ts';
 import { End } from './end.tsx';
 import { Scorecards } from './scorecards.tsx';
 import { useGame } from './use-game.ts';
+
+const LOOKS = { studio: Studio, lounge: Lounge };
 
 type Props = {
   session: Session;
@@ -23,6 +27,7 @@ export function GameScreen({ session, settings, onReopen, onLeave, onAgain }: Pr
   const game = useGame(session, { oneTap: settings.oneTap, onReopen });
   const { view, table, said } = game;
   const [showsCards, setShowsCards] = useState(false);
+  const Look = LOOKS[THEMES[settings.theme].look];
   const isOver = view.state.turn === null && view.scoredBy === null;
   return (
     <>
@@ -38,7 +43,7 @@ export function GameScreen({ session, settings, onReopen, onLeave, onAgain }: Pr
           onNew={onLeave}
         />
       ) : (
-        <Studio
+        <Look
           table={table}
           skin={skinOf(settings)}
           moves={game.moves}
