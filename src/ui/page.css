@@ -105,8 +105,27 @@
   position: relative;
   flex: none;
   padding-top: env(safe-area-inset-top);
-  background: linear-gradient(var(--floor-top), var(--floor-end));
+  background: linear-gradient(var(--floor-top) env(safe-area-inset-top), var(--floor-end));
   color: var(--die-mark);
+}
+/* What scrolls never shows between the time, the battery and the buttons of the phone. */
+.menu-page:not(.start)::before,
+.menu-page:not(.start, :has(.menu-foot))::after {
+  content: "";
+  position: sticky;
+  z-index: 3;
+  flex: none;
+}
+.menu-page:not(.start)::before {
+  top: 0;
+  height: env(safe-area-inset-top);
+  margin-bottom: calc(-1 * env(safe-area-inset-top));
+  background: var(--floor-top);
+}
+.menu-page:not(.start, :has(.menu-foot))::after {
+  bottom: 0;
+  height: env(safe-area-inset-bottom);
+  background: var(--paper);
 }
 .menu-bar {
   display: flex;

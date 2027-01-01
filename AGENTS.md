@@ -53,10 +53,10 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
 | `public/` | Files that go online as they are: the icons, the manifest and the security headers. | |
-| `android/` | The Capacitor Android project. | |
+| `android/` | The Capacitor Android project, with the parts in Java. | |
 | `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
-| `scripts/` | Building, signing and putting a release online. Making the icon. Making the table for the hard bot, and the sounds of the dice. | |
-| `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser. Unit tests sit next to the code. | |
+| `scripts/` | Building, signing and putting a release online. Making the icon. Making the table for the hard bot, and the sounds of the dice. `android/` has the containers for the Android app. | |
+| `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser, `android/` an Android phone. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.
 
@@ -68,10 +68,18 @@ npm run check      # lint, types, unit tests and build
 npm run test:e2e   # browser tests; run `npm run build` first
 npm run format     # fix formatting
 npm run publish:web  # puts `main` online, on GitHub: docs/releasing.md
+
+npm run android            # builds the Android app and checks it. The first time it downloads 1 GB
+scripts/android/phone.sh   # starts an Android phone without a window. The first time it downloads 3 GB
+npm run test:android       # tests the app on that phone
+scripts/android/phone.sh stop
 ```
 
 **Never publish from a computer.** No `wrangler deploy` or `wrangler login`, and no key for Cloudflare outside GitHub. Only the
 workflow publishes, after the checks. The first time online needs the owner's yes.
+
+The Android commands need Docker, and the phone needs `/dev/kvm`. GitHub runs them for every pull request. Run them yourself after a change in
+`android/`, `src/platform/` or what depends on the height of the screen.
 
 Use Node 24. Other agents may be busy on this computer, also on other projects. Stop only what you started.
 

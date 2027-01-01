@@ -1,0 +1,60 @@
+package app.dice;
+
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
+
+/** The only screen: the web app, as large as the phone. */
+public class MainActivity extends BridgeActivity {
+
+    /** A page that crashes again this soon would do so for ever. */
+    private static final long SOON_MS = 30_000;
+    /** In percent. With larger text the card loses its points on a narrow phone, so for now we stop there. */
+    private static final int LARGEST_TEXT = 130;
+    private static long lastCrash = -SOON_MS;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ScreenPlugin.class);
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack();
+            }
+        });
+        // Without a WebView there is no bridge, and Capacitor says so on the screen.
+        if (bridge == null) return;
+        WebSettings page = bridge.getWebView().getSettings();
+        page.setTextZoom(Math.min(page.getTextZoom(), LARGEST_TEXT));
+        bridge.addWebViewListener(new WebViewListener() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                return startAgain();
+            }
+        });
+    }
+
+    /** The page keeps its own history, see decision 0010. On the start the app goes to the background. */
+    private void goBack() {
+        WebView page = bridge == null ? null : bridge.getWebView();
+        if (page != null && page.canGoBack()) page.goBack();
+        else moveTaskToBack(true);
+    }
+
+    /** Makes a new page after a crash of the old one. `false` lets Android close the app. */
+    private boolean startAgain() {
+        long now = SystemClock.elapsedRealtime();
+        boolean isAgain = now - lastCrash < SOON_MS;
+        lastCrash = now;
+        if (!isAgain) recreate();
+        return !isAgain;
+    }
+}

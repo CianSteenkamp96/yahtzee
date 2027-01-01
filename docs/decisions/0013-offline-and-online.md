@@ -20,7 +20,7 @@
 - **The web app does not go back by itself.** If it does not start, text in `index.html` says after 5 seconds that the games are still there, and to close and open the app. The browser looks for a repaired version without
   our code. Going back means publishing an older state again.
 - **An older version keeps what a newer one saved,** and says so. See [0007](0007-session.md).
-- **The Android app has none of this.** It has its own updates (#12), so nothing is registered when Capacitor says that it is the app. #12 leaves `sw.js` and `_headers` out.
+- **The Android app has none of this.** It has its own updates (#12), so nothing is registered when Capacitor says that it is the app. It leaves `sw.js` and `_headers` out ([0014](0014-android-app.md)).
 
 ## Keeping the games
 

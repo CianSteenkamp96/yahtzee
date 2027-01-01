@@ -1,0 +1,119 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+def root = rootDir.parentFile
+
+/** `2.1.3` is 2001003, so a later version always has a higher code. */
+static int codeOf(String version) {
+    def parts = version.tokenize('.')*.toInteger()
+    if (parts.size() != 3 || parts[1] > 999 || parts[2] > 999) throw new GradleException("Not a version: $version")
+    return parts[0] * 1000000 + parts[1] * 1000 + parts[2]
+}
+
+def version = new JsonSlurper().parse(new File(root, 'package.json')).version
+/** The name is in one place, see decision 0003. */
+def appName = (new File(root, 'src/ui/app-name.ts').text =~ /APP_NAME = '([^']+)'/)[0][1]
+
+android {
+    namespace = 'app.dice'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = appId
+        minSdk = 26
+        targetSdk = 37
+        versionCode = codeOf(version)
+        versionName = version
+        resValue 'string', 'app_name', appName
+    }
+    buildFeatures {
+        resValues = true
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+        /** The same app for the tests in an emulator: signed with a key made on the spot, and a test can look inside. */
+        trial {
+            initWith release
+            // So it can never take the place of the real app, or its games.
+            applicationIdSuffix = '.trial'
+            matchingFallbacks = ['release']
+            signingConfig = signingConfigs.debug
+        }
+    }
+    androidResources {
+        // The app is in English, and so is what comes with the libraries.
+        localeFilters = ['en']
+    }
+    dependenciesInfo {
+        // An encrypted list of libraries that only Google can read.
+        includeInApk = false
+    }
+}
+
+/** Puts the built web app and the settings of Capacitor in the app. */
+abstract class WebFiles extends DefaultTask {
+    @InputDirectory
+    abstract DirectoryProperty getDist()
+
+    @InputFile
+    abstract RegularFileProperty getConfig()
+
+    @Input
+    abstract Property<Boolean> getDebugging()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @TaskAction
+    void copy() {
+        files.sync {
+            from(dist) {
+                into 'public'
+                // What only a server or a browser uses.
+                exclude '_headers', 'sw.js', 'manifest.webmanifest', 'icon-*.png'
+            }
+            into output
+        }
+        // The app has no server to send this header, so the page says it. `frame-ancestors` works only in a header.
+        def headers = dist.file('_headers').get().asFile.text
+        def policy = (headers =~ /Content-Security-Policy: (.*); frame-ancestors 'none'/)[0][1]
+        def page = output.file('public/index.html').get().asFile
+        page.text = page.text.replaceFirst('<head>', "<head><meta http-equiv=\"Content-Security-Policy\" content=\"$policy\" />")
+        def settings = new JsonSlurper().parse(config.get().asFile)
+        settings.android.webContentsDebuggingEnabled = debugging.get()
+        settings.loggingBehavior = debugging.get() ? 'debug' : 'none'
+        output.file('capacitor.config.json').get().asFile.text = JsonOutput.toJson(settings)
+        // Our own plugins are registered in MainActivity.
+        output.file('capacitor.plugins.json').get().asFile.text = '[]'
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def webFiles = tasks.register("${variant.name}WebFiles", WebFiles) {
+            dist = new File(root, 'dist')
+            config = rootProject.file('capacitor.config.json')
+            debugging = variant.buildType != 'release'
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(webFiles) { it.output }
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.activity:activity:1.13.0'
+}
+
+/** So that `gradle.lockfile` says what the app ships. A test compares it with CREDITS.md. */
+configurations.configureEach {
+    if (name == 'releaseRuntimeClasspath') resolutionStrategy.activateDependencyLocking()
+}
