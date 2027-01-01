@@ -45,7 +45,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | Path | Contents | May import |
 |---|---|---|
 | `src/game/` | The rules as pure functions. Time and randomness are passed in. Others import only its `index.ts`. | nothing |
-| `src/bots/` | Choosing what to hold, when to stop and what to score. | `game` |
+| `src/bots/` | Choosing what to hold, when to stop and what to score. Others import only its `index.ts`. | `game` |
 | `src/protocol/` | Messages between app and server, and their checks. From step 2. | `game`, `bots` |
 | `src/session/` | A game on this device, or one in a room, behind one interface. | `game`, `bots`, `protocol` |
 | `src/server/` | The Cloudflare Worker and its rooms. From step 2. | `game`, `bots`, `protocol` |
@@ -54,7 +54,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
 | `android/` | The Capacitor Android project. | |
 | `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
-| `scripts/` | Building, signing and putting a release online. | |
+| `scripts/` | Building, signing and putting a release online. Making the table for the hard bot. | |
 | `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.

@@ -1,6 +1,7 @@
 /** The rules of docs/rules.md. Other folders import only this file. */
 export type { Choice, Scorecard } from './card.ts';
 export {
+  canHaveExtraYahtzee,
   choices,
   EXTRA_YAHTZEE_POINTS,
   scoreRow,

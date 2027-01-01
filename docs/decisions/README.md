@@ -9,4 +9,5 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0003](0003-name-and-sharing.md) | The name, and who it is for |
 | [0004](0004-looks.md) | Two looks, and themes as data |
 | [0005](0005-rules-engine.md) | The rules as one function on plain data |
+| [0006](0006-bots.md) | How the bots decide, and how strong they are |
 | [0008](0008-drawing-dice.md) | Dice drawn with CSS, and a throw that only shows the result |

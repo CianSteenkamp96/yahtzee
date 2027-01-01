@@ -22,6 +22,7 @@ Use these words in code, tests and on screen.
 | Select, confirm | The first tap on a row, and the button that makes it final. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
 | Stand-in | A bot that plays for someone who is away, online. |
+| Outlook | The points that the rest of the game still gives on average. Hard reads it from a table. `outlook`. |
 | Shared phone | A game in which people pass one device around. |
 | You | The one person whose statistics this device keeps. `you`. |
 | Look | How the game screen is laid out: Studio or Lounge. `look`. |

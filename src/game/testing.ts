@@ -1,4 +1,4 @@
-import type { Dice, GameState, Player, RollDie, Row, Scorecard } from './index.ts';
+import type { Dice, Die, GameState, Player, RollDie, Row, Scorecard } from './index.ts';
 import { play, ROWS, startGame } from './index.ts';
 
 /** Made-up cards, dice and games for tests. */
@@ -57,4 +57,21 @@ export function frozen<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
+}
+
+/** The same numbers every time, so that a failure can be repeated. */
+export function seeded(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+/** Dice for whole games. They fall the same way every time. */
+export function seededDie(seed: number): RollDie {
+  const random = seeded(seed);
+  return () => (Math.floor(random() * 6) + 1) as Die;
 }
