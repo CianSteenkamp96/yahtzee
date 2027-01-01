@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Dice, Row, Scorecard } from './index.ts';
-import { choices, ROWS, scoreRow, totals } from './index.ts';
+import { choices, isJoker, ROWS, scoreRow, totals } from './index.ts';
 import { cardWith, frozen, fullCardExcept } from './testing.ts';
 
 const pointsFor = (card: Scorecard, dice: Dice) =>
@@ -103,6 +103,14 @@ describe('which rows may be chosen', () => {
       ]);
     });
   });
+});
+
+test('a Yahtzee is a joker when the Yahtzee row is filled, with 50 or with 0', () => {
+  const fours: Dice = [4, 4, 4, 4, 4];
+  expect(isJoker(cardWith({ yahtzee: 50 }), fours)).toBe(true);
+  expect(isJoker(cardWith({ yahtzee: 0 }), fours)).toBe(true);
+  expect(isJoker(cardWith({}), fours)).toBe(false);
+  expect(isJoker(cardWith({ yahtzee: 50 }), [4, 4, 4, 4, 1])).toBe(false);
 });
 
 describe('scoring a row', () => {

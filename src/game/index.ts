@@ -4,6 +4,7 @@ export {
   canHaveExtraYahtzee,
   choices,
   EXTRA_YAHTZEE_POINTS,
+  isJoker,
   scoreRow,
   totals,
   UPPER_BONUS,
@@ -24,4 +25,4 @@ export { MAX_PLAYERS, nextRoll, play, REGULAR_ROLLS, startGame, winners } from '
 export type { ReadResult } from './read.ts';
 export { readGame } from './read.ts';
 export type { Dice, Die, Row } from './rows.ts';
-export { ROWS, UPPER_ROWS } from './rows.ts';
+export { isYahtzee, ROWS, UPPER_ROWS } from './rows.ts';
