@@ -25,9 +25,10 @@ held dice that visibly move, scores that are worth something standing out, and s
 **Where the app differs from Lounge's mock-ups, and why**
 
 - The tray is bigger, and five dice have room in it, as the owner asked. At 390 x 844 it is 358 px instead of 306.
-- The name of the player whose card shows stands in the corner of the tray, above the round.
+- The name of the player whose card shows stands in the corner of the tray, above the round. On a phone the round is only "8/13", because the name has the
+  place of the word, and the bigger tray leaves no room for both. From 600 px wide, and for a screen reader, it says "Round".
 - With four players or more, a pill has the name above the total. So six fit next to each other on a small phone.
 - What needs to be said stands on the lower rim, where no die comes. Before the first roll the tray says whose turn it is.
 - A row that you selected is light, with a line around it.
 - The light in the middle of Felt and Ocean is a little darker. Small text on it was too hard to read.
-- Names of rows are written in full from 1000 px wide.
+- Names of rows are written in full from 1000 px wide, when the screen is wider than high.

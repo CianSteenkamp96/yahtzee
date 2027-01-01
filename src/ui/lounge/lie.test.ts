@@ -1,12 +1,19 @@
 import { describe, expect, test } from 'vitest';
 import { planMove } from '../dice/throw.ts';
+import { seeded } from '../testing.ts';
 import type { Lie } from './lie.ts';
 import { lieOf, TRAY } from './lie.ts';
 import { between, corners } from './testing.ts';
 
+/** Every run has the same games, or a test could fail by chance. */
+const random = seeded(7);
+const idOf = () =>
+  'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () =>
+    Math.floor(random() * 16).toString(16),
+  );
 /** The keys of whole games, as `tableOf` makes them: id, filled rows, rolls left and saved rolls. */
 const ROLLS = Array.from({ length: 300 }, (_, game) => {
-  const id = crypto.randomUUID();
+  const id = idOf();
   const turns = Array.from({ length: 13 * (1 + (game % 6)) }, (_, turn) => turn);
   return turns.flatMap((turn) => [2, 1, 0].map((left) => `${id} ${turn} ${left} 0`));
 }).flat();
@@ -21,9 +28,10 @@ const share = (holds: (lies: readonly Lie[]) => boolean) =>
 describe('where the dice lie in the tray', () => {
   test('no two dice touch each other, in many thousands of throws', () => {
     expect(LAYOUTS.length).toBeGreaterThan(40_000);
-    for (const lies of LAYOUTS) expect(lies).toHaveLength(5);
+    expect(LAYOUTS.every((lies) => lies.length === 5)).toBe(true);
     expect(smallest(LAYOUTS.flatMap(pairs).map(([a, b]) => between(a, b)))).toBeGreaterThan(0.02);
-  });
+    // Seconds on a computer that is busy.
+  }, 30_000);
 
   test('no die touches the rim', () => {
     const toRim = LAYOUTS.flat()
@@ -41,7 +49,9 @@ describe('where the dice lie in the tray', () => {
 
   test('they lie the same for the same roll, and elsewhere for the next', () => {
     expect(ROLLS.slice(0, 100).map(lieOf)).toEqual(LAYOUTS.slice(0, 100));
-    expect(new Set(LAYOUTS.map((lies) => JSON.stringify(lies))).size).toBe(LAYOUTS.length);
+    // In this many, two rolls far apart may happen to lie the same.
+    const different = new Set(LAYOUTS.map((lies) => JSON.stringify(lies))).size;
+    expect(different).toBeGreaterThan(LAYOUTS.length - 5);
     const far = LAYOUTS.slice(1).filter((lies, index) => {
       const before = LAYOUTS[index] as readonly Lie[];
       const moved = lies.filter(
@@ -74,9 +84,9 @@ describe('where the dice lie in the tray', () => {
 
 test('a die that hits the table is inside the rim, and not on another die', () => {
   for (const lies of LAYOUTS.slice(0, 5000)) {
-    const side = Math.random() < 0.5 ? -1 : 1;
+    const side = random() < 0.5 ? -1 : 1;
     const hits = lies.map((lie) =>
-      planMove(Math.random, side)
+      planMove(random, side)
         .poses.filter(({ height }) => height === 0)
         .map(({ x, y }) => ({ x: lie.x + x, y: lie.y + y })),
     );

@@ -98,6 +98,31 @@ test.describe('the throw', () => {
     expect(new Set(poses).size).toBe(5);
   });
 
+  test('comes from one side for all dice, and from either side', async ({ page }) => {
+    await openStill(page);
+    for (const [random, side] of [
+      [0.2, -1],
+      [0.8, 1],
+    ] as const) {
+      // Only the first number chooses the side. If each die chose, the next ones would differ.
+      await page.evaluate((first) => {
+        let calls = 0;
+        Math.random = () => (calls++ ? (calls * 0.37) % 1 : first);
+      }, random);
+      await press(page, 'Roll 6');
+      await freeze(page, 0);
+      const sides = await page
+        .locator('.die-body')
+        .evaluateAll((bodies) =>
+          bodies
+            .slice(0, 10)
+            .map((body) => Math.sign(new DOMMatrix(getComputedStyle(body).transform).m41)),
+        );
+      expect(sides).toEqual(Array.from({ length: 10 }, () => side));
+      await press(page, 'Finish');
+    }
+  });
+
   test('lets taps through to what lies under a die in flight', async ({ page }) => {
     await openStill(page);
     await press(page, 'Roll 6');

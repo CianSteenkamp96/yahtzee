@@ -1,4 +1,4 @@
-import { ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
+import { ROWS, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
@@ -92,7 +92,6 @@ function Others({ table, onMenu }: Pick<LookProps, 'table' | 'onMenu'>) {
 function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
   const { card } = table.player;
   const bonus = bonusOf(card);
-  const extra = totals(card).extraYahtzeeBonus;
   const rows = table.rows.map((row) => (
     <button
       key={row.row}
@@ -103,7 +102,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
       onClick={() => onRow(row)}
     >
       <span class="studio-row-name">{row.name}</span>
-      <Points row={row} extra={extra} />
+      <Points row={row} />
     </button>
   ));
   return (

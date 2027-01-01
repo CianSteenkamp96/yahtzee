@@ -266,9 +266,26 @@ test('each problem in a game says what to do', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('This game went on in another tab.');
   await show(page, 'case=bot');
   await button(page, 'Faster').click();
-  await page.locator('.die').first().click({ force: true });
-  expect(await asked(page)).toEqual(['hurry', 'hurry']);
+  expect(await asked(page)).toEqual(['hurry']);
 });
+
+for (const [theme, font] of [
+  ['ember', 'Geist Variable'],
+  ['wine', 'Outfit Variable'],
+] as const) {
+  test(`${theme} has its font, a dot for each roll that is left, and dice that hurry a bot`, async ({
+    page,
+  }) => {
+    await show(page, `case=bot&theme=${theme}`);
+    await expect(page.getByRole('main')).toHaveCSS('font-family', new RegExp(`^"${font}"`));
+    const dots = await page
+      .locator('.rolls i')
+      .evaluateAll((all) => all.map((dot) => getComputedStyle(dot).opacity === '1'));
+    expect(dots).toEqual([true, true, false]);
+    await page.locator('.die').first().click({ force: true });
+    expect(await asked(page)).toEqual(['hurry']);
+  });
+}
 
 test('the start opens when there is no game, and says so when one cannot be opened', async ({
   page,
@@ -324,19 +341,21 @@ test('with less motion a Yahtzee has words but no paper, and no dice fly', async
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
-test('a Yahtzee is celebrated when it is rolled, and not when its game is opened', async ({
-  page,
-}) => {
-  await show(page, 'case=joker');
-  await page.waitForTimeout(200);
-  expect(await paper(page)).toBe(0);
-  await show(page, 'case=yahtzee-comes');
-  await button(page, /^Roll/).click();
-  await expect(line(page, 'Yahtzee!')).toHaveCount(0);
-  await expect(page.locator('.celebration i').first()).toBeAttached();
-  await expect(line(page, 'Yahtzee!')).toBeVisible();
-  await expect(page.locator('.celebration')).toHaveCount(0);
-});
+for (const theme of ['ember', 'wine']) {
+  test(`a Yahtzee is celebrated in ${theme} when it is rolled, and not when its game is opened`, async ({
+    page,
+  }) => {
+    await show(page, `case=joker&theme=${theme}`);
+    await page.waitForTimeout(200);
+    expect(await paper(page)).toBe(0);
+    await show(page, `case=yahtzee-comes&theme=${theme}`);
+    await button(page, /^Roll/).click();
+    await expect(line(page, 'Yahtzee!')).toHaveCount(0);
+    await expect(page.locator('.celebration i').first()).toBeAttached();
+    await expect(line(page, 'Yahtzee!')).toBeVisible();
+    await expect(page.locator('.celebration')).toHaveCount(0);
+  });
+}
 
 test('the dice of a bot that hurries do not fly, and nothing is celebrated', async ({ page }) => {
   await show(page, 'case=bot-starts');
@@ -385,20 +404,24 @@ test('two taps right after each other hold two dice', async ({ page }) => {
   expect((await asked(page)).at(-1)).toEqual({ type: 'hold', held });
 });
 
-test('all scorecards open from the menu and from the others, and close again', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await show(page, 'case=turn');
-  const cards = page.getByRole('dialog', { name: 'All scorecards' });
-  for (const opener of ['Menu', /^All scorecards/]) {
-    await page.getByRole('button', { name: opener }).click();
-    await page.keyboard.press('Escape');
-    await expect(cards).toHaveCount(0);
-    await page.getByRole('button', { name: opener }).click();
-    await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
-    await cards.getByRole('button', { name: 'Back to the game' }).click();
-    await expect(cards).toHaveCount(0);
-  }
-});
+for (const theme of ['ember', 'wine']) {
+  test(`all scorecards open from the menu and from the others in ${theme}, and close again`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await show(page, `case=turn&theme=${theme}`);
+    const cards = page.getByRole('dialog', { name: 'All scorecards' });
+    for (const opener of ['Menu', /^All scorecards/]) {
+      await page.getByRole('button', { name: opener }).click();
+      await page.keyboard.press('Escape');
+      await expect(cards).toHaveCount(0);
+      await page.getByRole('button', { name: opener }).click();
+      await expect(cards.getByRole('row', { name: 'Total' })).toContainText('96');
+      await cards.getByRole('button', { name: 'Back to the game' }).click();
+      await expect(cards).toHaveCount(0);
+    }
+  });
+}
 
 test('a table has at most six places, and at least one person', async ({ page }) => {
   await show(page, 'open=none');

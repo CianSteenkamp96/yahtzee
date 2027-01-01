@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lie } from '../../src/ui/lounge/lie.ts';
 import { TRAY } from '../../src/ui/lounge/lie.ts';
@@ -35,6 +35,9 @@ const roll = async (page: Page, ...dice: number[]) => {
   await expect(button(page, /worth/).first()).toBeVisible();
   await lieStill(page);
 };
+
+/** The colour behind a text or a button. */
+const ground = (of: Locator) => of.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 /** The tray and the dice as they are on the screen, in pixels. */
 const measure = (page: Page) =>
@@ -110,6 +113,76 @@ test('dice lie free in the tray, and no line covers them, on every screen', asyn
     expect(line?.top, `line at ${width} x ${height}`).toBeGreaterThan(radius - 0.5);
     expect(line?.bottom, `line at ${width} x ${height}`).toBeLessThanOrEqual(rail + 0.5);
   }
+});
+
+test('bars of the phone leave the dice large enough, and then the page scrolls', async ({
+  page,
+}) => {
+  const phone = await page.context().newCDPSession(page);
+  for (const [width, height, top, bottom] of [
+    [360, 640, 24, 48],
+    [360, 640, 40, 34],
+    [390, 760, 47, 34],
+    [390, 760, 59, 34],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+    await show(page, 'case=alone');
+    const where = `${width} x ${height} with ${top} and ${bottom}`;
+    await expect(page.getByRole('main'), where).toHaveCSS('padding-top', `${top + 8}px`);
+    const { radius, dice } = await measure(page);
+    expect(radius / TRAY, where).toBeGreaterThanOrEqual(44);
+    for (const { x, y, angle } of dice) {
+      const size = radius / TRAY;
+      for (const corner of corners({ x: x / size, y: y / size, angle })) {
+        expect(Math.hypot(...corner), where).toBeLessThan(TRAY - 0.08);
+      }
+    }
+  }
+});
+
+test('with larger letters the names of the rows stay in their tiles', async ({ page }) => {
+  await show(page, 'case=alone');
+  // An app on Android makes all letters larger when the phone asks for it, and nothing else.
+  const names = page.locator('.lounge-tile-name');
+  const over = await names.evaluateAll((all) => {
+    const sizes = all.map((name) => Number.parseFloat(getComputedStyle(name).fontSize));
+    for (const [index, name] of (all as HTMLElement[]).entries()) {
+      name.style.fontSize = `${1.3 * (sizes[index] ?? 0)}px`;
+    }
+    return all.map((name) => {
+      const tile = (name.parentElement as Element).getBoundingClientRect();
+      const { left, right } = name.getBoundingClientRect();
+      return Math.max(tile.left - left, right - tile.right);
+    });
+  });
+  expect(over).toHaveLength(14);
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
+});
+
+test('tiles and pills show what counts now', async ({ page }) => {
+  await show(page, 'case=alone');
+  const [good, none, scored] = await Promise.all(
+    [/^Fives, worth 15/, /^Yahtzee, worth 0/, /^Ones, scored 3/].map((name) =>
+      ground(page.getByRole('button', { name })),
+    ),
+  );
+  expect(good).not.toBe(none);
+  expect(none).toBe(scored);
+  await expect(page.getByText('39 / 63', { exact: true })).toBeVisible();
+
+  await show(page, 'case=joker');
+  await expect(page.getByRole('button', { name: /^Yahtzee, scored/ })).toHaveText('Yahtzee+20050');
+
+  await show(page, 'case=pass');
+  const pills = await page
+    .locator('.lounge-pill')
+    .evaluateAll((all) => all.map((pill) => getComputedStyle(pill).backgroundColor));
+  expect(pills).toHaveLength(6);
+  expect(pills.filter((colour) => colour !== pills[0])).toEqual([pills[1]]);
+  // The sign stands where the dice come.
+  await expect(page.locator('.lounge-sign')).toBeVisible();
+  for (const die of await page.locator('.die').all()) await expect(die).toBeHidden();
 });
 
 test('a held die goes to the rail and back, with the keyboard still on it', async ({ page }) => {
