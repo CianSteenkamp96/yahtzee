@@ -44,7 +44,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 
 | Path | Contents | May import |
 |---|---|---|
-| `src/game/` | The rules as pure functions. Time and randomness are passed in. | nothing |
+| `src/game/` | The rules as pure functions. Time and randomness are passed in. Others import only its `index.ts`. | nothing |
 | `src/bots/` | Choosing what to hold, when to stop and what to score. | `game` |
 | `src/protocol/` | Messages between app and server, and their checks. From step 2. | `game`, `bots` |
 | `src/session/` | A game on this device, or one in a room, behind one interface. | `game`, `bots`, `protocol` |

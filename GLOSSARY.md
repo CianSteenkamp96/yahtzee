@@ -10,6 +10,8 @@ Use these words in code, tests and on screen.
 | Regular rolls | The 3 rolls of every turn. `rollsLeft`. |
 | Saved rolls | Regular rolls that someone did not use in earlier turns, when that option is on. `savedRolls`. |
 | Round | One turn for every player. A game has 13. |
+| Seat | A player's place in the order of play. In code the first is 0. `seat`. |
+| Scorecard | The 13 score rows of one player, and their extra Yahtzees. `card`. |
 | Score row | One of the 13 places on the scorecard, such as Fives or Full house. `row`. |
 | Upper half, lower half | Ones to Sixes, and the other seven rows. |
 | Upper bonus | 35 points for 63 or more in the upper half. |
