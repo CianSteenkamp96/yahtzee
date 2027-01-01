@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
-import { type Ground, planRoll } from './roll.ts';
+import { type Ground, planLongThrow } from './roll.ts';
 import { type Hit, type Move, planMove, putDown, THROW_MS } from './throw.ts';
 
 export type Throw = {
@@ -33,7 +33,7 @@ export const pulseGap = (rollMs: number): number => (rollMs > THROW_MS ? 65 : 0)
 export const IN_A_ROW: Ground = {
   places: [-2, -1, 0, 1, 2].map((place) => ({ x: place * 1.2, y: 0, angle: 0 })),
   keepsHeld: true,
-  room: { left: -2.5, right: 2.5, top: -1.5, bottom: 1.5 },
+  edge: { left: -2.5, right: 2.5, top: -1.5, bottom: 1.5 },
 };
 
 /** Makes up a throw of `rollMs`, or puts the dice down when the device asks for less motion. */
@@ -41,15 +41,16 @@ export function throwDice(
   thrown: readonly boolean[],
   rollMs: number,
   ground: () => Ground = () => IN_A_ROW,
+  random: () => number = Math.random,
 ): Pick<Throw, 'moves' | 'hits'> {
   if (lessMotion().matches) {
-    return { moves: STILL, hits: putDown(Math.random, thrown.filter(Boolean).length) };
+    return { moves: STILL, hits: putDown(random, thrown.filter(Boolean).length) };
   }
-  const side = Math.random() < 0.5 ? -1 : 1;
+  const side = random() < 0.5 ? -1 : 1;
   const moves =
     rollMs > THROW_MS
-      ? planRoll(ground(), thrown, rollMs, Math.random)
-      : thrown.map((isThrown) => (isThrown ? planMove(Math.random, side) : null));
+      ? planLongThrow(ground(), thrown, rollMs, random)
+      : thrown.map((isThrown) => (isThrown ? planMove(random, side) : null));
   return { moves, hits: moves.flatMap((move) => move?.hits ?? []) };
 }
 

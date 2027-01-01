@@ -10,7 +10,7 @@ export type Ground = {
   /** If held dice stay in their places, so that the others bounce off them. */
   readonly keepsHeld: boolean;
   /** How far from the middle of the ground the middle of a die may go. */
-  readonly room:
+  readonly edge:
     | { readonly radius: number }
     | {
         readonly left: number;
@@ -31,9 +31,7 @@ const TRIES = 8;
 const RATTLE = { ms: 45, height: 0.03 };
 /** Before the end of a throw the last die lies still, so that its last knock can be heard. */
 const QUIET = 105;
-/** A bump so shortly before a die lies still looks odd. It counts as if dice came this much closer. */
-const LAST_TURN = { ms: 100, costs: 0.15 };
-/** Two bumps of one die that are closer together sound as one. */
+/** Dice that stay close bump again and again. Within this time that sounds as one. */
 const ONE_BUMP = 90;
 /** How fast dice fly in, in die sizes a second. */
 const FLIGHT = 4.2;
@@ -66,7 +64,7 @@ function after(a: Rotation, b: Rotation): Rotation {
 }
 
 /** Around an axis of length 1 that lies on the table. */
-function roll(x: number, y: number, angle: number): Rotation {
+function tip(x: number, y: number, angle: number): Rotation {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const rest = 1 - cos;
   return [
@@ -121,17 +119,17 @@ type Rolling = {
   bumps: Hit[];
 };
 
-/** Each side on which this is outside the room: how far, and the way back in. In a corner that is two. */
-function outside(room: Ground['room'], x: number, y: number) {
-  if ('radius' in room) {
+/** Each side on which this is over the edge: how far, and the way back in. In a corner that is two. */
+function outside(edge: Ground['edge'], x: number, y: number) {
+  if ('radius' in edge) {
     const far = Math.hypot(x, y);
-    return far > room.radius ? [{ by: far - room.radius, x: -x / far, y: -y / far }] : [];
+    return far > edge.radius ? [{ by: far - edge.radius, x: -x / far, y: -y / far }] : [];
   }
   return [
-    { by: room.left - x, x: 1, y: 0 },
-    { by: x - room.right, x: -1, y: 0 },
-    { by: room.top - y, x: 0, y: 1 },
-    { by: y - room.bottom, x: 0, y: -1 },
+    { by: edge.left - x, x: 1, y: 0 },
+    { by: x - edge.right, x: -1, y: 0 },
+    { by: edge.top - y, x: 0, y: 1 },
+    { by: y - edge.bottom, x: 0, y: -1 },
   ].filter(({ by }) => by > 0);
 }
 
@@ -152,7 +150,7 @@ function apartOn({ places }: Ground): number {
  * the table, dice that meet and dice that reach the edge bounce back, so none lands on another one.
  * They may cross only while they fly in. `random` only makes throws look different.
  */
-export function planRoll(
+export function planLongThrow(
   ground: Ground,
   thrown: readonly boolean[],
   ms: number,
@@ -160,15 +158,15 @@ export function planRoll(
 ): (Move | null)[] {
   const apart = apartOn(ground);
   let best = attempt(ground, thrown, ms, apart, random);
-  for (let tries = 1; tries < TRIES && best.room < apart - SLACK; tries++) {
+  for (let tries = 1; tries < TRIES && best.clearance < apart - SLACK; tries++) {
     const next = attempt(ground, thrown, ms, apart, random);
-    if (next.room > best.room) best = next;
+    if (next.clearance > best.clearance) best = next;
   }
   return best.dice.map((die) => die && moveOf(die));
 }
 
 function attempt(
-  { places, keepsHeld, room }: Ground,
+  { places, keepsHeld, edge }: Ground,
   thrown: readonly boolean[],
   ms: number,
   apart: number,
@@ -216,12 +214,10 @@ function attempt(
   /** How close two dice ever come. */
   let closest = Number.POSITIVE_INFINITY;
   let farthest = 0;
-  let isLate = false;
   const isDown = (die: Rolling, at: number) => at >= die.first;
   const moves = (die: Rolling, at: number) => isDown(die, at) && at <= die.end;
 
   function bump(die: Rolling, at: number, force: number) {
-    if (die.end - at < LAST_TURN.ms) isLate = true;
     if (force > 0.1 && Math.abs(die.bumpedAt - at) > ONE_BUMP) die.bumps.push({ at, force });
     die.bumpedAt = at;
   }
@@ -255,12 +251,12 @@ function attempt(
     for (const die of dice) if (die && at <= die.end) stepBack(die, at, shape, heading);
     dice.forEach((die, index) => {
       if (!die || !moves(die, at)) return;
-      for (const edge of outside(room, die.x, die.y)) {
-        const speed = die.toX * edge.x + die.toY * edge.y;
-        farthest = Math.max(farthest, edge.by);
+      for (const side of outside(edge, die.x, die.y)) {
+        const speed = die.toX * side.x + die.toY * side.y;
+        farthest = Math.max(farthest, side.by);
         // Time goes backwards, so a die that goes inwards came from further outside.
         if (speed <= 0) continue;
-        turnBy(die, -2 * speed * edge.x, -2 * speed * edge.y);
+        turnBy(die, -2 * speed * side.x, -2 * speed * side.y);
         bump(die, at, speed / 2);
       }
       places.forEach((place, second) => {
@@ -274,7 +270,7 @@ function attempt(
       });
     });
   }
-  return { dice, room: closest - farthest - (isLate ? LAST_TURN.costs : 0) };
+  return { dice, clearance: closest - farthest };
 }
 
 /** Writes down where a die is, and goes one tick back in time. */
@@ -306,7 +302,7 @@ function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading
     Math.sin((die.place.angle * Math.PI) / 180),
   ];
   const [axisX, axisY] = [-die.toY, die.toX];
-  const back = roll(
+  const back = tip(
     cos * axisX + sin * axisY,
     cos * axisY - sin * axisX,
     (-way * Math.PI) / 2 / die.quarter,

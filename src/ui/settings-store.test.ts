@@ -20,7 +20,7 @@ const CHOSEN = {
   dice: { colour: 'blue', material: 'glass' },
   oneTap: true,
   sound: 'felt',
-  roll: 'long',
+  rollLength: 'long',
   vibrate: false,
   shake: true,
 } as const;
@@ -66,8 +66,11 @@ describe('one field that is unknown does not take the others with it:', () => {
 
   test.each(['slow', 'toString', '', 2500, null])(
     'dice that roll %s take the usual time',
-    (roll) => {
-      expect(readFrom({ ...CHOSEN, roll })).toEqual({ ...CHOSEN, roll: DEFAULT_SETTINGS.roll });
+    (rollLength) => {
+      expect(readFrom({ ...CHOSEN, rollLength })).toEqual({
+        ...CHOSEN,
+        rollLength: DEFAULT_SETTINGS.rollLength,
+      });
     },
   );
 
@@ -84,7 +87,7 @@ test('settings from before there were sounds keep what they say, and get the res
   expect(readFrom(older)).toEqual({ ...DEFAULT_SETTINGS, theme: 'night', oneTap: true });
   expect(DEFAULT_SETTINGS).toMatchObject({
     sound: 'wood',
-    roll: 'longer',
+    rollLength: 'longer',
     vibrate: true,
     shake: false,
   });
@@ -94,8 +97,8 @@ test('the time that dice roll stays when something else changes', () => {
   const { settings } = device(JSON.stringify(CHOSEN));
   settings.keep({ sound: 'glass' });
   expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass' });
-  settings.keep({ roll: 'short' });
-  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass', roll: 'short' });
+  settings.keep({ rollLength: 'short' });
+  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass', rollLength: 'short' });
 });
 
 test('a theme of a look that this version does not have gives the first theme', () => {

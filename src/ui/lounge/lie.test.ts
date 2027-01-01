@@ -83,8 +83,8 @@ describe('where the dice lie in the tray', () => {
 });
 
 test('dice that roll longer turn back before they touch the rim', () => {
-  const { places, room } = loungeGround({ roll: 'game 1' });
-  const radius = 'radius' in room ? room.radius : 0;
+  const { places, edge } = loungeGround({ roll: 'game 1' });
+  const radius = 'radius' in edge ? edge.radius : 0;
   // To the corner of a die, with the little that it may go too far.
   expect(radius + Math.SQRT1_2).toBeLessThan(TRAY);
   expect(radius).toBeGreaterThan(1.5);

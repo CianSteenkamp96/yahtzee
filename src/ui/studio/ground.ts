@@ -34,7 +34,7 @@ export function studioGround({ dice }: { dice: HTMLElement }): Ground {
   return {
     places,
     keepsHeld: true,
-    room: {
+    edge: {
       left: -aside,
       right: aside,
       top: -Math.max(LEAST.above, up),

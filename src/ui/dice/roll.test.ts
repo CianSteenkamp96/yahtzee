@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { pulsesOf } from '../../platform/vibration.ts';
 import { lieOf, loungeGround } from '../lounge/lie.ts';
 import { seeded } from '../testing.ts';
-import { type Ground, planRoll } from './roll.ts';
+import { type Ground, planLongThrow } from './roll.ts';
 import type { Move, Pose } from './throw.ts';
 import { IN_A_ROW, pulseGap, ROLL_MS } from './use-throw.ts';
 
@@ -17,7 +17,7 @@ const TWO_ROWS: Ground = {
     [0.62, 0.66],
   ].map(([x = 0, y = 0]) => ({ x, y, angle: 0 })),
   keepsHeld: true,
-  room: { left: -1.9, right: 1.9, top: -1.1, bottom: 1.1 },
+  edge: { left: -1.9, right: 1.9, top: -1.1, bottom: 1.1 },
 };
 const thrownWith = (held: readonly number[]) => [0, 1, 2, 3, 4].map((die) => !held.includes(die));
 const GROUNDS = {
@@ -32,7 +32,7 @@ const throwsOn = (name: keyof typeof GROUNDS, held: keyof typeof HELD, ms: numbe
   Array.from({ length: 60 }, (_, roll) => {
     const thrown = thrownWith(HELD[held]);
     const ground = GROUNDS[name](roll);
-    return { ground, thrown, moves: planRoll(ground, thrown, ms, seeded(roll * 7919)) };
+    return { ground, thrown, moves: planLongThrow(ground, thrown, ms, seeded(roll * 7919)) };
   });
 
 /** Where a die is at a moment, as the browser draws it between two poses. */
@@ -88,7 +88,7 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
       test('no die rolls over another, over a held one or over the edge', () => {
         let tight = 0;
         for (const { ground, moves } of all) {
-          const { places, keepsHeld, room } = ground;
+          const { places, keepsHeld, edge } = ground;
           const lying = places.flatMap((a, index) =>
             places.slice(index + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
           );
@@ -107,13 +107,13 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
                 if (other)
                   closest = Math.min(closest, Math.hypot(die.x - other.x, die.y - other.y));
               }
-              if ('radius' in room) {
-                expect(Math.hypot(die.x, die.y)).toBeLessThan(room.radius + 0.2);
+              if ('radius' in edge) {
+                expect(Math.hypot(die.x, die.y)).toBeLessThan(edge.radius + 0.2);
               } else {
-                expect(die.x).toBeGreaterThan(room.left - 0.2);
-                expect(die.x).toBeLessThan(room.right + 0.2);
-                expect(die.y).toBeGreaterThan(room.top - 0.2);
-                expect(die.y).toBeLessThan(room.bottom + 0.2);
+                expect(die.x).toBeGreaterThan(edge.left - 0.2);
+                expect(die.x).toBeLessThan(edge.right + 0.2);
+                expect(die.y).toBeGreaterThan(edge.top - 0.2);
+                expect(die.y).toBeLessThan(edge.bottom + 0.2);
               }
             }
           }
@@ -179,6 +179,13 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
       expect(buzzing).toBeLessThan(ms / 6);
     }
   });
+});
+
+test.each(Object.values(LENGTHS))('in %i ms a die between held ones does not rattle', (ms) => {
+  const moves = throwsOn('one row', 'some', ms).flatMap(({ moves }) => moves.filter(Boolean));
+  const hits = moves.reduce((sum, move) => sum + (move?.hits.length ?? 0), 0);
+  // It bumps into them again and again, and that sounds as one.
+  expect(hits / moves.length).toBeLessThan(ms / 100);
 });
 
 test('throws come from both sides, and no two are the same', () => {

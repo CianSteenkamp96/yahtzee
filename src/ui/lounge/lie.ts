@@ -18,7 +18,7 @@ const JUMPS = 200;
 export const loungeGround = ({ roll }: { roll: string }): Ground => ({
   places: lieOf(roll),
   keepsHeld: false,
-  room: { radius: ROOM },
+  edge: { radius: ROOM },
 });
 
 /** Random numbers that are always the same for the same text. Only for how things look. */

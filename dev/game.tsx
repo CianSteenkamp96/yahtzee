@@ -255,7 +255,8 @@ const settings = {
   theme,
   oneTap: wanted.has('oneTap'),
   shake: wanted.has('shake'),
-  roll: ROLL_LENGTHS.find((name) => name === wanted.get('roll')) ?? DEFAULT_SETTINGS.roll,
+  rollLength:
+    ROLL_LENGTHS.find((name) => name === wanted.get('roll')) ?? DEFAULT_SETTINGS.rollLength,
 };
 const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');
 if (page !== 'start' && history.state === null) {

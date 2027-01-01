@@ -13,7 +13,7 @@ export type Settings = {
   /** What a throw sounds like. */
   readonly sound: Sound;
   /** How long the dice roll when a person throws. Bots always take the short time. */
-  readonly roll: RollLength;
+  readonly rollLength: RollLength;
   /** For a throw of a person. Also kept on a device that cannot do it, as is `shake`. */
   readonly vibrate: boolean;
   /** Shaking the phone rolls. */
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dice: 'theme',
   oneTap: false,
   sound: 'wood',
-  roll: 'longer',
+  rollLength: 'longer',
   vibrate: true,
   shake: false,
 };

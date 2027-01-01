@@ -57,7 +57,7 @@ export function GameScreen(props: Props) {
     feel: useFeel(props.speaker, settings.vibrate),
     shake: props.canShake,
     isCovered: dialog !== null,
-    rollLength: settings.roll,
+    rollLength: settings.rollLength,
     groundOf: (roll) => (diceRef.current ? groundOf({ roll, dice: diceRef.current }) : IN_A_ROW),
   });
   const { view, table, said } = game;

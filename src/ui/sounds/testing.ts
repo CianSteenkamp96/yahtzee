@@ -1,22 +1,21 @@
 /** Throws and what they sound like, without a browser. */
-import { planRoll } from '../dice/roll.ts';
-import { type Hit, planMove, THROW_MS } from '../dice/throw.ts';
-import { IN_A_ROW } from '../dice/use-throw.ts';
+import { vi } from 'vitest';
+import { type Hit, THROW_MS, throwDice } from '../dice/index.ts';
 import type { Knock } from './plan.ts';
 import { KNOCK_MS, RATE } from './sets.ts';
 
-/** What a throw of so many dice gives to hear, as `throwDice` makes it. */
+/** What a throw of so many dice gives to hear in a game. */
 export function hitsOfDice(
   dice: number,
   random: () => number = Math.random,
   rollMs: number = THROW_MS,
-): Hit[] {
+): readonly Hit[] {
   const thrown = [0, 1, 2, 3, 4].map((die) => die < dice);
-  const moves =
-    rollMs > THROW_MS
-      ? planRoll(IN_A_ROW, thrown, rollMs, random)
-      : thrown.map((isThrown) => (isThrown ? planMove(random, 1) : null));
-  return moves.flatMap((move) => move?.hits ?? []);
+  // A device that does not ask for less motion.
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const { hits } = throwDice(thrown, rollMs, undefined, random);
+  vi.unstubAllGlobals();
+  return hits;
 }
 
 /** What the speaker gets. */

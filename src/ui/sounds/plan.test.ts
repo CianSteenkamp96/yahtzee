@@ -18,9 +18,9 @@ const samples = (set: SoundSet) => {
   return samplesOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 };
 const LENGTHS = Object.values(ROLL_MS);
-function planned(set: SoundSet, count: number, rollMs: number = THROW_MS) {
+function planned(set: SoundSet, count: number, rollMs: number = THROW_MS, throws = 60) {
   const random = seeded(1);
-  return Array.from({ length: rollMs > THROW_MS ? 60 : 200 }, () =>
+  return Array.from({ length: throws }, () =>
     planKnocks(hitsOfDice(count, random, rollMs), set, random),
   );
 }
@@ -61,17 +61,19 @@ describe.each(SETS)('a throw on %s', (set) => {
 
   test('is never too loud for the speaker, and with more dice louder', () => {
     const sound = samples(set);
-    const loudest = (count: number, rollMs: number) =>
-      planned(set, count, rollMs).map((knocks) =>
-        mix(knocks, sound, rollMs).reduce((top, each) => Math.max(top, Math.abs(each)), 0),
-      );
+    // Few, because every sample is worked out. Above 1 the speaker would cut it off.
+    const sums = (count: number, rollMs: number) =>
+      planned(set, count, rollMs, 10).map((knocks) => mix(knocks, sound, rollMs));
     for (const rollMs of LENGTHS) {
-      expect(Math.max(...loudest(5, rollMs))).toBeLessThanOrEqual(1);
+      for (const each of sums(5, rollMs)) {
+        expect(each.reduce((top, now) => Math.max(top, Math.abs(now)), 0)).toBeLessThanOrEqual(1);
+      }
     }
     const power = (count: number) =>
-      planned(set, count)
-        .flatMap((knocks) => [...mix(knocks, sound)])
-        .reduce((sum, each) => sum + each ** 2, 0);
+      sums(count, THROW_MS).reduce(
+        (sum, each) => each.reduce((total, now) => total + now ** 2, sum),
+        0,
+      );
     expect(power(5)).toBeGreaterThan(power(1) * 2);
   });
 

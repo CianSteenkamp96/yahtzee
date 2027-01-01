@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { ROLL_LENGTHS, ROLL_MS } from '../../src/ui/dice/use-throw.ts';
+import { loungeGround } from '../../src/ui/lounge/lie.ts';
 import { button, DEV, startWith } from './known-dice.ts';
 
 // How long the dice roll. Nothing here makes the waits shorter, as the other tests do.
 
+const { edge } = loungeGround({ roll: 'any' });
+const trayEdge = 'radius' in edge ? edge.radius : 0;
 const LOOKS = { studio: 'ember', lounge: 'wine' } as const;
-/** In die sizes, as the looks have it. */
-const TRAY_ROOM = 1.79;
 
 const THROWS = [
   ...ROLL_LENGTHS.map((roll) => ({ roll, slow: 0, name: roll })),
@@ -19,7 +20,7 @@ for (const { roll, slow, name } of THROWS) {
     test.skip(project.name !== 'phone', 'The same on a laptop');
     await page.addInitScript(
       ([chosen, slow]) => {
-        localStorage.setItem('settings', JSON.stringify({ roll: chosen }));
+        localStorage.setItem('settings', JSON.stringify({ rollLength: chosen }));
         Object.assign(window, { ends: [] });
         let wasAsked = false;
         const { random } = Math;
@@ -140,7 +141,7 @@ for (const [look, theme] of Object.entries(LOOKS)) {
           const held = five.filter(({ isHeld }) => isHeld);
           expect(dice).toHaveLength(count);
           for (const [index, { x, y, aside }] of dice.entries()) {
-            if (look === 'lounge') expect(Math.hypot(x, y)).toBeLessThan(TRAY_ROOM + 0.35);
+            if (look === 'lounge') expect(Math.hypot(x, y)).toBeLessThan(trayEdge + 0.35);
             else {
               expect(Math.abs(x)).toBeLessThan(aside - 0.4);
               // In Lounge they are on the rail.
@@ -160,6 +161,24 @@ for (const [look, theme] of Object.entries(LOOKS)) {
     });
   }
 }
+
+test('on a low phone dice in Studio can pass each other, more over the button than behind the card', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(`${DEV}?case=turn`);
+  await expect(page.getByRole('button', { name: /^Die 5/ })).toBeVisible();
+  const { above, below } = await page.evaluate(async () => {
+    const path = '/src/ui/studio/ground.ts';
+    const { studioGround } = (await import(path)) as typeof import('../../src/ui/studio/ground.ts');
+    const dice = document.querySelector('.studio-dice') as HTMLElement;
+    const { edge } = studioGround({ dice });
+    return 'top' in edge ? { above: -edge.top, below: edge.bottom } : { above: 0, below: 0 };
+  });
+  // So far apart dice that meet stay. See `APART` in `roll.ts`.
+  expect(above + below).toBeGreaterThan(1.35);
+  expect(below).toBeGreaterThan(above);
+});
 
 test('a saved roll rolls for as long as was chosen too', async ({ page }) => {
   await page.goto(`${DEV}?case=saved&roll=long`);

@@ -18,6 +18,7 @@ import './settings-page.css';
 import { SOUND_NAMES, SOUNDS, type Speaker } from './sounds/index.ts';
 import type { ThemeId } from './themes.ts';
 import { LOOK_NAMES, THEME_IDS, THEMES } from './themes.ts';
+import { useMedia } from './use-media.ts';
 import type { Shaking } from './use-shaking.ts';
 
 type Props = {
@@ -40,6 +41,7 @@ export function SettingsPage(props: Props) {
   const { settings, speaker, shaking, onChange, onBack, onAbout } = props;
   const [isKept, setIsKept] = useState(true);
   const change = (next: Partial<Settings>) => setIsKept(onChange(next));
+  const lessMotion = useMedia('(prefers-reduced-motion: reduce)');
   const stop = () => {
     speaker.stop();
     stopVibrating();
@@ -47,9 +49,14 @@ export function SettingsPage(props: Props) {
   // A plain effect would stop only after the next page is drawn.
   useLayoutEffect(() => stop, []);
   /** Lets someone hear and feel a throw of five dice as it is in a game with this choice. */
-  function play({ roll = settings.roll, sound = settings.sound, heard = true, felt = false }) {
+  function play({
+    rollLength = settings.rollLength,
+    sound = settings.sound,
+    heard = true,
+    felt = false,
+  }) {
     stop();
-    const rollMs = rollMsOf(roll);
+    const rollMs = rollMsOf(rollLength);
     const { hits } = throwDice(
       SOME_DICE.map(() => true),
       rollMs,
@@ -57,6 +64,11 @@ export function SettingsPage(props: Props) {
     if (heard) speaker.hear(sound, hits);
     if (felt) vibrate(hits, pulseGap(rollMs));
   }
+  const isSilent = settings.sound === 'none' && !(settings.vibrate && canVibrate());
+  /** Why someone does not notice a throw that they choose here. */
+  const lengthHint = lessMotion
+    ? 'Your device asks for less motion, so every throw is short.'
+    : isSilent && 'There is no sound or vibration, so you only see this in a game.';
   const skin = skinOf(settings);
   const follows = settings.dice === 'theme';
   const look = `${capital(skin.colour)} and ${skin.material}`;
@@ -148,23 +160,28 @@ export function SettingsPage(props: Props) {
           ))}
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset aria-describedby={lengthHint ? 'length-hint' : undefined}>
         <legend>How long the dice roll</legend>
         <div class="sounds">
-          {ROLL_LENGTHS.map((roll) => (
+          {ROLL_LENGTHS.map((rollLength) => (
             <Choice
-              key={roll}
+              key={rollLength}
               group="roll"
               class="sound"
-              label={capital(roll)}
-              checked={roll === settings.roll}
-              onTap={() => play({ roll, felt: settings.vibrate })}
-              onChoose={() => change({ roll })}
+              label={capital(rollLength)}
+              checked={rollLength === settings.rollLength}
+              onTap={() => play({ rollLength, felt: settings.vibrate })}
+              onChoose={() => change({ rollLength })}
             >
-              {capital(roll)}
+              {capital(rollLength)}
             </Choice>
           ))}
         </div>
+        {lengthHint && (
+          <p class="settings-hint" id="length-hint">
+            {lengthHint}
+          </p>
+        )}
       </fieldset>
       {(canVibrate() || shaking.can) && (
         <fieldset>

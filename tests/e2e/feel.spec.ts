@@ -59,7 +59,7 @@ const choose = (page: Page, settings: object) =>
   page.addInitScript((chosen) => {
     if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify(chosen));
   }, settings);
-const SHORT = { roll: 'short' };
+const SHORT = { rollLength: 'short' };
 /** Since the last look. */
 const felt = (page: Page) =>
   page.evaluate(() => {
@@ -290,6 +290,28 @@ test('choosing how long the dice roll plays such a throw, and it is kept', async
   expect((await felt(page)).pulses).toEqual([]);
   await vibrates.click();
   expect((await felt(page)).pulses[0]?.length).toBeGreaterThan(20);
+});
+
+test('the settings say why a length that someone chooses is not noticed', async ({ page }, {
+  project,
+}) => {
+  const lengths = page.getByRole('group', { name: 'How long the dice roll' });
+  const less = 'Your device asks for less motion, so every throw is short.';
+  const silent = 'There is no sound or vibration, so you only see this in a game.';
+  await open(page, 'case=turn&page=settings');
+  await expect(lengths).toHaveAccessibleDescription('');
+  await page.getByRole('radio', { name: 'None' }).click();
+  if (project.name === 'phone') {
+    // It can still be felt.
+    await expect(lengths).toHaveAccessibleDescription('');
+    await page.getByRole('checkbox', { name: /^Vibrate/ }).click();
+  }
+  await expect(lengths).toHaveAccessibleDescription(silent);
+  await expect(page.getByText(silent)).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(lengths).toHaveAccessibleDescription(less);
+  await page.getByRole('radio', { name: 'Wood' }).and(page.locator('[name=sound]')).click();
+  await expect(page.getByText(less)).toBeVisible();
 });
 
 test('a new choice and leaving the settings stop what is still playing', async ({ page }, {
