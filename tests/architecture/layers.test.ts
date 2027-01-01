@@ -35,11 +35,12 @@ const isOpen = (target: string, isTest: boolean) =>
 /** What in a file breaks the table. */
 function problems(file: string, text: string): string[] {
   const folder = file.split('/')[0] ?? '';
-  const isTest = file.includes('.test.');
+  const isTest = file.includes('.test.') || file.endsWith('/testing.ts');
   const wrong = importsOf(text).filter((path) => {
     if (path.startsWith('.')) {
       const target = relative(SRC, resolve(SRC, file, '..', path));
       const targetFolder = target.split('/')[0] ?? '';
+      if (!isTest && target.endsWith('/testing.ts')) return true;
       if (targetFolder === folder) return false;
       return !(MAY_IMPORT[folder] ?? []).includes(targetFolder) || !isOpen(target, isTest);
     }
@@ -49,6 +50,12 @@ function problems(file: string, text: string): string[] {
     if (path.startsWith('preact')) return folder !== 'ui';
     return PURE.includes(folder);
   });
+  // A bot never gets hold of a roll, not even to try one out. `*` would hide it.
+  const usesRolls = /\*|\b(?:play|fairDie|RollDie)\b/;
+  const fromGame = text.match(/^\s*import[^;]*from '[^']*game\/index\.ts'/gm) ?? [];
+  if (folder === 'bots' && !isTest && fromGame.some((line) => usesRolls.test(line))) {
+    wrong.push('can roll');
+  }
   const impure = /\bMath\.random\b|\bcrypto\.|\bDate\.now\b|\bnew Date\(\)|\bperformance\.now\b/;
   if (PURE.includes(folder) && !isTest && impure.test(text)) wrong.push('rolls or tells the time');
   return wrong;
@@ -79,6 +86,19 @@ describe('layers', () => {
     expect(problems('bots/a.test.ts', text)).toEqual(['../game/card.ts']);
     expect(problems('bots/a.ts', "import '../game';")).toEqual(['../game']);
     expect(problems('game/a.ts', "import './card.ts';")).toEqual([]);
+    expect(problems('game/a.ts', "import './testing.ts';")).toEqual(['./testing.ts']);
+  });
+
+  test('a bot that can roll is noticed', () => {
+    const importing = (name: string) => `import { ROWS, ${name} } from '../game/index.ts';`;
+    for (const name of ['play', 'fairDie', 'type RollDie']) {
+      expect(problems('bots/a.ts', importing(name))).toEqual(['can roll']);
+      expect(problems('bots/a.test.ts', importing(name))).toEqual([]);
+    }
+    expect(problems('bots/a.ts', "import * as rules from '../game/index.ts';")).toEqual([
+      'can roll',
+    ]);
+    expect(problems('bots/a.ts', importing('choices'))).toEqual([]);
   });
 
   test('rules that roll by themselves are noticed', () => {

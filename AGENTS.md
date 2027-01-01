@@ -53,7 +53,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
 | `android/` | The Capacitor Android project. | |
-| `scripts/` | Building, signing and putting a release online. | |
+| `scripts/` | Building, signing and putting a release online. Making the table for the hard bot. | |
 | `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.
