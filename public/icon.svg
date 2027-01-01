@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="A die">
+<defs>
+<linearGradient id="floor" x2="0" y2="1"><stop stop-color="#ff5a33"/><stop offset="1" stop-color="#f43f18"/></linearGradient>
+<linearGradient id="die" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#eceae7"/></linearGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#floor)"/>
+<g transform="translate(256 256) rotate(-8)">
+<rect x="-150" width="300" height="300" rx="66" y="-128" fill="rgb(110 20 0)" opacity="0.38" filter="url(#soft)"/>
+<rect x="-150" width="300" height="300" rx="66" y="-150" fill="url(#die)"/>
+<g fill="#141414"><circle cx="-75" cy="-75" r="28.5"/><circle cx="75" cy="-75" r="28.5"/><circle cx="0" cy="0" r="28.5"/><circle cx="-75" cy="75" r="28.5"/><circle cx="75" cy="75" r="28.5"/></g>
+</g>
+</svg>

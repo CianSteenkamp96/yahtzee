@@ -6,9 +6,19 @@
     <meta name="theme-color" content="#f43f18" />
     <meta name="description" content="The dice game, for you, your friends and bots." />
     <title>Yahtzee</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-full-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/ui/not-started.css" />
   </head>
   <body>
     <div id="app"></div>
+    <!-- Only when nothing came into #app, so it needs no code. -->
+    <div id="not-started" role="alert">
+      <h1>The app did not start</h1>
+      <p>Your games are still on this device.</p>
+      <p>Close the app and open it again. If that does not help, check your connection.</p>
+    </div>
     <script type="module" src="/src/ui/main.tsx"></script>
   </body>
 </html>

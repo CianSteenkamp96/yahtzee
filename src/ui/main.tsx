@@ -1,6 +1,8 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
 import { render } from 'preact';
+import { keepStorage } from '../platform/keep-storage.ts';
+import { keepUpToDate } from '../platform/updates.ts';
 import { gamesOnThisDevice } from '../session/index.ts';
 import { App } from './app.tsx';
 import './main.css';
@@ -12,6 +14,8 @@ render(
     games={gamesOnThisDevice()}
     store={settingsIn(() => localStorage)}
     speaker={speakerOnThisDevice()}
+    onReady={keepUpToDate}
   />,
   document.getElementById('app') as HTMLElement,
 );
+keepStorage();

@@ -402,3 +402,20 @@ test('a game without an end among the finished ones does not count, and is kept'
   expect(await games.finished()).toMatchObject({ games: [{ seats: [ann] }], unreadable: 1 });
   expect(store.ended.size).toBe(2);
 });
+
+test('everything is saved only when the last roll is, also after leaving the game', async () => {
+  const { games, clock, store } = app();
+  expect(await games.settled()).toBe(true);
+  const session = await started(games, setup([ann]));
+  store.does = 'fails';
+  session.act(ROLL);
+  await clock.pass(0);
+  const asked = games.settled();
+  await clock.pass(10_000);
+  expect(await asked).toBe(false);
+  store.does = 'works';
+  const again = games.settled();
+  await clock.pass(10_000);
+  expect(await again).toBe(true);
+  expect(savedIn(store).step).toBe(1);
+});

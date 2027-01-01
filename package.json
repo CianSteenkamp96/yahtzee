@@ -14,7 +14,8 @@
     "check": "biome ci && npm run types && npm run test && npm run build",
     "types": "tsc",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "publish:web": "gh workflow run publish.yml --ref main"
   },
   "dependencies": {
     "@fontsource-variable/geist": "6.0.2",
@@ -27,6 +28,10 @@
     "@types/node": "24.19.5",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

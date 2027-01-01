@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The first part of the address. Another name is another address, and leaves everybody's games behind.
+  "name": "yahtzee",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  // Only files. Step 2 adds "main" for its rooms, and says here which paths go there.
+  "assets": { "directory": "./dist" }
+}
