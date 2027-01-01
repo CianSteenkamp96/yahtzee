@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { ROLL_MS } from '../../src/ui/dice/use-throw.ts';
 import { button, DEV, knownDice, nextDice, startWith } from './known-dice.ts';
 
 declare global {
@@ -53,6 +54,12 @@ async function phone(page: Page) {
     };
   });
 }
+/** Settings that were chosen before. A short throw of five dice has exactly 15 knocks. */
+const choose = (page: Page, settings: object) =>
+  page.addInitScript((chosen) => {
+    if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify(chosen));
+  }, settings);
+const SHORT = { rollLength: 'short' };
 /** Since the last look. */
 const felt = (page: Page) =>
   page.evaluate(() => {
@@ -73,6 +80,16 @@ const hide = (page: Page) =>
     Object.defineProperty(document, 'hidden', { value: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
+/** How long the slowest die on the screen takes, in milliseconds. */
+const longest = (page: Page) =>
+  page.evaluate(() =>
+    Math.max(
+      ...document
+        .getAnimations()
+        .filter(({ effect }) => (effect as KeyframeEffect).target?.matches('.die-body'))
+        .map(({ effect }) => Number(effect?.getTiming().duration)),
+    ),
+  );
 const open = async (page: Page, query: string) => {
   await phone(page);
   await page.goto(`${DEV}?${query}`);
@@ -81,6 +98,7 @@ const open = async (page: Page, query: string) => {
 
 test('a throw is heard by everyone, and felt only by who throws', async ({ page }, { project }) => {
   await phone(page);
+  await choose(page, SHORT);
   await knownDice(page);
   await page.goto('/');
   await startWith(page, { people: 1, bots: 1 });
@@ -101,6 +119,7 @@ test('a throw is heard by everyone, and felt only by who throws', async ({ page 
 
 test('held dice are not heard', async ({ page }) => {
   await phone(page);
+  await choose(page, SHORT);
   await knownDice(page);
   await page.goto('/');
   await startWith(page, {});
@@ -159,7 +178,7 @@ test('with less motion the dice are put down, with one knock each', async ({ pag
 test('a hidden page is silent and still, also when a throw was on', async ({ page }, {
   project,
 }) => {
-  await open(page, 'case=your-turn&slow=throw');
+  await open(page, 'case=your-turn&slow=throw&roll=short');
   await button(page, 'Roll').click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
@@ -170,7 +189,7 @@ test('a hidden page is silent and still, also when a throw was on', async ({ pag
 });
 
 test('hiding the settings stops the sound that was chosen there', async ({ page }) => {
-  await open(page, 'case=turn&page=settings');
+  await open(page, 'case=turn&page=settings&roll=short');
   await page.getByRole('radio', { name: 'Arcade' }).click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
@@ -179,7 +198,7 @@ test('hiding the settings stops the sound that was chosen there', async ({ page 
 });
 
 test('leaving a game in the middle of a throw silences it', async ({ page }) => {
-  await open(page, 'case=your-turn&slow=throw');
+  await open(page, 'case=your-turn&slow=throw&roll=short');
   await button(page, 'Roll').click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
@@ -190,6 +209,7 @@ test('leaving a game in the middle of a throw silences it', async ({ page }) => 
 
 test('choosing a sound plays it, also the one that is on, and it is kept', async ({ page }) => {
   await phone(page);
+  await choose(page, SHORT);
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   for (const name of ['Felt', 'Leather cup', 'Glass', 'Arcade', 'Wooden table']) {
@@ -225,6 +245,117 @@ test('choosing a sound plays it, also the one that is on, and it is kept', async
   await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
   await page.getByRole('radio', { name: 'None' }).click();
   expect(await felt(page)).toMatchObject({ knocks: 0, contexts: 0 });
+});
+
+test('choosing how long the dice roll plays such a throw, and it is kept', async ({ page }, {
+  project,
+}) => {
+  const isPhone = project.name === 'phone';
+  await phone(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const choice = (name: string) => page.getByRole('radio', { name, exact: true });
+  await expect(choice('Longer')).toBeChecked();
+  const counts = [];
+  for (const name of ['Short', 'Longer', 'Long']) {
+    await felt(page);
+    await choice(name).click();
+    await expect.poll(() => knocks(page)).toBeGreaterThanOrEqual(15);
+    await expect(choice(name)).toBeChecked();
+    const { knocks: count, pulses } = await felt(page);
+    counts.push(count);
+    expect(pulses).toHaveLength(isPhone ? 1 : 0);
+    const time = pulses[0]?.reduce((sum, each) => sum + each, 0) ?? 0;
+    const most = ROLL_MS[name.toLowerCase() as keyof typeof ROLL_MS];
+    if (isPhone) expect(time).toBeGreaterThan(most / 2);
+    expect(time).toBeLessThanOrEqual(most);
+  }
+  expect(counts[0]).toBe(15);
+  expect(counts[1]).toBeGreaterThan(30);
+  expect(counts[2]).toBeGreaterThan(45);
+
+  await page.reload();
+  await expect(choice('Long')).toBeChecked();
+  // Another sound is heard as long as the game will play it.
+  await felt(page);
+  await page.getByRole('radio', { name: 'Arcade' }).click();
+  await expect.poll(() => knocks(page)).toBeGreaterThan(45);
+  expect((await felt(page)).pulses).toEqual([]);
+  if (!isPhone) return;
+  const vibrates = page.getByRole('checkbox', { name: /^Vibrate/ });
+  await vibrates.click();
+  expect((await felt(page)).stops).toBeGreaterThan(45);
+  await choice('Long').click();
+  await expect.poll(() => knocks(page)).toBeGreaterThan(45);
+  expect((await felt(page)).pulses).toEqual([]);
+  await vibrates.click();
+  expect((await felt(page)).pulses[0]?.length).toBeGreaterThan(20);
+});
+
+test('the settings say why a length that someone chooses is not noticed', async ({ page }, {
+  project,
+}) => {
+  const lengths = page.getByRole('group', { name: 'How long the dice roll' });
+  const less = 'Your device asks for less motion, so every throw is short.';
+  const silent = 'There is no sound or vibration, so you only see this in a game.';
+  await open(page, 'case=turn&page=settings');
+  await expect(lengths).toHaveAccessibleDescription('');
+  await page.getByRole('radio', { name: 'None' }).click();
+  if (project.name === 'phone') {
+    // It can still be felt.
+    await expect(lengths).toHaveAccessibleDescription('');
+    await page.getByRole('checkbox', { name: /^Vibrate/ }).click();
+  }
+  await expect(lengths).toHaveAccessibleDescription(silent);
+  await expect(page.getByText(silent)).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(lengths).toHaveAccessibleDescription(less);
+  await page.getByRole('radio', { name: 'Wood' }).and(page.locator('[name=sound]')).click();
+  await expect(page.getByText(less)).toBeVisible();
+});
+
+test('a new choice and leaving the settings stop what is still playing', async ({ page }, {
+  project,
+}) => {
+  await open(page, 'case=turn&page=settings&roll=long');
+  await page.getByRole('radio', { name: 'Long', exact: true }).click();
+  await expect.poll(() => knocks(page)).toBeGreaterThan(45);
+  const first = await felt(page);
+  await page.getByRole('radio', { name: 'Glass' }).and(page.locator('[name=sound]')).click();
+  await expect.poll(() => knocks(page)).toBeGreaterThan(45);
+  const second = await felt(page);
+  expect(second.stops).toBe(first.knocks);
+  if (project.name === 'phone') expect(second.calms).toBeGreaterThan(0);
+  // At the moment that the page goes, before the next one is drawn.
+  const last = await page.getByRole('button', { name: 'Back' }).evaluate(
+    (back: HTMLElement) =>
+      new Promise<Window['felt']>((then) => {
+        new MutationObserver(() => {
+          if (!back.isConnected) then(structuredClone(window.felt));
+        }).observe(document.body, { childList: true, subtree: true });
+        back.click();
+      }),
+  );
+  expect(last.stops).toBe(second.knocks);
+  if (project.name === 'phone') expect(last.calms).toBeGreaterThan(0);
+});
+
+test('with less motion no throw takes long, and the settings play what the game does', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'case=turn&page=settings');
+  await page.getByRole('radio', { name: 'Long', exact: true }).click();
+  await expect.poll(() => knocks(page)).toBe(5);
+  await open(page, 'case=your-turn&roll=long');
+  await expect(button(page, 'Roll')).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await button(page, 'Roll').click();
+  await page.clock.runFor(899);
+  await expect(button(page, 'Roll')).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(button(page, 'Roll')).toBeVisible();
 });
 
 test('a switch shows only where the device can do it', async ({ page }, { project }) => {
@@ -290,11 +421,18 @@ test.describe('shaking', () => {
   });
 
   test('during a throw does nothing, also when it goes on after the throw', async ({ page }) => {
-    await open(page, 'case=turn&shake');
+    await open(page, 'case=turn&shake&roll=long');
     await button(page, 'Roll').click();
-    await page.evaluate(() => window.swing(1.8));
+    await page.evaluate(() => window.swing(3.4));
     await expect(button(page, 'Roll')).toBeVisible();
     expect(await rolls(page)).toBe(1);
+  });
+
+  test('rolls for as long as was chosen', async ({ page }) => {
+    await open(page, 'case=turn&shake&roll=long');
+    await shake(page);
+    expect(await rolls(page)).toBe(1);
+    expect(await longest(page)).toBeGreaterThan(2000);
   });
 
   test('works again after a rest', async ({ page }) => {

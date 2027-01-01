@@ -15,6 +15,12 @@ const DICE: Dice = [5, 5, 2, 5, 3];
 const FIVES: Dice = [5, 5, 5, 5, 5];
 const ALL_HELD = [true, true, true, true, true] as const;
 
+test('nobody can do anything while the dice still move, also when the session is ready', () => {
+  const canDo = ({ canHold, button }: Table) => [canHold, button.does];
+  expect(canDo(table({ dice: DICE }))).toEqual([true, 'roll']);
+  expect(canDo(table({ dice: DICE }, { settled: false }))).toEqual([false, null]);
+});
+
 describe('rows', () => {
   test('show what each empty row is worth now, and the points in the others', () => {
     const now = table({ dice: DICE, players: [player({ ones: 3 })] });

@@ -8,8 +8,10 @@ export type Clock = {
   after(ms: number, then: () => void): () => void;
 };
 
-/** How long the dice roll. The screen shows a throw for as long as `rolling` is true. */
-const ROLL = 900;
+/** How long the dice roll for a bot, and for a person who asks for nothing else. */
+const SHORTEST_ROLL = 900;
+/** As long as anybody can make the others wait. */
+const LONGEST_ROLL = 2500;
 /** After a score, to see it land, and so that a double tap does not roll for the next player. */
 const SCORED = 700;
 /** What a bot waits before its next action, after its previous one and the pause above. */
@@ -21,9 +23,15 @@ const PATIENCE = 5_000;
 /** How long a game waits before it tries to save again by itself. */
 export const TRY_AGAIN = 10_000;
 
+/** How long the dice really roll when a screen asks for this. */
+export const rollTime = (wanted?: number): number =>
+  Number.isFinite(wanted)
+    ? Math.min(Math.max(wanted as number, SHORTEST_ROLL), LONGEST_ROLL)
+    : SHORTEST_ROLL;
+
 /** How long nobody can do anything after this action. */
-export const pauseAfter = (action: Action['type']): number =>
-  ({ roll: ROLL, hold: 0, score: SCORED })[action];
+export const pauseAfter = (action: Action['type'], rollMs: number): number =>
+  ({ roll: rollMs, hold: 0, score: SCORED })[action];
 
 /** How long a bot thinks after the last action, or when a game goes on after opening it. */
 export const botWait = (last: Action['type'] | null): number => BOT_WAITS[last ?? 'roll'];

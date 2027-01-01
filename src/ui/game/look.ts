@@ -1,3 +1,4 @@
+import type { RefObject } from 'preact';
 import type { DiceSkin, useThrow } from '../dice/index.ts';
 import type { RowView, Table } from './table.ts';
 
@@ -7,6 +8,8 @@ export type LookProps = {
   readonly skin: DiceSkin;
   /** For each die its way through the air, for `DieView`. */
   readonly moves: ReturnType<typeof useThrow>['moves'];
+  /** For the element that holds the five dice. */
+  readonly diceRef: RefObject<HTMLDivElement | null>;
   /** A Yahtzee was just rolled. */
   readonly celebrating: boolean;
   readonly onDie: (place: number) => void;

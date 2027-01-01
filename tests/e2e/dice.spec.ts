@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { THROW_MS } from '../../src/ui/dice/throw.ts';
+import { ROLL_LENGTHS, ROLL_MS } from '../../src/ui/dice/use-throw.ts';
 import { THEMES } from '../../src/ui/themes.ts';
 import { contrastOfPips, difference, readDie } from './pixels.ts';
 
@@ -8,12 +8,12 @@ const address = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 4719) + 1000}
 /** The angle of each die in the tray of that page. */
 const TRAY_ANGLES = [-18, 24, 11, -32, 40];
 
-const open = (page: Page) => page.goto(`${address}?theme=ember`);
+const open = (page: Page, roll = 'short') => page.goto(`${address}?theme=ember&roll=${roll}`);
 /** Opens the page with a clock that stands still, so that a throw never ends by itself. */
-async function openStill(page: Page) {
+async function openStill(page: Page, roll?: string) {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(1000);
-  await open(page);
+  await open(page, roll);
 }
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const row = (page: Page) => page.locator('.row .die');
@@ -61,16 +61,71 @@ test.describe('the throw', () => {
     });
   }
 
-  test('takes exactly THROW_MS', async ({ page }) => {
-    await openStill(page);
+  for (const roll of ROLL_LENGTHS) {
+    test(`takes exactly as long as was asked: ${roll}`, async ({ page }) => {
+      await openStill(page, roll);
+      await press(page, 'Roll 6');
+      await page.clock.runFor(ROLL_MS[roll] - 1);
+      // Drawn again, so that an end would show.
+      await row(page).first().dispatchEvent('click');
+      await expect(row(page).first()).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('output')).toHaveText('throwing');
+      await page.clock.runFor(1);
+      await still(page);
+    });
+  }
+
+  for (const number of [1, 2, 3, 4, 5, 6]) {
+    test(`that rolls long ends with a ${number} when the roll is a ${number}`, async ({ page }) => {
+      await openStill(page, 'long');
+      await press(page, `Roll ${number}`);
+      await freeze(page);
+      expect(await shown(page)).toEqual(all(number));
+      // On the way it shows other numbers too, so it really rolls.
+      const seen = [];
+      for (const moment of [1500, 1600, 1700, 1800, 1900]) {
+        await freeze(page, moment);
+        seen.push(...(await shown(page)));
+      }
+      expect(seen.filter((each) => each !== number).length).toBeGreaterThan(10);
+      await page.clock.runFor(2500);
+      await still(page);
+      expect(await shown(page)).toEqual(all(number));
+    });
+  }
+
+  test('that rolls long turns each die in the direction in which it goes', async ({ page }) => {
+    await openStill(page, 'long');
     await press(page, 'Roll 6');
-    await page.clock.runFor(THROW_MS - 1);
-    // Drawn again, so that an end would show.
-    await row(page).first().dispatchEvent('click');
-    await expect(row(page).first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('output')).toHaveText('throwing');
-    await page.clock.runFor(1);
-    await still(page);
+    /** Where each die in the row is, and the way from its middle to its top. */
+    const look = () =>
+      page.locator('.row .die').evaluateAll((dice) =>
+        dice.map((die) => {
+          const of = (part: string) =>
+            new DOMMatrix(getComputedStyle(die.querySelector(part) as Element).transform);
+          const { m41: x, m42: y } = of('.die-body');
+          return { x, y, cube: of('.die-cube').toFloat32Array().join() };
+        }),
+      );
+    const along: number[] = [];
+    for (let moment = 1450; moment < 2000; moment += 50) {
+      await freeze(page, moment);
+      const before = await look();
+      await freeze(page, moment + 17);
+      const now = await look();
+      const ways = await page.evaluate(
+        ({ before, now }) =>
+          now.map(({ x, y, cube }, index) => {
+            const then = before[index] as (typeof before)[number];
+            const was = new DOMMatrix(then.cube.split(',').map(Number));
+            const turned = new DOMMatrix(cube.split(',').map(Number)).multiply(was.inverse());
+            return (x - then.x) * turned.m31 + (y - then.y) * turned.m32;
+          }),
+        { before, now },
+      );
+      along.push(...ways);
+    }
+    expect(along.filter((way) => way > 0).length).toBeGreaterThan(along.length * 0.9);
   });
 
   for (const material of ['wooden', 'marble', 'glass']) {

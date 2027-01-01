@@ -180,9 +180,15 @@ const bodyFrame: Draw = (pose) => {
   const [x, y] = middle(pose);
   return { transform: `translate(${x}em, ${y}em) scale(${1 + pose.height * 0.14})` };
 };
-const cubeFrame: Draw = ({ turn: [z, x, y] }) => ({
-  transform: `rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`,
-});
+const cubeFrame: Draw = ({ turn }) => {
+  if (turn.length === 3) {
+    const [z, x, y] = turn;
+    return { transform: `rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)` };
+  }
+  // CSS wants the columns one after the other.
+  const columns = [0, 1, 2].map((column) => [0, 3, 6].map((row) => turn[row + column]?.toFixed(5)));
+  return { transform: `matrix3d(${columns.map((column) => `${column},0`).join()},0,0,0,1)` };
+};
 const shadowFrame: Draw = ({ x, y, height }) => ({
   transform: `translate(${x + height * 0.1}em, ${y + height * 0.2}em) scale(${1 - height * 0.2})`,
   opacity: 1 - height * 0.5,

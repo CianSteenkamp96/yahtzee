@@ -7,11 +7,23 @@
 - **A die that tumbles is a cube of six faces. At rest it is one flat face.** The cube is first turned so that the result is in
   front. The throw turns it more, and back to exactly that. So a path cannot decide a result: it does not know the number.
 - **The path is measured from where the die lies.** That is why one throw serves a row and a tray. The middle of a die stays
-  within `REACH` of that place, and everything lies still after `THROW_MS`.
-- **A throw comes from one side, and a die hits the table within a quarter of its size from its place.** So dice do not land on each
+  within `REACH` of that place, and everything lies still after `THROW_MS`. That is the short throw.
+- **A throw comes from one side, and in a short one a die hits the table within a quarter of its size from its place.** So dice do not land on each
   other or on the rim of the tray.
 - **Each colour has one colour of pips, in every theme.** So white dice in Cobalt and Ocean have nearly black pips, not the dark
   blue of the mock-ups. Pips have a contrast of at least 3 to 1 on every kind of dice and every floor. A browser test measures it on the screen.
+
+## Dice that roll longer
+
+Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or long (2.5). `ROLL_MS` has the times. A bot always takes the short one.
+
+- **A longer throw is worked out backwards,** in `roll.ts`: from dice that lie still to dice that fly in. So they end exactly where they have to. A die turns as far as it rolls,
+  and its height follows from how it stands on the table. It gets no numbers, so it cannot know or decide a roll.
+- **On the way, dice that meet and dice that reach the edge bounce apart.** They cross only while they fly in. Going through each other on the table, which nobody minds in 0.9 seconds, would
+  show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and the one with the most room wins. That takes a few milliseconds.
+- **Each look says what its dice land on,** as a `Ground`: where they lie for this new roll, and the edge. Lounge asks `lieOf` and has held dice on the rail, out of the way. Studio measures the
+  dice on the screen, because the style sheet chooses between one row and two. Held dice there are in the way, and the others bounce off them.
+- **With less motion it is always the short time,** because nobody should wait for dice that do not roll.
 
 ## A roll
 
@@ -34,6 +46,6 @@
 
 ## Known limits
 
-- Dice can pass through each other in flight. They do not touch where they lie, if the parent gives them room.
+- Dice can pass through each other in flight, and anywhere in a short throw. They do not touch where they lie, if the parent gives them room.
 - `DieView` needs a colour and a material that exist. Whoever saves a choice checks it when reading, and takes the theme's dice when
   it is unknown.
