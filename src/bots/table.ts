@@ -1,5 +1,5 @@
 /** Made by `node scripts/bot-table.ts`. Do not change it by hand. Decision 0006 tells how it works. */
-export const FINGERPRINT = 'f70c3896789fd9a73a8d62bc57a9c20022fab58a30cf8e0bc9d8b894fc6ad7d0';
+export const FINGERPRINT = 'dde7f7d674297c29b673af63b66189ac36c49598ddddbe0c6917d77434d89b44';
 // biome-ignore format: one number for each product
 export const SCALES: readonly number[] = [0.00016464075475601357, 0.0004218059822455708, 0.0005084623450447628, 0.001606708604571918, 0.0006375617204787083];
 export const PACKED =
