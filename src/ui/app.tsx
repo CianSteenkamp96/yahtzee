@@ -24,7 +24,7 @@ import { useShaking } from './use-shaking.ts';
 type Opened = { session: Session | null; note: string | null; key: number };
 /**
  * Shows instead of the page: that we wait, or what is wrong. Only on the place where it was asked, so
- * going back is always possible. `null` is everywhere, because no page works without an answer.
+ * going back is always possible. `null` is everywhere: until the first answer no page works.
  */
 type Halt = { at: Place | null; trouble: Trouble | null };
 type Trouble = { title: string; text: string; again: () => void };
@@ -63,19 +63,25 @@ export function App({ games, store, speaker }: Props) {
     again,
   });
 
-  /** Reads the last game again, because another tab may have played on. */
-  async function open(thenPlay: boolean): Promise<void> {
+  /** Reads the last game again, because another tab may have played on. `false` if that does not work. */
+  async function open(thenPlay: boolean): Promise<boolean> {
     const from = pages.place;
-    setHalt({ at: null, trouble: null });
+    const at = opened ? from : null;
+    setHalt({ at, trouble: null });
     const result = await games.open();
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
     if (result.status === 'no-storage') {
-      return setHalt({ at: null, trouble: cannotSave(() => open(play())) });
+      setHalt({ at, trouble: cannotSave(() => open(play())) });
+      return false;
     }
-    if (result.status !== 'ready') return have(null, NOTES[result.status]);
-    have(result.session);
-    if (play()) pages.enter('game');
+    if (result.status === 'ready') {
+      have(result.session);
+      if (play()) pages.enter('game');
+    } else {
+      have(null, NOTES[result.status]);
+    }
+    return true;
   }
 
   async function start(setup: Setup, replaces: string | null): Promise<void> {
@@ -91,8 +97,7 @@ export function App({ games, store, speaker }: Props) {
     switch (result.reason) {
       case 'game-on':
         // From another tab. The start shows it, and asks again.
-        await open(false);
-        if (stays()) pages.enter('start');
+        if ((await open(false)) && stays()) pages.enter('start');
         return;
       case 'no-storage':
         return setHalt({ at: from, trouble: cannotSave(() => start(setup, replaces)) });

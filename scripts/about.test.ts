@@ -20,13 +20,28 @@ test('a package comes with the text of its own licence', () => {
   expect(textOf('Geist')).toMatch(/Geist[\s\S]*SIL OPEN FONT LICENSE/i);
 });
 
-test('a package without a line in CREDITS.md stops the build', () => {
-  const table = '| What | Licence |\n|---|---|\n| [One](https://one.example) | MIT |';
-  const one = { name: 'One', licence: 'MIT', text: 'All of it' };
-  expect(creditsOf(table, new Map([['one', 'All of it']]))).toEqual([one]);
-  const two = new Map([
-    ['one', 'All of it'],
-    ['two', 'More'],
+const TABLE = `| What | Licence | Package |
+|---|---|---|
+| [One](https://one.example) for phones | MIT | \`@one/app\` |
+| A picture | CC0 | |
+| Two | MIT | \`@two/app\` |`;
+
+test('each package has the text of its own licence, also with names that look alike', () => {
+  const texts = new Map([
+    ['@two/app', 'Text of two'],
+    ['@one/app', 'Text of one'],
   ]);
-  expect(() => creditsOf(table, two)).toThrow('Not in CREDITS.md: two');
+  expect(creditsOf(TABLE, texts)).toEqual([
+    { name: 'One for phones', licence: 'MIT', text: 'Text of one' },
+    { name: 'A picture', licence: 'CC0', text: null },
+    { name: 'Two', licence: 'MIT', text: 'Text of two' },
+  ]);
+});
+
+test('a package without a line in CREDITS.md stops the build', () => {
+  const texts = new Map([
+    ['@one/app', 'Text of one'],
+    ['@three/app', 'Text of three'],
+  ]);
+  expect(() => creditsOf(TABLE, texts)).toThrow('Not in CREDITS.md: @three/app');
 });

@@ -8,7 +8,8 @@
   flex-direction: column;
   gap: var(--gap);
   height: 100dvh;
-  min-height: 632px;
+  /* The page scrolls when the bars of the phone or larger letters leave too little room. */
+  min-height: max-content;
   padding: calc(8px + env(safe-area-inset-top)) var(--side) calc(12px + env(safe-area-inset-bottom));
   /* Dice fly in from outside, and must not make the page wider. */
   overflow: clip;
@@ -104,6 +105,7 @@
 }
 .lounge-menu {
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -115,7 +117,8 @@
 /* The tray takes the room that is left. Its size gives the one of the dice, so they always fit. */
 .lounge-area {
   flex: 1;
-  min-height: 0;
+  /* With less, a die would be under 44 px. */
+  min-height: 315px;
   container-type: size;
 }
 .lounge-table {
@@ -220,7 +223,10 @@
   position: absolute;
   z-index: 2;
   top: calc(var(--spare) + var(--tray-size) - var(--rim));
-  left: 50%;
+  right: 0;
+  left: 0;
+  width: max-content;
+  margin: 0 auto;
   padding: 0 14px;
   border-radius: 12px;
   background: var(--ground-dark);
@@ -228,9 +234,9 @@
   font-weight: 500;
   line-height: 24px;
   white-space: nowrap;
-  transform: translateX(-50%);
 }
 .lounge-line-big {
+  --pop: 1.5;
   background: var(--worth);
   color: var(--on-worth);
   font-size: 19px;
@@ -242,10 +248,10 @@
   gap: 6px;
 }
 .lounge-upper {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(min-content, 1fr));
 }
 .lounge-lower {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
 }
 .lounge > .lounge-lower {
   margin-top: -2px;
@@ -255,15 +261,18 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: var(--tile);
+  min-height: var(--tile);
   border-radius: 12px;
   background: var(--shade);
   line-height: 1.15;
 }
 .lounge-tile-name {
+  /* Two lines only when the phone makes letters larger. Then they are close, to leave room for the dice. */
+  margin: 0.95px 0 1.1px;
   color: var(--soft-ink);
   font-size: 13px;
-  white-space: nowrap;
+  line-height: 1;
+  text-align: center;
 }
 .lounge-tile-points {
   display: flex;
@@ -441,13 +450,16 @@
   }
   .lounge-top > div {
     display: flex;
+    min-width: 0;
     align-items: baseline;
     gap: 12px;
   }
   .lounge-top h1 {
+    min-width: 0;
     font-size: 24px;
   }
   .lounge-round {
+    flex: none;
     font-size: 18px;
   }
   .lounge-pills {
@@ -515,23 +527,9 @@
     transform: scale(0.98);
   }
   .lounge-sign {
-    animation: lounge-appear 0.25s ease-out;
+    animation: appear 0.25s ease-out;
   }
   .lounge-line-big {
-    animation: lounge-pop 0.5s;
-  }
-}
-@keyframes lounge-appear {
-  from {
-    opacity: 0;
-    transform: translate(-50%, calc(-50% + 8px));
-  }
-}
-@keyframes lounge-pop {
-  from {
-    transform: translateX(-50%) scale(0.5);
-  }
-  60% {
-    transform: translateX(-50%) scale(1.5);
+    animation: pop 0.5s;
   }
 }

@@ -290,12 +290,14 @@
   }
   .studio-paper {
     flex: 1.15;
+    min-width: 0;
     align-self: center;
     max-width: none;
     padding: 12px clamp(20px, 4vw, 64px);
   }
   .studio-floor {
     flex: 1;
+    min-width: 0;
     margin: 0;
     padding: 20px 32px 32px;
   }
@@ -337,23 +339,9 @@
     transform: scale(0.98);
   }
   .studio-sign {
-    animation: studio-appear 0.25s ease-out;
+    animation: appear 0.25s ease-out;
   }
   .studio-line-big {
-    animation: studio-pop 0.5s;
-  }
-}
-@keyframes studio-appear {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes studio-pop {
-  from {
-    transform: scale(0.5);
-  }
-  60% {
-    transform: scale(1.25);
+    animation: pop 0.5s;
   }
 }

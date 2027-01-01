@@ -50,6 +50,7 @@ const named: Seat[] = [
 ];
 /** Cut short, these would be the same. */
 const alike = [...'ABCDEF'].map((last): Seat => ({ kind: 'person', name: `Wilhelmina ${last}` }));
+const emoji = alike.map((seat): Seat => ({ ...seat, name: '\u{1f469}\u200d\u{1f467}'.repeat(12) }));
 const widest = named.map((seat): Seat => ({ ...seat, name: 'W'.repeat(12) }));
 const { chance: _, ...allButChance } = full();
 const lastTurn = player(allButChance);
@@ -76,6 +77,7 @@ const CASES: Record<string, View> = {
   },
   'six-names-pass': viewOf({ seats: named, players: half }),
   'six-alike': viewOf({ seats: alike, players: half, ...turn }),
+  'six-emoji': viewOf({ seats: emoji, players: half, ...turn }),
   'three-alike': viewOf({ seats: alike.slice(0, 3), players: half.slice(0, 3), ...turn }),
   'two-alike': viewOf({ seats: alike.slice(0, 2), players: half.slice(0, 2), ...turn }),
   'widest-names': viewOf({ seats: widest, players: half }),
@@ -133,8 +135,12 @@ const wanted = new URLSearchParams(location.search);
 const asked: unknown[] = [];
 Object.assign(window, { asked });
 
-/** How long a throw takes, in milliseconds. */
-const THROW = wanted.has('slow') ? 3000 : 900;
+/** With `slow=open` or `slow=start` that waits until a test calls `answer()`. With `slow=throw` a throw takes long. */
+const slow = wanted.get('slow');
+const waitFor = (what: string) =>
+  slow === what && new Promise<void>((answer) => Object.assign(window, { answer }));
+/** In milliseconds. */
+const THROW = slow === 'throw' ? 3000 : 900;
 
 /** Plays by the rules without waits or storage, and every die falls on 5. Bots only roll when they hurry. */
 function simple(first: View): Session {
@@ -178,22 +184,23 @@ function simple(first: View): Session {
 }
 
 /**
- * `?open=broken&start=no-storage` gives these answers, one after the other, and then it works. With
- * `slow` a start waits until a test calls `answer()`, and a throw takes long.
+ * `?open=ready&open=broken&start=no-storage` gives these answers, one after the other, and then it
+ * works.
  */
 const opens = wanted.getAll('open');
 const starts = wanted.getAll('start');
 const found = CASES[wanted.get('case') ?? ''];
 const games: Games = {
   async open() {
-    const status = opens.shift() as 'none' | undefined;
-    return status ? { status } : { status: 'ready', session: simple(found ?? viewOf()) };
+    await waitFor('open');
+    const status = opens.shift() as 'none' | 'ready' | undefined;
+    return status && status !== 'ready'
+      ? { status }
+      : { status: 'ready', session: simple(found ?? viewOf()) };
   },
   async start(setup, replaces) {
     asked.push({ setup, replaces });
-    if (wanted.has('slow')) {
-      await new Promise<void>((answer) => Object.assign(window, { answer }));
-    }
+    await waitFor('start');
     const reason = starts.shift() as 'game-on' | undefined;
     if (reason) return { ok: false, reason };
     return { ok: true, session: simple(viewOf({ seats: setup.seats })) };

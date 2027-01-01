@@ -3,15 +3,6 @@ import { THROW_MS } from '../dice/throw.ts';
 import type { Knock } from './plan.ts';
 import { KNOCK_MS, RATE } from './sets.ts';
 
-/** Random numbers that are the same in every run. */
-export function seeded(seed = 1) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
-}
-
 /** What the speaker gets. */
 export function mix(knocks: readonly Knock[], samples: Float32Array): Float32Array {
   const out = new Float32Array((THROW_MS * RATE) / 1000);

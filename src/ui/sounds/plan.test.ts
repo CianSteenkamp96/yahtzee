@@ -2,10 +2,11 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { hitsOf, hitsOfDice, planMove, putDown, THROW_MS } from '../dice/throw.ts';
+import { seeded } from '../testing.ts';
 import { arcade } from './arcade.ts';
 import { planKnocks, samplesOf } from './plan.ts';
 import { KNOCK_MS, KNOCKS, RATE, SOUNDS, type SoundSet } from './sets.ts';
-import { mix, seeded } from './testing.ts';
+import { mix } from './testing.ts';
 
 const SETS = SOUNDS.filter((sound) => sound !== 'none');
 const RECORDED = SETS.filter((set) => set !== 'arcade');
@@ -16,7 +17,7 @@ const samples = (set: SoundSet) => {
   return samplesOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 };
 function planned(set: SoundSet, count: number) {
-  const random = seeded();
+  const random = seeded(1);
   return Array.from({ length: 200 }, () => planKnocks(hitsOfDice(count, random), set, random));
 }
 

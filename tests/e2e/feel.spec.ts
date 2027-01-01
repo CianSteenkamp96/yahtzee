@@ -159,7 +159,7 @@ test('with less motion the dice are put down, with one knock each', async ({ pag
 test('a hidden page is silent and still, also when a throw was on', async ({ page }, {
   project,
 }) => {
-  await open(page, 'case=your-turn&slow');
+  await open(page, 'case=your-turn&slow=throw');
   await button(page, 'Roll').click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
@@ -179,7 +179,7 @@ test('hiding the settings stops the sound that was chosen there', async ({ page 
 });
 
 test('leaving a game in the middle of a throw silences it', async ({ page }) => {
-  await open(page, 'case=your-turn&slow');
+  await open(page, 'case=your-turn&slow=throw');
   await button(page, 'Roll').click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);

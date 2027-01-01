@@ -4,7 +4,9 @@ import type { Seat, Step } from '../../session/index.ts';
 import { dot, people, player, viewOf } from './testing.ts';
 import {
   bonusOf,
+  calledOf,
   fullNameOf,
+  nameOf,
   saysEnd,
   saysScore,
   saysStep,
@@ -134,4 +136,11 @@ test('where there is little room six names still differ', () => {
   const seats = names.map((name): Seat => ({ kind: 'person', name }));
   const short = seats.map((_, seat) => shortNameOf(seats, seat));
   expect(short).toEqual(['Chr1', 'Chr2', 'P3', 'Wim', 'Robin', 'Maxi…']);
+});
+
+test('the only person has the name that was typed, and sentences say "You"', () => {
+  const seats: Seat[] = [{ kind: 'person', name: 'Anna' }, dot];
+  expect([nameOf(seats, 0), calledOf(seats, 0)]).toEqual(['Anna', 'You']);
+  expect(saysTurn(seats, viewOf({ seats }).state)).toBe('Your turn');
+  expect(nameOf([{ kind: 'person', name: 'Player 1' }, dot], 0)).toBe('You');
 });

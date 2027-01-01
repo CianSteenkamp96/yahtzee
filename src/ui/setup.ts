@@ -3,7 +3,7 @@ import { MAX_PLAYERS } from '../game/index.ts';
 import type { Seat, Setup, View } from '../session/index.ts';
 
 const BOT_NAMES = ['Dot', 'Pip', 'Bolt', 'Robin', 'Otto'];
-export const LONGEST_NAME = 12;
+const LONGEST_NAME = 12;
 
 export type DraftPlayer = {
   /** Stays the same when the order changes. */
@@ -42,13 +42,13 @@ const lettersOf = (text: string) =>
 export const cut = (text: string, most: number) => lettersOf(text).slice(0, most).join('').trim();
 
 export const isSame = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
-/** What the app calls someone without a name. */
-const GIVEN = /^(you|player \d)$/i;
+/** If it is what the app calls someone without a name. */
+export const isGiven = (name: string) => /^(you|player \d)$/i.test(name);
 
 /** The name as we keep it, or nothing if there is none to keep. */
 export function cleanName(typed: string): string {
   const name = cut(typed.normalize().replace(/\s+/g, ' ').trim(), LONGEST_NAME);
-  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) && !GIVEN.test(name) ? name : '';
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) && !isGiven(name) ? name : '';
 }
 
 const isPerson = ({ kind }: { kind: Seat['kind'] }) => kind === 'person';
@@ -95,13 +95,19 @@ function namesOf({ players }: Draft): readonly string[] {
   });
 }
 
-/** What the page shows: the only person is always "You". */
+/** What the page shows: the only person is "You" without a name. */
 export function shownNames(draft: Draft): readonly string[] {
   const isAlone = draft.players.filter(isPerson).length === 1;
   return namesOf(draft).map((name, place) =>
-    isAlone && draft.players[place]?.kind === 'person' ? 'You' : name,
+    isAlone && draft.players[place]?.kind === 'person' && isGiven(name) ? 'You' : name,
   );
 }
+
+/** What the page says about them. A bot can have any name, so its name alone does not tell. */
+export const calledNames = (draft: Draft): readonly string[] =>
+  shownNames(draft).map((name, place) =>
+    draft.players[place]?.kind === 'bot' ? `Bot ${name}` : name,
+  );
 
 export function setupOf(draft: Draft): Setup {
   const names = namesOf(draft);

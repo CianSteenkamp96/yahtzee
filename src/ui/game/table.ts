@@ -4,12 +4,14 @@ import type { View } from '../../session/index.ts';
 import type { Score } from './words.ts';
 import {
   calledOf,
+  filledIn,
   fullNameOf,
   levelOf,
   nameOf,
   peopleIn,
   pointsOf,
   ROW_NAMES,
+  roundOf,
   saysBlocked,
   saysScore,
   saysYahtzee,
@@ -34,6 +36,8 @@ export type RowView = {
   readonly label: string;
   /** The points on the card, or `null` while the row is empty. */
   readonly points: number | null;
+  /** The points on top that stand in the Yahtzee row, for extra Yahtzees. */
+  readonly extra: number;
   /** What it gives for the dice on the table. */
   readonly worth: Choice | null;
   /** The joker rules ask for another row first. */
@@ -88,7 +92,6 @@ export type Moment = {
 };
 
 const NOBODY_HELD: Held = [false, false, false, false, false];
-const filledIn = (card: Scorecard) => ROWS.filter((row) => card.rows[row] !== null).length;
 
 export function playersOf(seats: View['seats'], state: GameState): readonly Player[] {
   return state.players.map(({ card }, seat) => ({
@@ -117,7 +120,7 @@ export function tableOf(view: View, moment: Moment): Table {
   return {
     players,
     player,
-    round: Math.min(scoredBy === null ? filled + 1 : filled, ROWS.length),
+    round: scoredBy === null ? roundOf(state) : filled,
     rows,
     roll: rollOf(view),
     dice,
@@ -156,7 +159,17 @@ function rowView(
     return worth ? `worth ${pointsOf(withExtra(worth))}${selected ? ', selected' : ''}` : 'empty';
   };
   const label = `${name}, ${says()}`;
-  return { row, name, label, points, worth, blocked, selected, canTap: canTap && points === null };
+  return {
+    row,
+    name,
+    label,
+    points,
+    extra,
+    worth,
+    blocked,
+    selected,
+    canTap: canTap && points === null,
+  };
 }
 
 function signOf(
