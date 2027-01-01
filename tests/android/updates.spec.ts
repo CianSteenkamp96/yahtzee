@@ -35,25 +35,27 @@ test.afterEach(async ({}, info) => {
 const kept = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ game: { version: number }; finished: unknown[]; settings: { settings: string } }>(
-        (resolve) => {
-          const request = indexedDB.open('games');
-          request.onsuccess = () => {
-            const database = request.result;
-            const from = database.transaction(['current', 'finished']);
-            const game = from.objectStore('current').get('game');
-            const finished = from.objectStore('finished').getAll();
-            from.oncomplete = () => {
-              database.close();
-              resolve({
-                game: game.result,
-                finished: finished.result,
-                settings: { ...localStorage } as unknown as { settings: string },
-              });
-            };
+      new Promise<{
+        game: { version: number };
+        finished: unknown[];
+        settings: { settings: string };
+      }>((resolve) => {
+        const request = indexedDB.open('games');
+        request.onsuccess = () => {
+          const database = request.result;
+          const from = database.transaction(['current', 'finished']);
+          const game = from.objectStore('current').get('game');
+          const finished = from.objectStore('finished').getAll();
+          from.oncomplete = () => {
+            database.close();
+            resolve({
+              game: game.result,
+              finished: finished.result,
+              settings: { ...localStorage } as unknown as { settings: string },
+            });
           };
-        },
-      ),
+        };
+      }),
   );
 
 /** A phone on which someone played: a finished game, a game in round 2, and a theme of their own. */
