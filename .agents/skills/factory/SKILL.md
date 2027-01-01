@@ -84,8 +84,8 @@ The owner lets you merge pull requests from Dependabot, between two tasks, when 
 - **A `uses:` line** keeps the same action, pinned to the full commit that the release tag in that action's own repo points to.
 - **The four checks pass** on its latest commit, and the branch holds all of `main`. If not, comment `@dependabot rebase` on the pull request and wait. Do
   not install or run the new versions on this computer before the merge, because it is logged in to GitHub.
-- **Somebody read what changed:** for a major version, a `uses:` line, a package that `npm ls --omit=dev` shows, and a tool that makes what we ship, such
-  as Vite, an `advisor` read the release notes of every version in between, and found no problem. No complete notes means no merge.
+- **Somebody read what changed:** for a major version, a `uses:` line, a package that `npm ls --omit=dev` shows, a tool that makes what we ship, such
+  as Vite, and `wrangler`, which gets the key for Cloudflare, an `advisor` read the release notes of every version in between, and found no problem. No complete notes means no merge.
 
 Merge it as in step 7. When something is not true, leave it open and tell the owner why.
 

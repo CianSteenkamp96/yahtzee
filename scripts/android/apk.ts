@@ -31,6 +31,7 @@ export type Apk = {
   };
   /** The HTML that the app opens. */
   readonly page: string;
+  readonly files: readonly string[];
 };
 export type Wanted = { readonly id: string; readonly name: string; readonly version: string };
 
@@ -94,6 +95,9 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
     apk.page,
   );
   check(isSafe, 'The page has no Content-Security-Policy');
+  for (const file of ['sw.js', '_headers']) {
+    check(!apk.files.includes(`assets/public/${file}`), `${file} is only for the web`);
+  }
   return problems;
 }
 
@@ -122,6 +126,7 @@ function readApk(path: string): Apk {
     manifest: readManifest(tool('aapt2', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', file)),
     settings: JSON.parse(tool('unzip', '-p', file, 'assets/capacitor.config.json')),
     page: tool('unzip', '-p', file, 'assets/public/index.html'),
+    files: tool('unzip', '-Z1', file).split('\n'),
   };
 }
 

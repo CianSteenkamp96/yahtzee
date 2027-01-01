@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { matchBars } from '../platform/bars.ts';
+import { isSafariTab } from '../platform/keep-storage.ts';
 import type { Games, Session, Setup } from '../session/index.ts';
 import { AboutPage } from './about.tsx';
 import { Dialog } from './dialog.tsx';
@@ -37,10 +38,20 @@ const NOTES = {
   newer: 'There is a game from a newer version of this app. It stays on this device.',
 };
 
-type Props = { games: Games; store: SettingsStore; speaker: Speaker };
+/** Before the first game, because games in the tab do not move along. */
+const HOME_SCREEN_FIRST =
+  'First put this app on your home screen: tap Share, then Add to Home Screen. Safari deletes the games in a tab that you do not open for 7 days.';
+
+type Props = {
+  games: Games;
+  store: SettingsStore;
+  speaker: Speaker;
+  /** Gets a question, which tells if a new version may take over now. Without a game, a choice or a save to lose. */
+  onReady: (isQuiet: () => Promise<boolean>) => void;
+};
 
 /** Decides what is on the screen, and is the only one that opens, starts and ends games. */
-export function App({ games, store, speaker }: Props) {
+export function App({ games, store, speaker, onReady }: Props) {
   const [pages] = useState(() => pagesOn(window));
   const [place, setPlace] = useState(pages.place);
   const [settings, setSettings] = useState(store.read);
@@ -124,9 +135,28 @@ export function App({ games, store, speaker }: Props) {
     pages.openDialog('end-game');
   }
 
+  /** Settings that could not be saved. They stay until the page loads again, so that has to wait. */
+  const unkept = useRef<Partial<Settings>>({});
+  function change(changed: Partial<Settings>): boolean {
+    setSettings({ ...settings, ...changed });
+    const all = { ...unkept.current, ...changed };
+    const isKept = store.keep(all);
+    unkept.current = isKept ? {} : all;
+    return isKept;
+  }
+
+  const isIdle = useRef((): boolean => false);
+  isIdle.current = () =>
+    pages.place.page === 'start' &&
+    !pages.place.dialog &&
+    halt === null &&
+    Object.keys(unkept.current).length === 0;
+
   useEffect(() => {
     const stop = pages.subscribe(setPlace);
     void open(false);
+    // In this order: someone can come back and go to another page while the game is saved.
+    onReady(async () => (await games.settled()) && isIdle.current());
     return stop;
   }, []);
   useEffect(() => {
@@ -153,7 +183,7 @@ export function App({ games, store, speaker }: Props) {
             skin={skin}
             last={last}
             gameOn={gameOn}
-            note={opened.note}
+            note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
             onGoOn={() => open(true)}
             onPlay={play}
             onSetup={() => pages.enter('setup')}
@@ -188,10 +218,7 @@ export function App({ games, store, speaker }: Props) {
             settings={settings}
             speaker={speaker}
             shaking={shaking}
-            onChange={(change: Partial<Settings>) => {
-              setSettings({ ...settings, ...change });
-              return store.keep(change);
-            }}
+            onChange={change}
             onBack={pages.back}
             onAbout={() => pages.open('about')}
           />

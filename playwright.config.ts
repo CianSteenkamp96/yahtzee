@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /** Set E2E_PORT to test several copies of this repo at the same time. */
@@ -6,6 +7,10 @@ const address = `http://127.0.0.1:${port}`;
 /** The pages for developers are not in the built app, so Vite serves them itself. */
 const devPort = port + 1000;
 const vite = 'node node_modules/vite/bin/vite.js';
+/** Cloudflare's own server, on this computer only, so the built app gets its real headers. It needs no account. */
+const wrangler = 'node node_modules/wrangler/bin/wrangler.js';
+/** A folder of its own, so it cannot find a login of whoever runs the tests. */
+const home = resolve('.wrangler/home');
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -16,7 +21,11 @@ export default defineConfig({
     { name: 'laptop', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: [
-    { command: `${vite} preview --host 127.0.0.1 --port ${port} --strictPort`, url: address },
+    {
+      command: `${wrangler} dev --ip 127.0.0.1 --port ${port}`,
+      url: address,
+      env: { HOME: home, XDG_CONFIG_HOME: home, CI: 'true' },
+    },
     {
       command: `${vite} --host 127.0.0.1 --port ${devPort} --strictPort`,
       url: `http://127.0.0.1:${devPort}/dev/dice.html`,

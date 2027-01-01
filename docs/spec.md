@@ -42,7 +42,8 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
   - A filter: all games, without saved rolls, with saved rolls. High scores with and without are never mixed: with "all games"
     both are shown. With a filter, everything counts as if there were no other games, also the streak that goes on now.
 - **On a laptop** the dice and everyone's scores are side by side. Phones are used upright.
-- **Web:** works offline after the first visit and can be put on the home screen.
+- **Web:** works offline after the first visit and can be put on the home screen. A new version is used when nobody notices: with the
+  start page open and the app hidden, or after closing it. On an iPhone the start advises to put it on the home screen first.
 - **Android:** installed from our own page with a QR code. Then it updates itself from inside.
 
 ## Step 2: online

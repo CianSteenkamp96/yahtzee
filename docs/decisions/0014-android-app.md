@@ -19,7 +19,7 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with two small Jav
   so there the bars get the colour of the floor.
 - **A WebView before 111 shows a page that asks for an update,** because Vite builds for that version. It is in `android/app/src/main/assets/`.
 - **Always upright.** On its side, a phone has too little height for the game.
-- **The page may load only what is in the app.** On the web the server says so in a header. Here Gradle puts the same rule in the page.
+- **The page may load only what is in the app.** On the web the server says so in a header. Here Gradle puts the same rule in the page, from `public/_headers`. That file and `sw.js` stay out of the app.
 - **`navigator.onLine` is always true in the app,** because it may not look at the network. Online games must not ask it.
 
 ## How it is built

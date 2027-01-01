@@ -45,5 +45,6 @@ They are in `localStorage`, under `settings`: `version`, `theme`, `dice` (`theme
 
 - Every number of points in the guide comes from `src/game/`. A test compares the examples with the table in `docs/rules.md`. Nothing checks the other words, so
   read the guide again when the rules change.
+- "About" also says if the app works without a connection now ([0013](0013-offline-and-online.md)).
 - The version comes from `package.json`, and the credits are `CREDITS.md` itself. `vite.config.ts` puts both in the app, with the licence of every package in it. The build stops
   when a package has no line in `CREDITS.md`.
