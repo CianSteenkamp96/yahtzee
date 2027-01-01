@@ -1,6 +1,7 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
 import { render } from 'preact';
+import { updatesOfThisApp } from '../platform/android-updates.ts';
 import { keepStorage } from '../platform/keep-storage.ts';
 import { keepUpToDate } from '../platform/updates.ts';
 import { gamesOnThisDevice } from '../session/index.ts';
@@ -14,6 +15,7 @@ render(
     games={gamesOnThisDevice()}
     store={settingsIn(() => localStorage)}
     speaker={speakerOnThisDevice()}
+    updates={updatesOfThisApp()}
     onReady={keepUpToDate}
   />,
   document.getElementById('app') as HTMLElement,

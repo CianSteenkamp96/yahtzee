@@ -264,7 +264,13 @@ if (page !== 'start' && history.state === null) {
 const store = { read: () => settings, keep: () => !wanted.has('full') };
 render(
   found || wanted.size > 0 ? (
-    <App games={games} store={store} speaker={speakerOnThisDevice()} onReady={() => {}} />
+    <App
+      games={games}
+      store={store}
+      speaker={speakerOnThisDevice()}
+      updates={null}
+      onReady={() => {}}
+    />
   ) : (
     <List />
   ),

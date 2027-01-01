@@ -12,7 +12,12 @@ static int codeOf(String version) {
     return parts[0] * 1000000 + parts[1] * 1000 + parts[2]
 }
 
-def version = new JsonSlurper().parse(new File(root, 'package.json')).version
+/** The tests build a later version too. */
+def version = findProperty('appVersion') ?: new JsonSlurper().parse(new File(root, 'package.json')).version
+/** Where `scripts/android/web.ts` put the files of the page. */
+def web = rootProject.file(findProperty('web') ?: 'build/web')
+/** What `scripts/android/trials.ts` made for the tests. */
+def trials = rootProject.file('build/trials')
 /** The name is in one place, see decision 0003. */
 def appName = (new File(root, 'src/ui/app-name.ts').text =~ /APP_NAME = '([^']+)'/)[0][1]
 
@@ -26,9 +31,31 @@ android {
         versionCode = codeOf(version)
         versionName = version
         resValue 'string', 'app_name', appName
+        resValue 'string', 'update_address', updateAddress
+        resValue 'string', 'update_key', updateKey
+        resValue 'integer', 'side', new JsonSlurper().parse(rootProject.file('side.json')).side.toString()
     }
+    testBuildType 'trial'
     buildFeatures {
         resValues = true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    signingConfigs {
+        trial {
+            // Made by `trials.ts`, for one computer. It protects nothing.
+            storeFile = new File(trials, 'app.p12')
+            storePassword = 'trial-only'
+            keyAlias = 'key'
+            keyPassword = 'trial-only'
+        }
+    }
+    sourceSets {
+        trial {
+            res.srcDir new File(trials, 'res')
+        }
     }
     buildTypes {
         release {
@@ -36,11 +63,17 @@ android {
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
-        /** The same app for the tests in an emulator: signed with a key made on the spot, and a test can look inside. */
+        /**
+         * The same app for the tests in an emulator: with keys made on the spot, updates from a site on this computer, and a test can
+         * look inside.
+         */
         trial {
             initWith release
             matchingFallbacks = ['release']
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.trial
+            resValue 'string', 'update_address', 'https://10.0.2.2:8443/'
+            def key = new File(trials, 'update.pub')
+            resValue 'string', 'update_key', key.exists() ? key.text : ''
         }
     }
     androidResources {
@@ -53,10 +86,10 @@ android {
     }
 }
 
-/** Puts the built web app and the settings of Capacitor in the app. */
+/** Puts the page and the settings of Capacitor in the app. */
 abstract class WebFiles extends DefaultTask {
     @InputDirectory
-    abstract DirectoryProperty getDist()
+    abstract DirectoryProperty getWeb()
 
     @InputFile
     abstract RegularFileProperty getConfig()
@@ -73,18 +106,11 @@ abstract class WebFiles extends DefaultTask {
     @TaskAction
     void copy() {
         files.sync {
-            from(dist) {
+            from(web) {
                 into 'public'
-                // What only a server or a browser uses.
-                exclude '_headers', 'sw.js', 'manifest.webmanifest', 'icon-*.png'
             }
             into output
         }
-        // The app has no server to send this header, so the page says it. `frame-ancestors` works only in a header.
-        def headers = dist.file('_headers').get().asFile.text
-        def policy = (headers =~ /Content-Security-Policy: (.*); frame-ancestors 'none'/)[0][1]
-        def page = output.file('public/index.html').get().asFile
-        page.text = page.text.replaceFirst('<head>', "<head><meta http-equiv=\"Content-Security-Policy\" content=\"$policy\" />")
         def settings = new JsonSlurper().parse(config.get().asFile)
         settings.android.webContentsDebuggingEnabled = debugging.get()
         settings.loggingBehavior = debugging.get() ? 'debug' : 'none'
@@ -97,9 +123,9 @@ abstract class WebFiles extends DefaultTask {
 androidComponents {
     onVariants(selector().all()) { variant ->
         def webFiles = tasks.register("${variant.name}WebFiles", WebFiles) {
-            dist = new File(root, 'dist')
-            config = rootProject.file('capacitor.config.json')
-            debugging = variant.buildType != 'release'
+            it.web = web
+            it.config = rootProject.file('capacitor.config.json')
+            it.debugging = variant.buildType != 'release'
         }
         variant.sources.assets.addGeneratedSourceDirectory(webFiles) { it.output }
     }
@@ -109,6 +135,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'androidx.appcompat:appcompat:1.8.0'
     implementation 'androidx.activity:activity:1.13.0'
+    testImplementation 'junit:junit:4.13.2'
 }
 
 /** So that `gradle.lockfile` says what the app ships. A test compares it with CREDITS.md. */

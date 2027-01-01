@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app for the tests gets its updates from a site on the computer that runs them, and trusts nobody else. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="@raw/trial_site" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

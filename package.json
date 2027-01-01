@@ -15,7 +15,7 @@
     "types": "tsc",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "android": "npm run build && scripts/android/gradle.sh assembleTrial assembleRelease && node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk",
+    "android": "npm run build && node scripts/android/trials.ts && node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk",
     "test:android": "playwright test --config playwright.android.config.ts",
     "publish:web": "gh workflow run publish.yml --ref main"
   },

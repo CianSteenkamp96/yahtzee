@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { Fragment } from 'preact';
 import { ROWS } from '../game/index.ts';
 import type { Setup, View } from '../session/index.ts';
@@ -17,6 +18,8 @@ type Props = {
   gameOn: View | null;
   /** What to know first, such as about a game that cannot be opened. */
   note: string | null;
+  /** About a new version. */
+  news: ComponentChildren;
   onGoOn: () => void;
   onPlay: (setup: Setup) => void;
   onSetup: () => void;
@@ -24,7 +27,8 @@ type Props = {
 };
 
 /** The same as last time is one tap. */
-export function Start({ skin, last, gameOn, note, onGoOn, onPlay, onSetup, onOpen }: Props) {
+export function Start(props: Props) {
+  const { skin, last, gameOn, note, news, onGoOn, onPlay, onSetup, onOpen } = props;
   const setup = setupOf(draftOf(last));
   return (
     <main class="menu-page start">
@@ -37,6 +41,7 @@ export function Start({ skin, last, gameOn, note, onGoOn, onPlay, onSetup, onOpe
       <div class="menu-paper">
         <div class="menu-body">
           {note && <p class="start-note">{note}</p>}
+          {news}
           {gameOn && (
             <button type="button" class="button start-button" onClick={onGoOn}>
               Go on{' '}

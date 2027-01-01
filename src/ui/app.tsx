@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AppUpdates, Update } from '../platform/android-updates.ts';
 import { matchBars } from '../platform/bars.ts';
 import { isSafariTab } from '../platform/keep-storage.ts';
 import type { Games, Session, Setup } from '../session/index.ts';
@@ -8,6 +9,7 @@ import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
 import './lounge/menus.css';
+import { LookForVersion, NewVersion } from './new-version.tsx';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
 import { pagesOn } from './pages.ts';
@@ -46,12 +48,14 @@ type Props = {
   games: Games;
   store: SettingsStore;
   speaker: Speaker;
+  /** Only in the Android app. */
+  updates: AppUpdates | null;
   /** Gets a question, which tells if a new version may take over now. Without a game, a choice or a save to lose. */
   onReady: (isQuiet: () => Promise<boolean>) => void;
 };
 
 /** Decides what is on the screen, and is the only one that opens, starts and ends games. */
-export function App({ games, store, speaker, onReady }: Props) {
+export function App({ games, store, speaker, updates, onReady }: Props) {
   const [pages] = useState(() => pagesOn(window));
   const [place, setPlace] = useState(pages.place);
   const [settings, setSettings] = useState(store.read);
@@ -60,6 +64,9 @@ export function App({ games, store, speaker, onReady }: Props) {
   /** What waits for an answer about the game that is on. */
   const [wanted, setWanted] = useState<Setup | null>(null);
   const count = useRef(0);
+  const [update, setUpdate] = useState<Update | null>(null);
+  /** What the storage said last. */
+  const [answer, setAnswer] = useState<{ status: string } | null>(null);
 
   const session = opened?.session ?? null;
   const gameOn = session?.view.state.turn ? session.view : null;
@@ -82,6 +89,7 @@ export function App({ games, store, speaker, onReady }: Props) {
     const at = opened ? from : null;
     setHalt({ at, trouble: null });
     const result = await games.open();
+    setAnswer({ status: result.status });
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
     if (result.status === 'no-storage') {
@@ -101,6 +109,7 @@ export function App({ games, store, speaker, onReady }: Props) {
     const from = pages.place;
     setHalt({ at: from, trouble: null });
     const result = await games.start(setup, replaces);
+    setAnswer({ status: result.ok || result.reason === 'game-on' ? 'ready' : result.reason });
     const stays = () => pages.place === from;
     if (result.ok) {
       have(result.session);
@@ -162,6 +171,9 @@ export function App({ games, store, speaker, onReady }: Props) {
   useEffect(() => {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
+  // After drawing it, because a version that cannot show this has to go.
+  useEffect(() => void (answer && updates?.answered(__ABOUT__.version, answer.status)), [answer]);
+  useEffect(() => updates?.watch(setUpdate), []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
   const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
   const colours = coloursOf(settings);
@@ -171,6 +183,11 @@ export function App({ games, store, speaker, onReady }: Props) {
       ?.setAttribute('content', `${colours['--floor-top']}`);
     matchBars({ ink: `${colours['--ink']}`, behind: `${colours['--floor-top']}` });
   }, [settings.theme]);
+
+  /** Never in a game, and only when everything is saved. */
+  const useUpdate = async () => {
+    if ((await games.settled()) && pages.place.page === 'start') updates?.use();
+  };
 
   const isHalted = halt !== null && (halt.at === null || halt.at === place);
   function page() {
@@ -184,6 +201,7 @@ export function App({ games, store, speaker, onReady }: Props) {
             last={last}
             gameOn={gameOn}
             note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
+            news={<NewVersion update={update} onUse={useUpdate} onAllow={() => updates?.allow()} />}
             onGoOn={() => open(true)}
             onPlay={play}
             onSetup={() => pages.enter('setup')}
@@ -235,7 +253,13 @@ export function App({ games, store, speaker, onReady }: Props) {
           />
         );
       case 'about':
-        return <AboutPage skin={skin} onBack={pages.back} />;
+        return (
+          <AboutPage
+            skin={skin}
+            look={updates && <LookForVersion updates={updates} update={update} />}
+            onBack={pages.back}
+          />
+        );
     }
   }
 

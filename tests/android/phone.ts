@@ -9,7 +9,7 @@ const CONTAINER = 'yahtzee-android-phone';
 const PAGES = `http://127.0.0.1:${Number(process.env.ANDROID_PORT ?? 5470)}`;
 const ACTIVITY = 'app.dice.MainActivity';
 
-const inside = (words: readonly string[], input?: Buffer) =>
+export const inside = (words: readonly string[], input?: Buffer) =>
   execFileSync('docker', ['exec', '-i', CONTAINER, ...words], { encoding: 'utf8', input });
 export const adb = (...words: string[]) => inside(['adb', ...words]);
 export const shell = (command: string) => adb('shell', command).trim();
@@ -21,6 +21,12 @@ export function install(apk: string): string {
   for (const line of packages().filter(Boolean)) adb('uninstall', line.replace('package:', ''));
   adb('install', '/tmp/app.apk');
   return (packages()[0] ?? '').replace('package:', '');
+}
+
+/** Puts an app on top of the one that is there, as someone does by hand. */
+export function installOnTop(apk: string) {
+  inside(['sh', '-c', 'cat > /tmp/app.apk'], readFileSync(apk));
+  adb('install', '-r', '/tmp/app.apk');
 }
 
 /** Waits until the phone can be used. */
@@ -54,10 +60,23 @@ export async function openApp(id: string): Promise<Page> {
   return pageOf(id);
 }
 
+/** The same, without looking inside. */
+export const start = (id: string) => void shell(`am start -W -n ${id}/${ACTIVITY}`);
+
+const socketOf = (id: string) => `webview_devtools_remote_${pidOf(id)}`;
+/** If there is a page in the app, also one that stays empty. */
+export const hasPage = (id: string) => `${shell('cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
+
+/** The versions that the app keeps, apart from the one in its APK. */
+export const versionsOf = (id: string) =>
+  shell(`su 0 ls /data/user/0/${id}/no_backup/versions`)
+    .split('\n')
+    .filter((name) => /^\d+$/.test(name));
+
 /** The page that the app shows now. A test can only look inside an app that was built for that. */
 export async function pageOf(id: string): Promise<Page> {
-  const socket = `webview_devtools_remote_${pidOf(id)}`;
-  await expect.poll(() => shell('cat /proc/net/unix')).toContain(socket);
+  await expect.poll(() => hasPage(id)).toBe(true);
+  const socket = socketOf(id);
   adb('forward', 'tcp:9222', `localabstract:${socket}`);
   const browser = await chromium.connectOverCDP(PAGES, { noDefaults: true });
   const page = browser.contexts()[0]?.pages()[0];
@@ -122,6 +141,48 @@ export async function restart() {
   adb('wait-for-device');
   await isOn();
 }
+
+/** Everything that is on the screen now, also of Android itself: its text and where its middle is. */
+function parts() {
+  const xml = inside([
+    'adb',
+    'exec-out',
+    'uiautomator dump /data/local/tmp/screen.xml >/dev/null 2>&1; cat /data/local/tmp/screen.xml',
+  ]);
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const of = (name: string) => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '';
+    const [left = 0, top = 0, right = 0, bottom = 0] =
+      of('bounds').match(/\d+/g)?.map(Number) ?? [];
+    return {
+      text: of('text') || of('content-desc'),
+      isSwitch: of('checkable') === 'true',
+      x: (left + right) / 2,
+      y: (top + bottom) / 2,
+    };
+  });
+}
+
+/** All text on the screen, as a screen reader finds it. */
+export const text = () =>
+  parts()
+    .map((part) => part.text)
+    .join(' ');
+
+/** Taps something of Android, as a finger does. Without `text` it is the switch on the screen. */
+export async function tap(text?: string) {
+  const wanted = () =>
+    parts().find((part) => (text ? part.text.toLowerCase() === text.toLowerCase() : part.isSwitch));
+  await expect.poll(wanted, { timeout: 30_000 }).toBeTruthy();
+  const { x, y } = wanted() ?? { x: 0, y: 0 };
+  shell(`input tap ${x} ${y}`);
+}
+
+/** The version code that Android knows. */
+export const versionCode = (id: string) =>
+  Number(shell(`dumpsys package ${id} | grep -m1 versionCode`).match(/versionCode=(\d+)/)?.[1]);
+
+/** The date of the phone, as `date` in a shell wants it. */
+export const setDate = (date: string) => shell(`su 0 date ${date}`);
 
 /** What the camera hides, as on a phone with a large one in the middle. */
 export const setCamera = (isThere: boolean) =>
