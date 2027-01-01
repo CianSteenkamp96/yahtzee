@@ -32,7 +32,7 @@ const importsOf = (text: string) =>
   );
 
 /** These have one way in. Tests may also use their made-up cards, dice and games. */
-const ONE_WAY_IN = ['game', 'bots', 'session'];
+const ONE_WAY_IN = ['game', 'bots', 'session', 'stats'];
 const isOpen = (target: string, isTest: boolean) => {
   const folder = target.split('/')[0] ?? '';
   const open = [`${folder}/index.ts`, ...(isTest ? [`${folder}/testing.ts`] : [])];
@@ -101,6 +101,7 @@ describe('layers', () => {
     expect(
       problems('ui/a.ts', "import '../session/store.ts'; import '../session/index.ts';"),
     ).toEqual(['../session/store.ts']);
+    expect(problems('ui/a.ts', "import '../stats/statistics.ts';")).toHaveLength(1);
     expect(problems('game/a.ts', "import './testing.ts';")).toEqual(['./testing.ts']);
   });
 

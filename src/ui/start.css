@@ -62,7 +62,8 @@
   gap: 10px;
 }
 .start-more button {
-  flex: 1;
+  flex: 1 1 auto;
+  padding: 0 8px;
   min-height: 52px;
   border-radius: 26px;
   background: color-mix(in srgb, var(--ink) 8%, var(--paper));

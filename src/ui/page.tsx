@@ -15,6 +15,8 @@ export const Page = (props: { hero: ComponentChildren; children?: ComponentChild
 );
 
 type MenuPageProps = {
+  /** For a page with a style of its own. */
+  class?: string;
   title: string;
   /** Under the title, if there is room. */
   hero: ComponentChildren;
@@ -27,8 +29,16 @@ type MenuPageProps = {
 };
 
 /** A page that you can scroll, with a way back. */
-export const MenuPage = ({ title, hero, showsHero, onBack, foot, children }: MenuPageProps) => (
-  <main class={`menu-page ${showsHero ? 'menu-page-tall' : ''}`}>
+export const MenuPage = ({
+  class: className = '',
+  title,
+  hero,
+  showsHero,
+  onBack,
+  foot,
+  children,
+}: MenuPageProps) => (
+  <main class={`menu-page ${showsHero ? 'menu-page-tall' : ''} ${className}`}>
     <header class="menu-head">
       <div class="menu-bar">
         <button type="button" class="round-button" aria-label="Back" onClick={onBack}>

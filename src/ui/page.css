@@ -74,10 +74,25 @@
   text-align: center;
   white-space: nowrap;
 }
+.button-round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  padding: 0;
+}
 .button-quiet {
   background: none;
   box-shadow: inset 0 0 0 2px var(--ink);
   color: var(--ink);
+}
+
+/* Three buttons next to each other on a phone. */
+@media (max-width: 420px) {
+  .button:has(~ .button-round) {
+    padding: 0 8px;
+    font-size: 16px;
+  }
 }
 
 .menu-page {

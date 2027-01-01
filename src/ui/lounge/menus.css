@@ -71,4 +71,21 @@
   .look-lounge .start .menu-head .page-title {
     font-size: calc(0.18 * var(--tray-size));
   }
+
+  /* More in the tray than a title and dice. */
+  .look-lounge .menu-page.stats .menu-head {
+    gap: 14px;
+  }
+  .look-lounge .stats .menu-head .page-title {
+    font-size: calc(0.07 * var(--tray-size));
+  }
+  .look-lounge .menu-page.stats .menu-head .menu-hero {
+    width: calc(0.7 * var(--tray-size));
+  }
+  .look-lounge .stats-highest b {
+    font-size: calc(0.13 * var(--tray-size));
+  }
+  .look-lounge .last-games-key {
+    justify-content: center;
+  }
 }

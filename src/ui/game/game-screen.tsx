@@ -28,7 +28,7 @@ type Props = {
   dialog: DialogId | null;
   onDialog: (dialog: DialogId) => void;
   onCloseDialog: () => void;
-  onOpen: (page: 'settings' | 'guide') => void;
+  onOpen: (page: 'statistics' | 'settings' | 'guide') => void;
   /** Opens the game again that went on in another tab. */
   onReopen: () => void;
   /** To the start, where a game that is on can go on. */
@@ -60,6 +60,7 @@ export function GameScreen(props: Props) {
           justNow={game.hasPlayed}
           onAgain={() => props.onAgain(setupIn(view))}
           onNew={props.onNew}
+          onStatistics={() => props.onOpen('statistics')}
         />
       ) : (
         <Look

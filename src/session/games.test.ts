@@ -103,6 +103,29 @@ test('a finished game is kept once, and its end can still be opened', async () =
   expect(await restarted.games.finished()).toEqual(all);
 });
 
+test.each(['full', 'fails'] as const)(
+  'older finished games stay when the storage %s at the last score, and the new one comes once',
+  async (how) => {
+    const { games, clock, store } = app();
+    await playOn(await started(games, setup([ann])), clock);
+    const older = [...store.ended.values()];
+    expect(older).toHaveLength(1);
+    const session = await started(games, setup([ann]));
+    const last = await beforeTheLastScore(session, clock);
+    store.does = how;
+    session.act(last);
+    await clock.pass(25_000);
+    expect(session.view.problem).toBe('no-storage');
+    expect([...store.ended.values()]).toEqual(older);
+    store.does = 'works';
+    session.tryAgain();
+    await clock.pass(20_000);
+    const all = await games.finished();
+    expect(all).toMatchObject({ ok: true, games: [older[0], { id: session.view.id }] });
+    expect(store.ended.size).toBe(2);
+  },
+);
+
 test('the app closes before the last score is saved: the game is still on, and is kept once later', async () => {
   const { games, clock, store } = app();
   const session = await started(games, setup([ann]));
@@ -368,4 +391,14 @@ test('finished games that cannot be read are counted and kept', async () => {
   store.ended.set('x', { version: 2 } as unknown as SavedGame);
   expect(await games.finished()).toEqual({ ok: true, games: [], unreadable: 1 });
   expect(store.ended.size).toBe(1);
+});
+
+test('a game without an end among the finished ones does not count, and is kept', async () => {
+  const { games, clock, store } = app();
+  await playOn(await started(games, setup([ann])), clock);
+  await started(games, setup([ann, bot]));
+  const going = savedIn(store);
+  store.ended.set(going.id, going);
+  expect(await games.finished()).toMatchObject({ games: [{ seats: [ann] }], unreadable: 1 });
+  expect(store.ended.size).toBe(2);
 });

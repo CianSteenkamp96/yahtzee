@@ -1,5 +1,6 @@
 import { winners } from '../../game/index.ts';
 import type { View } from '../../session/index.ts';
+import { Icon } from '../icons.tsx';
 import { Page, PageButtons, PageTitle } from '../page.tsx';
 import { Celebration } from './celebration.tsx';
 import { Scorecards } from './scorecards.tsx';
@@ -13,9 +14,10 @@ type Props = {
   justNow: boolean;
   onAgain: () => void;
   onNew: () => void;
+  onStatistics: () => void;
 };
 
-export function End({ view, players, justNow, onAgain, onNew }: Props) {
+export function End({ view, players, justNow, onAgain, onNew, onStatistics }: Props) {
   const winning = winners(view.state);
   const { big, small } = saysEnd(view.seats, view.state, winning);
   const aPersonWins = winning.some((seat) => view.seats[seat]?.kind === 'person');
@@ -36,6 +38,14 @@ export function End({ view, players, justNow, onAgain, onNew }: Props) {
         </button>
         <button type="button" class="button button-quiet" onClick={onNew}>
           New game
+        </button>
+        <button
+          type="button"
+          class="button button-quiet button-round"
+          aria-label="Statistics"
+          onClick={onStatistics}
+        >
+          <Icon name="chart" size={24} />
         </button>
       </PageButtons>
     </Page>

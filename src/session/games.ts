@@ -110,7 +110,10 @@ export function gamesOn(device: Device): Games {
   async function finished(): Promise<FinishedResult> {
     const result = await ask((signal) => store.finished(signal));
     if (!result.ok) return { ok: false, reason: reasonOf(result) };
-    const games = result.value.map(readSavedGame).flatMap((read) => (read.ok ? read.game : []));
+    const games = result.value
+      .map(readSavedGame)
+      // Without an end it would count as lost.
+      .flatMap((read) => (read.ok && read.game.finishedAt !== null ? read.game : []));
     return { ok: true, games, unreadable: result.value.length - games.length };
   }
 

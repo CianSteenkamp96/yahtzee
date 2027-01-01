@@ -33,4 +33,4 @@ held dice that visibly move, scores that are worth something standing out, and s
 - The light in the middle of Felt and Ocean is a little darker. Small text on it was too hard to read.
 - Names of rows are written in full from 1000 px wide, when the screen is wider than high.
 
-The pages around the game have no mock-ups. They use the same paper, floor and big button, and in Lounge the title and the dice lie in the tray.
+The pages around the game and the statistics have no mock-ups. They use the same paper, floor and big button, and in Lounge the title and the dice lie in the tray.

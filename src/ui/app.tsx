@@ -17,6 +17,7 @@ import { setupIn } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
 import type { Speaker } from './sounds/index.ts';
 import { Start } from './start.tsx';
+import { StatsPage } from './stats/stats-page.tsx';
 import { THEMES } from './themes.ts';
 import { useShaking } from './use-shaking.ts';
 
@@ -195,6 +196,15 @@ export function App({ games, store, speaker }: Props) {
         );
       case 'guide':
         return <Guide skin={skin} onBack={pages.back} />;
+      case 'statistics':
+        return (
+          <StatsPage
+            skin={skin}
+            read={games.finished}
+            onBack={pages.back}
+            onStart={() => pages.enter('setup')}
+          />
+        );
       case 'about':
         return <AboutPage skin={skin} onBack={pages.back} />;
     }
