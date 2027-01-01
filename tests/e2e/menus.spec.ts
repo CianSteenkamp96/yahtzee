@@ -157,6 +157,9 @@ test('settings show at once what they do, in a game too, and are kept', async ({
   const before = await colour(page, '--paper');
   await page.getByRole('radio', { name: 'Night, Studio' }).check();
   expect(await colour(page, '--paper')).not.toBe(before);
+  // The bar of the phone above the app.
+  const bar = page.locator('meta[name=theme-color]');
+  await expect(bar).toHaveAttribute('content', await colour(page, '--floor-top'));
   const follow = page.getByRole('checkbox', { name: 'Follow the theme' });
   await expect(follow).toBeChecked();
   await expect(page.getByText('Green and matte, as in Night')).toBeVisible();

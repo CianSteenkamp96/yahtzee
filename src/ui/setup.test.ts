@@ -96,9 +96,10 @@ describe('"you"', () => {
     const draft = removePlayer(addPlayer(moveUp(nobody, 1), 'person'), 0);
     expect(setupOf(draft).you).toBeNull();
   });
-  test('is never somebody new with the place of who left', () => {
-    const draft = addPlayer(removePlayer(people('Anna', 'Ben'), 0), 'person');
+  test.each([0, 1])('is never somebody new with the place of who left: %i', (you) => {
+    const draft = addPlayer(removePlayer({ ...people('Anna', 'Ben'), you }, you), 'person');
     expect(setupOf(draft).you).toBeNull();
+    expect(new Set(draft.players.map(({ key }) => key)).size).toBe(2);
   });
 });
 

@@ -15,7 +15,7 @@ type Credit = {
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-/** The rows of a table in Markdown, with only the words of its links. */
+/** The rows of a table in Markdown, with only the words of its links and code. */
 const rowsOf = (markdown: string) =>
   markdown
     .split('\n')
@@ -25,20 +25,24 @@ const rowsOf = (markdown: string) =>
       line
         .split('|')
         .slice(1, -1)
-        .map((cell) => cell.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()),
+        .map((cell) =>
+          cell
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+            .replaceAll('`', '')
+            .trim(),
+        ),
     );
 
-/** `licences` has the text for each package in the app. Each needs a line in `CREDITS.md`. */
-export function creditsOf(markdown: string, licences: ReadonlyMap<string, string>): Credit[] {
-  const texts = new Map(licences);
-  const credits = rowsOf(markdown).map(([name = '', licence = '']): Credit => {
-    const word = name.toLowerCase().match(/^\w+/)?.[0] ?? '';
-    const text = texts.get(word) ?? null;
-    texts.delete(word);
-    return { name, licence, text };
-  });
-  if (texts.size > 0) throw new Error(`Not in CREDITS.md: ${[...texts.keys()]}`);
-  return credits;
+/** `texts` has the licence of each package in the app. Each needs a line in `CREDITS.md`. */
+export function creditsOf(markdown: string, texts: ReadonlyMap<string, string>): Credit[] {
+  const rows = rowsOf(markdown);
+  const missing = [...texts.keys()].filter((name) => !rows.some((row) => row[2] === name));
+  if (missing.length > 0) throw new Error(`Not in CREDITS.md: ${missing}`);
+  return rows.map(([name = '', licence = '', packageName = '']) => ({
+    name,
+    licence,
+    text: texts.get(packageName) ?? null,
+  }));
 }
 
 export function readAbout(): About {
@@ -47,10 +51,7 @@ export function readAbout(): About {
     dependencies: Record<string, string>;
   };
   const texts = new Map(
-    Object.keys(dependencies).map((name) => [
-      name.split('/').at(-1) ?? '',
-      read(`node_modules/${name}/LICENSE`).trim(),
-    ]),
+    Object.keys(dependencies).map((name) => [name, read(`node_modules/${name}/LICENSE`).trim()]),
   );
   return { version, credits: creditsOf(read('CREDITS.md'), texts) };
 }

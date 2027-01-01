@@ -210,6 +210,12 @@ describe('after a score', () => {
     expect(now.round).toBe(1);
   });
 
+  test('the round stays too, when that score was the last of it', () => {
+    const view = { seats: people(2), players: [player({ fives: 15 }), player({ ones: 3 })] };
+    expect(table({ ...view, scoredBy: 1 }, { lastScore: { ...lastScore, seat: 1 } }).round).toBe(1);
+    expect(table(view).round).toBe(2);
+  });
+
   test('also after the last score of the game', () => {
     const view = { seats: [...people(1), dot], players: [full, full], seat: null };
     const now = table(

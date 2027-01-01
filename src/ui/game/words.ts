@@ -68,14 +68,15 @@ export const levelOf = (seat: Seat | undefined): string | null =>
 export const fullNameOf = (seats: Seats, seat: number): string =>
   [nameOf(seats, seat), levelOf(seats[seat])?.toLowerCase()].filter(Boolean).join(', ');
 
-export const list = (words: readonly string[]) =>
+const list = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+export const filledIn = (card: Scorecard) => ROWS.filter((row) => card.rows[row] !== null).length;
 
 /** The round that is on, from 1. */
 export function roundOf({ players, turn }: GameState): number {
   const card = players[turn?.seat ?? 0]?.card;
-  const filled = ROWS.filter((row) => card && card.rows[row] !== null).length;
-  return Math.min(filled + 1, ROWS.length);
+  return Math.min((card ? filledIn(card) : 0) + 1, ROWS.length);
 }
 
 /** A score as it landed on a card. */

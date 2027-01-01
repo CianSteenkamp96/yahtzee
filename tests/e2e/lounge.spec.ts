@@ -362,7 +362,7 @@ test('another look during a turn loses nothing', async ({ page }) => {
 });
 
 test('another look halfway a throw tells nothing early, and the turn goes on', async ({ page }) => {
-  await show(page, 'case=yahtzee-comes&slow');
+  await show(page, 'case=yahtzee-comes&slow=throw');
   await button(page, /^Roll/).click();
   await expect(page.locator('.die-moving')).toHaveCount(2);
   await chooseTheme(page, 'night');

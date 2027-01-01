@@ -411,21 +411,75 @@ test('a game that cannot start says why, and nobody loses what they chose', asyn
   await expect(page.getByRole('heading', { name: 'Update first' })).toBeVisible();
 
   // Another tab started a game. It is not replaced, and not opened without asking.
-  await show(page, 'case=alone&open=none&start=game-on');
-  await play();
+  await show(page, 'case=alone&page=setup&open=none&start=game-on');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('button', { name: 'Go on Round 8 of 13' })).toBeVisible();
 });
 
-test('a start that takes long does not take you away from where you went', async ({ page }) => {
-  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
+test('what cannot be saved stands only where it was asked, and going back is possible', async ({
+  page,
+}) => {
   const title = page.getByRole('heading', { level: 1 });
-  await show(page, 'case=turn&page=setup&slow');
+  const tap = (name: string) => page.getByRole('button', { name }).click();
+  await show(page, 'case=turn&page=setup&open=ready&open=no-storage&start=no-storage');
+  for (const answer of ['Keep playing', 'End it and start new']) {
+    await tap('Start');
+    await tap(answer);
+    await expect(title).toHaveText('Cannot save');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goBack();
+    await expect(title).toHaveText('New game');
+  }
+
+  // Another tab started a game, and then it cannot be read.
+  await show(page, 'case=alone&page=setup&open=none&start=game-on&open=no-storage');
+  await tap('Start');
+  await expect(title).toHaveText('Cannot save');
+  await tap('Try again');
+  await expect(title).toHaveText('New game');
+  await tap('Start');
+  await expect(page.getByRole('dialog', { name: 'End the game that is on?' })).toBeVisible();
+});
+
+test('without a game, its page is the start', async ({ page }) => {
+  await show(page, 'page=game&open=none');
+  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
+});
+
+test('after the end you can choose who plays next', async ({ page }) => {
+  await show(page, 'case=end');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New game');
+  await expect(page.getByRole('listitem')).toHaveCount(6);
+});
+
+const answer = (page: Page) =>
+  page.evaluate(() => (window as unknown as { answer(): void }).answer());
+
+test('a game that opens late does not take you away from where you went', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  await show(page, 'case=turn&page=setup&slow=open');
+  await answer(page);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(line(page, 'Opening your game')).toBeVisible();
+  await page.goBack();
+  await expect(title).toHaveText('New game');
+  await answer(page);
+  // Long enough for the answer to do something wrong.
+  await page.waitForTimeout(200);
+  await expect(title).toHaveText('New game');
+});
+
+test('a start that takes long does not take you away from where you went', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  await show(page, 'case=turn&page=setup&slow=start');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('button', { name: 'End it and start new' }).click();
   await expect(line(page, 'Opening your game')).toBeVisible();
   await page.goBack();
   await expect(title).toHaveText('New game');
-  await answer();
+  await answer(page);
   await page.getByRole('button', { name: 'Back' }).click();
   // The new game is there, and waits.
   await expect(page.getByRole('button', { name: 'Go on Round 1 of 13' })).toBeVisible();

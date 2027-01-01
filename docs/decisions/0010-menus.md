@@ -13,14 +13,13 @@
 | Settings, How to play | The start, or the menu in a game, in the place of that menu | Where you came from |
 | About | Settings | Settings |
 | "End the game that is on?" | Starting a game while one is on | The page below it, and nothing ends |
-| "Opening", "Cannot save", "Update first" | In the place of a page that waits for the storage | The page before that one |
+| "Opening", "Cannot save", "Update first" | In the place of a page that waits for the storage | The page before that one. Only when the app opens, every page waits |
 
 - **Going back never ends a game.** Only "End it and start new" does. "Keep playing" opens the game.
 - **Opening the app shows the start, with "Go on" first.** So back means the same everywhere. It costs one tap after Android closed the app.
 - **A dialog never comes back,** not through Forward and not after a reload. It belongs to a moment that is over, so we take one step back instead.
 - **A late answer never moves you.** Who went back while a game was starting stays there, and the start offers that game.
 - **Settings take the place of the game on the screen.** So a row that was only selected is no longer selected after it. Dice, held dice and points stay.
-
 - **On a laptop the whole page scrolls, and the left half stays.** So the keyboard and the wheel work everywhere.
 
 ## Setting up a game
