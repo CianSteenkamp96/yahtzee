@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { matchBars } from '../platform/bars.ts';
 import { isSafariTab } from '../platform/keep-storage.ts';
 import type { Games, Session, Setup } from '../session/index.ts';
 import { AboutPage } from './about.tsx';
@@ -168,6 +169,7 @@ export function App({ games, store, speaker, onReady }: Props) {
     document
       .querySelector('meta[name=theme-color]')
       ?.setAttribute('content', `${colours['--floor-top']}`);
+    matchBars({ ink: `${colours['--ink']}`, behind: `${colours['--floor-top']}` });
   }, [settings.theme]);
 
   const isHalted = halt !== null && (halt.at === null || halt.at === place);

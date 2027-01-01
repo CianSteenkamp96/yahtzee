@@ -15,9 +15,13 @@
     "types": "tsc",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "android": "npm run build && scripts/android/gradle.sh assembleTrial assembleRelease && node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk",
+    "test:android": "playwright test --config playwright.android.config.ts",
     "publish:web": "gh workflow run publish.yml --ref main"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
     "@fontsource-variable/geist": "6.0.2",
     "@fontsource-variable/outfit": "6.0.1",
     "preact": "11.3.0"
