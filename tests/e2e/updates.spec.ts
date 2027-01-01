@@ -138,6 +138,20 @@ test('a roll that is not saved yet holds the restart back', async ({ page }) => 
   expect(await calls(page, 'use')).toEqual([]);
 });
 
+test('someone who is on another page by then is not taken away from it', async ({ page }) => {
+  await open(page, { next: '9.0.0' });
+  await page.evaluate(() => {
+    // Both before the app knows that everything is saved.
+    for (const name of ['Restart now', 'Settings']) {
+      const all = [...document.querySelectorAll('button')];
+      all.find((one) => one.textContent?.trim() === name)?.click();
+    }
+  });
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await calls(page, 'use')).toEqual([]);
+});
+
 const ON_THE_START: [string, Partial<Update>, RegExp, string | null][] = [
   [
     'an app that may not install',

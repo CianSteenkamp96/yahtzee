@@ -82,6 +82,9 @@
 .new-version p {
   margin: 0;
 }
+.menu-body .new-version + p {
+  margin-top: 12px;
+}
 .new-version .button {
   flex: none;
   align-self: start;
