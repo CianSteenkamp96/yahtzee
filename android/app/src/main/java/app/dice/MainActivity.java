@@ -3,6 +3,7 @@ package app.dice;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -16,6 +17,8 @@ public class MainActivity extends BridgeActivity {
 
     /** A page that crashes again this soon would do so for ever. */
     private static final long SOON_MS = 30_000;
+    /** In percent. With larger text the card loses its points on a narrow phone, so for now we stop there. */
+    private static final int LARGEST_TEXT = 130;
     private static long lastCrash = -SOON_MS;
 
     private Updates updates;
@@ -35,7 +38,10 @@ public class MainActivity extends BridgeActivity {
             }
         });
         // Without a WebView there is no bridge, and Capacitor says so on the screen.
-        if (bridge != null) bridge.addWebViewListener(new WebViewListener() {
+        if (bridge == null) return;
+        WebSettings page = bridge.getWebView().getSettings();
+        page.setTextZoom(Math.min(page.getTextZoom(), LARGEST_TEXT));
+        bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 return updates.crashed() || startAgain();

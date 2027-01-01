@@ -2,7 +2,9 @@ package app.dice;
 
 import static android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.view.View;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -11,6 +13,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** The screen of the phone. `src/platform/` decides what it does. */
 @CapacitorPlugin(name = "Screen")
 public class ScreenPlugin extends Plugin {
+
+    private Integer colour;
 
     @PluginMethod
     public void stayOn(PluginCall call) {
@@ -25,10 +29,25 @@ public class ScreenPlugin extends Plugin {
     /** What shows where the page is not. See `src/platform/bars.ts`. */
     @PluginMethod
     public void paint(PluginCall call) {
-        int colour = Color.parseColor(call.getString("colour", "#000000"));
+        int wanted = Color.parseColor(call.getString("colour", "#000000"));
         getActivity().runOnUiThread(() -> {
-            getActivity().getWindow().getDecorView().setBackgroundColor(colour);
+            colour = wanted;
+            background().setBackgroundColor(wanted);
             call.resolve();
         });
+    }
+
+    /** Capacitor puts its own colour back then, also a moment later. */
+    @Override
+    protected void handleOnConfigurationChanged(Configuration changed) {
+        super.handleOnConfigurationChanged(changed);
+        View background = background();
+        background.post(() -> background.post(() -> {
+            if (colour != null) background.setBackgroundColor(colour);
+        }));
+    }
+
+    private View background() {
+        return getActivity().getWindow().getDecorView();
     }
 }

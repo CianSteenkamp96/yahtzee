@@ -1,6 +1,7 @@
 /**
  * Looks at a finished APK: is it our app, and can it do no more than it should?
  *   node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk
+ * After signing, give the SHA-256 of our certificate as well.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,8 @@ import { APP_NAME } from '../../src/ui/app-name.ts';
 
 /** All it may ask. The last one is for messages inside the app, and only the app itself can have it. */
 const PERMISSIONS = (id: string) => [
+  'android.permission.INTERNET',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
   'android.permission.VIBRATE',
   `${id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
 ];
@@ -18,22 +21,51 @@ const OPEN = [
   'androidx.profileinstaller.ProfileInstallReceiver for android.permission.DUMP',
 ];
 
+/** What Vite builds for, see `build.target` there. */
+const LOWEST_WEBVIEW = 111;
+/** Every place where an app can keep something. None of it may be copied to another phone or to a server. */
+const PLACES = ['root', 'file', 'database', 'sharedpref'].flatMap((place) => [
+  place,
+  `device_${place}`,
+]);
+
 type Part = Readonly<Record<string, string | undefined>> & { readonly kind: string };
 export type Apk = {
   readonly id: string;
   readonly name: string;
   readonly versionCode: number;
+  /** The SHA-256 of each certificate that signed it. None before signing. */
+  readonly signers: readonly string[];
   readonly manifest: readonly Part[];
+  /** What Android may copy, from `dataExtractionRules`. */
+  readonly copies: readonly Part[];
   /** Of Capacitor. */
   readonly settings: {
-    readonly server: { readonly androidScheme: string; readonly hostname: string };
-    readonly android: { readonly webContentsDebuggingEnabled: boolean };
+    readonly server: {
+      readonly androidScheme: string;
+      readonly hostname: string;
+      readonly errorPath?: string;
+      readonly url?: string;
+      readonly allowNavigation?: readonly string[];
+      readonly appStartPath?: string;
+    };
+    readonly android: {
+      readonly webContentsDebuggingEnabled: boolean;
+      readonly minWebViewVersion?: number;
+    };
+    readonly plugins: Readonly<Record<string, { readonly disabled?: boolean }>>;
   };
   /** The HTML that the app opens. */
   readonly page: string;
   readonly files: readonly string[];
 };
-export type Wanted = { readonly id: string; readonly name: string; readonly version: string };
+export type Wanted = {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  /** The SHA-256 of our certificate, or `null` for an app that still has to be signed. */
+  readonly signer: string | null;
+};
 
 /** Every part of a manifest with what it says, from `aapt2 dump xmltree`. */
 export function readManifest(tree: string): Part[] {
@@ -68,6 +100,9 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   const code = codeOf(wanted.version);
   check(apk.versionCode === code, `The version code is ${apk.versionCode}, not ${code}`);
 
+  const signers = apk.signers.join(' and ') || 'nobody';
+  check(signers === (wanted.signer ?? 'nobody'), `It is signed by ${signers}`);
+
   const asked = manifest.filter(({ kind }) => kind.startsWith('uses-permission'));
   same(
     'A permission',
@@ -86,10 +121,35 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
     check(app.usesCleartextTraffic !== 'true', 'usesCleartextTraffic is on');
   }
 
+  for (const kind of ['cloud-backup', 'device-transfer']) {
+    const from = apk.copies.findIndex((part) => part.kind === kind) + 1;
+    const next = apk.copies.findIndex(({ kind }, index) => index >= from && kind !== 'exclude');
+    const rules = from === 0 ? [] : apk.copies.slice(from, next === -1 ? undefined : next);
+    for (const place of [...PLACES, 'external']) {
+      const isLeftOut = rules.some(({ domain, path }) => domain === place && path === '.');
+      check(isLeftOut, `Android may copy from the phone, with ${kind}: ${place}`);
+    }
+  }
+  // 1 is `portrait`.
+  const main = manifest.find(({ name }) => name === OPEN[0]);
+  check(main?.screenOrientation === '1', 'It does not stay upright');
+
   // All games are kept under this address. Another one would begin without them.
   const { androidScheme, hostname } = settings.server;
   const address = `${androidScheme}://${hostname}`;
   check(address === 'https://localhost', `The page is at ${address}`);
+  for (const way of ['url', 'allowNavigation', 'appStartPath'] as const) {
+    check(!(way in settings.server), `server.${way} can lead to another page`);
+  }
+  for (const plugin of ['CapacitorCookies', 'CapacitorHttp']) {
+    const isOff = settings.plugins[plugin]?.disabled === true;
+    check(isOff, `${plugin} is on, and does not obey the Content-Security-Policy`);
+  }
+  const { errorPath } = settings.server;
+  check(Boolean(errorPath), 'There is no page for when it cannot open');
+  check(apk.files.includes(`assets/public/${errorPath}`), `${errorPath} is missing`);
+  const lowest = settings.android.minWebViewVersion;
+  check(lowest === LOWEST_WEBVIEW, `The lowest WebView is ${lowest}, not ${LOWEST_WEBVIEW}`);
   check(!settings.android.webContentsDebuggingEnabled, 'Others can look inside the page');
   const isSafe = /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; /.test(
     apk.page,
@@ -101,7 +161,7 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   return problems;
 }
 
-function readApk(path: string): Apk {
+export function readApk(path: string): Apk {
   const tool = (...words: string[]) =>
     execFileSync(
       'docker',
@@ -117,17 +177,41 @@ function readApk(path: string): Apk {
       { encoding: 'utf8' },
     );
   const file = `/apk/${basename(path)}`;
+  const manifest = readManifest(
+    tool('aapt2', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', file),
+  );
+  const rules = manifest.find(({ kind }) => kind === 'application')?.dataExtractionRules;
+  // Such as `@0x7f100001`. The file has another name in the finished app.
+  const rulesFile = tool('aapt2', 'dump', 'resources', file)
+    .split(`resource ${rules?.slice(1)} `)[1]
+    ?.match(/\(file\) (\S+)/)?.[1];
   const badging = tool('aapt2', 'dump', 'badging', file);
   const [, id = '', code] = badging.match(/^package: name='([^']*)' versionCode='(\d+)'/) ?? [];
   return {
     id,
+    signers: signersIn(tool, file),
     name: badging.match(/^application-label:'(.*)'$/m)?.[1] ?? '',
     versionCode: Number(code),
-    manifest: readManifest(tool('aapt2', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', file)),
+    manifest,
+    copies: rulesFile
+      ? readManifest(tool('aapt2', 'dump', 'xmltree', '--file', rulesFile, file))
+      : [],
     settings: JSON.parse(tool('unzip', '-p', file, 'assets/capacitor.config.json')),
     page: tool('unzip', '-p', file, 'assets/public/index.html'),
     files: tool('unzip', '-Z1', file).split('\n'),
   };
+}
+
+/** An APK without a good signature has no signers. */
+function signersIn(tool: (...words: string[]) => string, file: string): string[] {
+  try {
+    const certificates = tool('apksigner', 'verify', '--print-certs', file);
+    return [...certificates.matchAll(/certificate SHA-256 digest: (\w+)/g)].map(
+      ([, hash]) => `${hash}`,
+    );
+  } catch {
+    return [];
+  }
 }
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -137,6 +221,7 @@ if (import.meta.main) {
     id: read('android/gradle.properties').match(/^appId=(.*)$/m)?.[1] ?? '',
     name: APP_NAME,
     version: JSON.parse(read('package.json')).version,
+    signer: process.argv[3] ?? null,
   });
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

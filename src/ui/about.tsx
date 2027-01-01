@@ -6,7 +6,7 @@ import './about.css';
 import type { DiceSkin } from './dice/index.ts';
 import { DiceRow, MenuPage, SOME_DICE } from './page.tsx';
 
-const { version, credits } = __ABOUT__;
+const { version, credits, texts } = __ABOUT__;
 
 type Props = {
   skin: DiceSkin;
@@ -28,12 +28,12 @@ export const AboutPage = ({ skin, look, onBack }: Props) => (
     </p>
     <h2>Made with</h2>
     {credits.map(({ name, licence, text }) =>
-      text ? (
+      text !== null ? (
         <details key={name} class="licence">
           <summary class="line credit">
             <span>{name}</span> <small>{licence}</small>
           </summary>
-          <pre>{text}</pre>
+          <pre>{texts[text]}</pre>
         </details>
       ) : (
         <p key={name} class="line credit">

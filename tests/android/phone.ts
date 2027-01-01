@@ -5,7 +5,7 @@ import { chromium, expect } from '@playwright/test';
 
 /** The phone of `scripts/android/phone.sh`, with the app on it. */
 
-const CONTAINER = 'yahtzee-android-phone';
+const CONTAINER = process.env.ANDROID_PHONE ?? 'yahtzee-android-phone';
 const PAGES = `http://127.0.0.1:${Number(process.env.ANDROID_PORT ?? 5470)}`;
 const ACTIVITY = 'app.dice.MainActivity';
 
@@ -52,6 +52,18 @@ export const picture = () =>
     maxBuffer: 2 ** 26,
   });
 
+/** The colour of one pixel of the whole screen, such as `#f43f18`. */
+export function colourAt(x: number, y: number): string {
+  const screen = execFileSync('docker', ['exec', CONTAINER, 'adb', 'exec-out', 'screencap'], {
+    maxBuffer: 2 ** 26,
+  });
+  const [width, height] = [screen.readUInt32LE(0), screen.readUInt32LE(4)];
+  const at = screen.length - (width * height - y * width - x) * 4;
+  return `#${screen.subarray(at, at + 3).toString('hex')}`;
+}
+
+export const isRunning = (id: string) => pidOf(id) !== '';
+
 const pidOf = (id: string) => shell(`pidof ${id} || true`);
 
 /** Opens the app as a tap on its icon does, and gives the page that is in it. */
@@ -65,7 +77,8 @@ export const start = (id: string) => void shell(`am start -W -n ${id}/${ACTIVITY
 
 const socketOf = (id: string) => `webview_devtools_remote_${pidOf(id)}`;
 /** If there is a page in the app, also one that stays empty. */
-export const hasPage = (id: string) => `${shell('cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
+export const hasPage = (id: string) =>
+  `${shell('cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
 
 /** The versions that the app keeps, apart from the one in its APK. */
 export const versionsOf = (id: string) =>
@@ -184,11 +197,20 @@ export const versionCode = (id: string) =>
 /** The date of the phone, as `date` in a shell wants it. */
 export const setDate = (date: string) => shell(`su 0 date ${date}`);
 
+/** How large Android writes, where 1 is as usual. The screen is 360 wide then, as on a small phone. */
+export function setText(size: number) {
+  shell(size === 1 ? 'wm density reset' : 'wm density 480');
+  shell(`settings put system font_scale ${size}`);
+}
+
 /** What the camera hides, as on a phone with a large one in the middle. */
 export const setCamera = (isThere: boolean) =>
   shell(
     `cmd overlay ${isThere ? 'enable' : 'disable'} com.android.internal.display.cutout.emulation.tall`,
   );
+
+/** The dark mode of Android. The app has its own colours, and only notices that something changed. */
+export const setNight = (isNight: boolean) => shell(`cmd uimode night ${isNight ? 'yes' : 'no'}`);
 
 /** If the time and the buttons of Android are light, for a dark page. */
 export const hasLightIcons = (id: string) =>
