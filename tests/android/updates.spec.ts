@@ -15,7 +15,7 @@ import * as site from './site.ts';
 const APK = 'android/app/build/outputs/apk/trial/app-trial.apk';
 const NEWER = 'newer/app-trial.apk';
 /** How long a version may take to be ready, and some time for a slow computer. */
-const WAIT = 45_000;
+const WAIT = 100_000;
 let id = '';
 
 test.beforeEach(async () => {
@@ -224,10 +224,9 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   site.connect(false);
   await look(page, notThere);
   site.connect();
-  const now = phone.shell('date +%m%d%H%M%Y');
-  phone.setDate('010100002001');
+  const resetDate = phone.setDate('010100002001');
   await look(page, notThere);
-  phone.setDate(now);
+  resetDate();
 
   await expect(page.getByText(news)).toBeHidden();
   page = await again();
@@ -265,30 +264,31 @@ test('a version that never starts goes back by itself, and a repair comes in wit
   expect(await kept(page)).toEqual(before);
 });
 
-test('a version whose page crashes goes back at once, and one that stops the app does so after two times', async () => {
+test('a version that stops the app goes back after two times, and one whose page crashes does so at once', async () => {
   let page = await phone.openApp(id);
   const before = await play(page);
   site.publish({ more: 1, fault: 'never starts' });
   await look(page, `Version ${later(1)} is here.`);
-  phone.kill(id);
-  const from = Date.now();
-  phone.start(id);
-  await expect.poll(() => phone.hasPage(id)).toBe(true);
-  phone.crashPage();
-  page = await phone.pageOf(id);
-  await expect(page.getByText(`Version ${later(1)} did not start.`)).toBeVisible();
-  expect(Date.now() - from).toBeLessThan(28_000);
-  expect(await kept(page)).toEqual(before);
-
-  site.publish({ more: 2, fault: 'never starts' });
-  await look(page, `Version ${later(2)} is here.`);
   for (let times = 0; times < 2; times++) {
     phone.kill(id);
     phone.start(id);
     await expect.poll(() => phone.hasPage(id)).toBe(true);
   }
   page = await again();
+  await expect(page.getByText(`Version ${later(1)} did not start.`)).toBeVisible();
+  await expectVersion(page, later(0));
+  expect(await kept(page)).toEqual(before);
+
+  site.publish({ more: 2, fault: 'never starts' });
+  await look(page, `Version ${later(2)} is here.`);
+  phone.kill(id);
+  const from = Date.now();
+  phone.start(id);
+  await expect.poll(() => phone.hasPage(id)).toBe(true);
+  phone.crashPage();
+  page = await phone.pageOf(id);
   await expect(page.getByText(`Version ${later(2)} did not start.`)).toBeVisible();
+  expect(Date.now() - from).toBeLessThan(28_000);
   await expectVersion(page, later(0));
   expect(await kept(page)).toEqual(before);
 });
@@ -359,9 +359,10 @@ test('a phone whose storage does not work still gets a new version, and then its
 
   // Nobody can look by hand there. After six hours the app does it.
   site.publish({ more: 2 });
-  phone.setDate(phone.shell('date -d @$(($(date +%s) + 25200)) +%m%d%H%M%Y'));
+  const resetDate = phone.setDate(phone.shell('date -d @$(($(date +%s) + 25200)) +%m%d%H%M%Y'));
   page = await again();
   await expect.poll(() => phone.versionsOf(id)).toContain(`${codeOf(later(2))}`);
+  resetDate();
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);

@@ -82,6 +82,10 @@ android {
         // The app is in English, and so is what comes with the libraries.
         localeFilters = ['en']
     }
+    lint {
+        // What the oldest Android does not have would only fail on a phone.
+        fatal += 'NewApi'
+    }
     dependenciesInfo {
         // An encrypted list of libraries that only Google can read.
         includeInApk = false

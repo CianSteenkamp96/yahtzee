@@ -69,6 +69,15 @@ public class LatestTest {
     }
 
     @Test
+    public void aSignatureIsWrittenInOneWay() throws Exception {
+        // 256 bytes leave four bits in the last letter that mean nothing.
+        byte[] good = signed(APP, LINES);
+        int last = new String(good, UTF_8).indexOf("==\n") - 1;
+        good[last]++;
+        refuses(good);
+    }
+
+    @Test
     public void anotherAppIsRefusedAlsoWithOurKey() throws Exception {
         refuses(signed(UPDATE, LINES.replace(ID, "one.two.three")));
     }

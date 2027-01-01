@@ -155,7 +155,8 @@ final class Installer {
 
     /** Those, and the ones before. */
     private static List<Signature> ever(PackageInfo info) {
-        SigningInfo signing = HAS_HISTORY ? info.signingInfo : null;
+        if (!HAS_HISTORY) return now(info);
+        SigningInfo signing = info.signingInfo;
         boolean hasPast = signing != null && !signing.hasMultipleSigners();
         return hasPast ? Arrays.asList(signing.getSigningCertificateHistory()) : now(info);
     }

@@ -88,7 +88,10 @@ function webOf(version: string, fault: Fault): Buffer {
       );
     }
     sh('rm -rf /tmp/web && mkdir /tmp/web');
-    sh('tar -x -C /tmp/web', execFileSync('tar', ['-c', '-C', web, '.'], { maxBuffer: 2 ** 26 }));
+    sh(
+      'tar -x -m -C /tmp/web',
+      execFileSync('tar', ['-c', '-C', web, '.'], { maxBuffer: 2 ** 26 }),
+    );
     return execFileSync(
       'docker',
       [

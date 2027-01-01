@@ -4,7 +4,15 @@
  */
 import { execFileSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { makeWeb } from './web.ts';
 
@@ -41,12 +49,27 @@ const tool = (...words: string[]) =>
     ...words,
   );
 
-function makeKey(name: string, kind: string[], ...more: string[]) {
+const storeOf = (name: string, alias = 'key') => [
+  ...['-keystore', `${name}.p12`, '-storepass', PASSWORD, '-alias', alias],
+];
+const newKey = (name: string, kind: string[]) => [
+  ...['-genkeypair', '-storetype', 'PKCS12', ...kind, '-dname', `CN=${name}`],
+  ...['-startdate', '-1d', '-validity', '3650'],
+];
+function makeKey(name: string, kind: string[]) {
   if (existsSync(join(TRIALS, `${name}.p12`))) return;
-  const store = ['-keystore', `${name}.p12`, '-storepass', PASSWORD, '-alias', 'key'];
-  const owner = ['-dname', `CN=${name}`, '-validity', '3650'];
-  tool('keytool', '-genkeypair', ...store, '-storetype', 'PKCS12', ...kind, ...owner, ...more);
-  tool('keytool', '-exportcert', '-rfc', ...store, '-file', `${name}.pem`);
+  tool('keytool', ...newKey(name, kind), ...storeOf(name));
+  tool('keytool', '-exportcert', '-rfc', ...storeOf(name), '-file', `${name}.pem`);
+}
+/** The phone trusts a root, as with real sites. It would not look at the dates of a key that it trusts itself. */
+function makeSiteKey(kind: string[]) {
+  if (existsSync(join(TRIALS, 'root.pem'))) return;
+  rmSync(join(TRIALS, 'site.p12'), { force: true });
+  tool('keytool', ...newKey('root', kind), ...storeOf('site', 'root'), '-ext', 'BC=ca:true');
+  const site = [...storeOf('site'), '-ext', `SAN=IP:${SITE}`];
+  tool('keytool', ...newKey('site', kind), ...site, '-signer', 'root');
+  tool('keytool', '-exportcert', '-rfc', ...storeOf('site', 'root'), '-file', 'root.pem');
+  tool('keytool', '-delete', ...storeOf('site', 'root'));
 }
 
 /** Makes a later version with the same code. */
@@ -81,8 +104,8 @@ if (import.meta.main) {
   makeKey('app', rsa);
   makeKey('other', rsa);
   makeKey('update', ec);
-  makeKey('site', ec, '-ext', `SAN=IP:${SITE}`, '-ext', 'BC=ca:true');
-  cpSync(join(TRIALS, 'site.pem'), join(TRIALS, 'res/raw/trial_site.pem'));
+  makeSiteKey(ec);
+  cpSync(join(TRIALS, 'root.pem'), join(TRIALS, 'res/raw/trial_site.pem'));
   const updateKey = new X509Certificate(readFileSync(join(TRIALS, 'update.pem'))).publicKey;
   writeFileSync(
     join(TRIALS, 'update.pub'),

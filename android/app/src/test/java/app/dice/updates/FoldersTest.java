@@ -135,7 +135,8 @@ public class FoldersTest {
     @Test
     public void nothingIsUnpackedOutsideTheFolder() throws Exception {
         for (String name : new String[] { "../out", "a/../../out", "/out", "a\\..\\out", "..", "" }) {
-            assertThrows(name, IOException.class, () -> folders.add(6, false, target -> Unpack.zip(zip(Map.of(name, "x")), target)));
+            Map<String, String> files = new TreeMap<>(Map.of("index.html", "page", name, "x"));
+            assertThrows(name, Refused.class, () -> folders.add(6, false, target -> Unpack.zip(zip(files), target)));
         }
         assertEquals(1, disk.getRoot().list().length);
         assertEquals(List.of(), folders.all());
@@ -159,6 +160,16 @@ public class FoldersTest {
         assertEquals("hello", taken(good, new Latest.Item("a", 5, hash)));
         assertThrows(Refused.class, () -> taken("hellO".getBytes(UTF_8), new Latest.Item("a", 5, hash)));
         assertThrows(Refused.class, () -> taken("hello and more".getBytes(UTF_8), new Latest.Item("a", 5, hash)));
+        // It stops there, and does not wait for the end.
+        ByteArrayOutputStream taken = new ByteArrayOutputStream();
+        InputStream endless = new InputStream() {
+            @Override
+            public int read() {
+                if (taken.size() > 5) throw new AssertionError("It goes on");
+                return 'h';
+            }
+        };
+        assertThrows(Refused.class, () -> Unpack.copy(endless, taken, new Latest.Item("a", 5, hash)));
         // Cut off: that is the connection, and no reason to distrust anyone.
         IOException cut = assertThrows(IOException.class, () -> taken("hel".getBytes(UTF_8), new Latest.Item("a", 5, hash)));
         assertFalse(cut instanceof Refused);

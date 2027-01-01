@@ -108,8 +108,14 @@ public class RunsTest {
         assertEquals(OLD, app.start(false).version());
         assertEquals(NEW, app.failed());
         assertTrue(app.hasGoneBack());
-        // It is not offered as new either.
+        // It is not offered as new either, until someone asks.
         assertEquals(0, app.next());
+        app.forgive();
+        assertEquals(NEW, app.next());
+        app.startNext();
+        app.start(false);
+        app.fail();
+        app.start(false);
 
         app = process(OLD);
         assertEquals(NEW, app.start(true).version());
