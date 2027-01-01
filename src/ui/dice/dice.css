@@ -62,6 +62,8 @@
 }
 .die-moving .die-body {
   z-index: 2;
+  /* What lies under a die in flight can still be tapped. */
+  pointer-events: none;
 }
 
 .die[aria-pressed="true"] .die-body {
@@ -110,10 +112,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .die-body {
+  .die-body,
+  .die-angle,
+  .die-shadow::before {
     transition: transform 0.2s;
   }
   .die-bar {
     transition: opacity 0.2s;
+  }
+}
+
+/* The dice keep their own colours, or the pips would vanish. Their marks lie on the floor. */
+@media (forced-colors: active) {
+  .die {
+    --die-mark: CanvasText;
+    forced-color-adjust: none;
   }
 }

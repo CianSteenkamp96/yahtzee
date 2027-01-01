@@ -38,8 +38,8 @@ const clear = (colour: string, percent: number) =>
 const isDeep = ({ pips }: Shades) => pips === WHITE;
 
 /** A drawing of 100 by 100 as a background. Flipped in four ways, so that faces differ. */
-function picture(content: string, flip: number): string {
-  const [x, y] = [flip & 1 ? -1 : 1, flip & 2 ? -1 : 1];
+function picture(content: string, variant: number): string {
+  const [x, y] = [variant & 1 ? -1 : 1, variant & 2 ? -1 : 1];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(50 50) scale(${x} ${y}) translate(-50 -50)">${content}</g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / 100% 100%`;
 }
@@ -60,25 +60,100 @@ const GRAIN = Array.from({ length: 27 }, (_, index) => {
 });
 const KNOT = '<ellipse cx="50" cy="24" rx="5.5" ry="2.6"/><ellipse cx="50" cy="24" rx="2" ry="1"/>';
 
+type Vein = readonly (readonly [x: number, y: number, width: number])[];
+
+/** A shape along points, that gets wider and thinner. */
+function taper(points: Vein): string {
+  const side = (sign: number) =>
+    points.map(([x, y, width], index) => {
+      const [fromX, fromY] = points[index - 1] ?? [x, y];
+      const [toX, toY] = points[index + 1] ?? [x, y];
+      const length = Math.hypot(toX - fromX, toY - fromY) || 1;
+      const away = (sign * width) / 2 / length;
+      return [x - (toY - fromY) * away, y + (toX - fromX) * away] as const;
+    });
+  const around = [...side(1), ...side(-1).reverse()];
+  const at = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+  const curves = around.map(([x, y], index) => {
+    const [nextX, nextY] = around[(index + 1) % around.length] ?? [x, y];
+    return `Q${at(x, y)} ${at((x + nextX) / 2, (y + nextY) / 2)}`;
+  });
+  const [firstX, firstY] = around[0] ?? [0, 0];
+  const [lastX, lastY] = around.at(-1) ?? [0, 0];
+  return `M${at((firstX + lastX) / 2, (firstY + lastY) / 2)}${curves.join('')}Z`;
+}
+
+/** Darker bands through the whole stone. They run below the pips too, so they stay soft. */
+const BANDS =
+  'M-12 34C14 8 34 44 58 24S92 14 112 -8M-12 92C18 58 42 90 66 60S96 52 112 30M30 112C52 92 78 96 112 74';
+
 /**
- * The veins of marble, which all flow the same way. The broad ones are shapes that get wider and
- * thinner, and run where no pip ever is. `fine` ones cross them.
+ * Three blocks of marble. Each has one broad vein, which runs where no pip ever is and gets thin
+ * between two pips, and fine ones that flow along with it.
  */
-const VEINS = {
-  broad: [
-    'M66 -3C60 6 59 10 53 17S43 28 38 36C31 41 17 37 -3 47C16 41 30 44 39.5 38.5C46 31 50 29 56 19S63 9 70 -3Z',
-    'M103 53C88 57 76 62.5 64 61.5C58 66 55 76 49 83S41 94 36 103L40 103C44 95 47 92 52 85S60 69 65 64C76 65 90 60 103 57Z',
-  ],
-  fine: [
-    'M53 17C46 15 41 8 42 -3',
-    'M38 37C36 46 40 54 36 63S20 64 -3 74',
-    'M36 63C34 74 18 90 12 103',
-    'M64 62C60 52 66 44 62 38S82 34 103 24',
-    'M62 38C66 28 78 8 92 -3',
-    'M49 83C58 90 74 88 84 103',
-    'M-3 16C8 13 12 6 14 -3',
-  ],
-};
+const MARBLE: readonly { broad: readonly Vein[]; fine: string }[] = [
+  {
+    broad: [
+      [
+        [70, -5, 1],
+        [61, 6, 2.4],
+        [56, 11, 4.4],
+        [52, 20, 2.2],
+        [45, 27, 4],
+        [41, 35, 2.4],
+        [33, 38, 0.8],
+        [18, 37, 0.8],
+        [-5, 45, 2],
+      ],
+    ],
+    fine: 'M52 20C47 14 46 6 47 -3M41 35C36 46 40 54 37 63S22 76 8 103M103 61C84 63 72 60 62 64S50 84 41 88 26 96 20 103M62 64C70 74 88 78 103 88',
+  },
+  {
+    broad: [
+      [
+        [28, 105, 1.4],
+        [38, 95, 2.6],
+        [44, 86, 4.8],
+        [49, 81, 2],
+        [55, 71, 3.4],
+        [61, 65, 1],
+        [76, 62.5, 0.7],
+        [105, 47, 2],
+      ],
+      [
+        [49, 81, 1.2],
+        [55, 90, 2.4],
+        [56, 105, 1],
+      ],
+    ],
+    fine: 'M-3 30C12 34 26 40 38 37S44 20 54 14 66 4 70 -3M38 37C37 48 34 56 38 64L44 86M88 -3C84 14 90 30 82 38S64 42 62 52 64 60 61 65',
+  },
+  {
+    broad: [
+      [
+        [41, -5, 1.2],
+        [45, 8, 2.4],
+        [52, 15, 1.2],
+        [51, 24, 2.8],
+        [56, 32, 1.2],
+        [64, 37.5, 0.6],
+        [84, 38, 0.8],
+        [105, 30, 2],
+      ],
+      [
+        [60, 105, 1.6],
+        [52, 92, 2.8],
+        [55, 82, 1.2],
+        [49, 73, 2.4],
+        [41, 65, 1],
+        [30, 62.5, 0.6],
+        [12, 63, 0.8],
+        [-5, 72, 2],
+      ],
+    ],
+    fine: 'M52 15C64 10 84 12 103 2M56 32C62 42 60 54 64 62S84 84 88 103M52 92C38 90 22 88 -3 98M51 24C42 34 38 44 37.5 62M-3 14C10 10 14 4 15 -3',
+  },
+];
 
 /**
  * Carbon: threads that go over two and under two. Drawn five times as wide, in three shapes, which is
@@ -119,46 +194,50 @@ const DRAW = {
     };
   },
 
-  wooden: (shades: Shades, flip: number): Face => {
+  wooden: (shades: Shades, variant: number): Face => {
     const { light, base, dark } = shades;
-    const [ink, weak] = isDeep(shades) ? ['#000', 0.42] : ['#4a2600', 0.2];
+    const [ink, weak] = isDeep(shades) ? ['#000', 0.42] : ['#4a2600', 0.25];
     const lines = (every: number, rest: number) =>
       GRAIN.filter((_, index) => index % every === rest).join('');
     const knot = `<g fill="none" stroke="${ink}" stroke-opacity="${weak + 0.15}" stroke-width="1">${KNOT}</g>`;
     const grain =
       line(GRAIN.join(''), ink, 0.7, weak) + line(lines(4, 1), ink, 1.9, weak * 0.8) + knot;
     return {
-      background: `${picture(grain, flip)}, linear-gradient(100deg, ${mix(light, '#c9975f', 30)}, ${mix(base, '#b98a50', 30)} 55%, ${mix(light, '#c9975f', 36)})`,
+      background: `${picture(grain, variant)}, linear-gradient(100deg, ${mix(light, '#c9975f', 30)}, ${mix(base, '#b98a50', 30)} 55%, ${mix(light, '#c9975f', 36)})`,
       boxShadow: `inset 0 -.03em .04em ${clear(dark, 90)}, inset 0 .015em .02em ${clear(WHITE, 35)}`,
       borderRadius: '.13em',
     };
   },
 
-  marble: (shades: Shades, flip: number): Face => {
+  marble: (shades: Shades, variant: number): Face => {
     const { light, base, dark } = shades;
     const ink = isDeep(shades) ? WHITE : '#3b3440';
-    const strong = isDeep(shades) ? 0.72 : 0.5;
-    const broad = VEINS.broad.join('');
-    // Between two pips there is little room, so there a vein fades.
-    const stops = [1, 8, 14, 35, 41, 59, 65, 86, 92]
-      .map((x, index) => {
-        const seen = [0.4, 0.3, 0.1, 0.1, 1, 1, 0.1, 0.1, 0.3][index];
+    const { broad, fine } = MARBLE[Math.floor(variant / 4)] ?? { broad: [], fine: '' };
+    const shape = broad.map(taper).join('');
+    // Beside the middle there are pips, so there a vein fades.
+    const fade = [0.35, 0.08, 0.08, 1, 1, 0.08, 0.08, 0.35]
+      .map((seen, index) => {
+        const x = [0, 14, 38, 43, 57, 62, 86, 100][index];
         return `<stop offset="${x}%" stop-color="${ink}" stop-opacity="${seen}"/>`;
       })
       .join('');
     const veins =
-      line(broad, 'url(#a)', 11, 0.06) +
-      line(broad, 'url(#a)', 5, 0.1) +
-      line(VEINS.fine.join(''), ink, 2.6, 0.07) +
-      line(VEINS.fine.join(''), ink, 0.6, 0.3) +
-      `<defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x2="100">${stops}</linearGradient></defs><path d="${broad}" fill="url(#a)" fill-opacity="${strong}"/>`;
+      `<defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x2="100">${fade}</linearGradient></defs>` +
+      [15, 9, 4].map((width) => line(BANDS, dark, width, 0.17)).join('') +
+      line(shape, 'url(#a)', 18, 0.09) +
+      line(shape, 'url(#a)', 10, 0.1) +
+      line(shape, 'url(#a)', 4, 0.14) +
+      line(fine, ink, 4, 0.05) +
+      line(fine, ink, 0.6, isDeep(shades) ? 0.24 : 0.32) +
+      `<path d="${shape}" fill="url(#a)" fill-opacity="${isDeep(shades) ? 0.55 : 0.42}"/>`;
+    const [cloudX, cloudY] = variant & 1 ? [18, 72] : [82, 68];
     return {
       background: [
         `radial-gradient(.34em .05em at 50% 5%, rgb(255 255 255 / .75) 20%, transparent)`,
-        picture(veins, flip),
-        `radial-gradient(.5em .35em at 80% 70%, ${clear(dark, 32)}, transparent)`,
-        `radial-gradient(.45em .3em at 12% 48%, ${clear(dark, 24)}, transparent)`,
-        `linear-gradient(150deg, ${mix(light, base, 45)}, ${base})`,
+        picture(veins, variant),
+        `radial-gradient(.5em .35em at ${cloudX}% ${cloudY}%, ${clear(dark, 40)}, transparent)`,
+        `radial-gradient(.5em .25em at ${100 - cloudX}% 42%, ${clear(dark, 30)}, transparent)`,
+        `linear-gradient(150deg, ${mix(light, base, isDeep(shades) ? 65 : 35)}, ${base})`,
       ].join(','),
       boxShadow: `inset -.02em -.03em .05em ${dark}`,
       borderRadius: '.17em',
@@ -185,7 +264,7 @@ const DRAW = {
         `radial-gradient(.4em .09em at 60% 95%, rgb(255 255 255 / .9), transparent)`,
         `radial-gradient(circle at 50% 46%, ${clear(base, middle)}, ${clear(base, around)} 45%, ${clear(mix(light, WHITE, 15), 88)} 78%)`,
       ].join(','),
-      boxShadow: `inset 0 0 0 .02em rgb(255 255 255 / .85), inset 0 0 0 .085em rgb(255 255 255 / .2), inset 0 0 .02em .09em ${clear(dark, 40)}, inset -.03em -.05em .16em ${clear(dark, 70)}`,
+      boxShadow: `inset 0 0 0 .02em rgb(255 255 255 / .85), inset 0 0 0 .085em rgb(255 255 255 / .2), inset 0 0 .02em .09em ${clear(dark, isDeep(shades) ? 40 : 75)}, 0 0 0 .012em ${clear(dark, 55)}, inset -.03em -.05em .16em ${clear(dark, 70)}`,
       borderRadius: '.22em',
     };
   },
@@ -194,9 +273,17 @@ const DRAW = {
 export const DICE_COLOURS = Object.keys(SHADES) as readonly DiceColour[];
 export const DICE_MATERIALS = Object.keys(DRAW) as readonly DiceMaterial[];
 
-/** Draws one face without its pips. `flip`, from 0 to 3, turns the pattern of wood and marble. */
-export const drawFace = ({ colour, material }: DiceSkin, flip: number): Face =>
-  DRAW[material](SHADES[colour], flip);
+const drawn = new Map<string, Face>();
+/**
+ * Draws one face without its pips. `variant`, from 0 to 11, changes the pattern of wood and marble.
+ * It is kept, because a throw needs 30 faces at once.
+ */
+export function drawFace({ colour, material }: DiceSkin, variant: number): Face {
+  const key = `${colour} ${material} ${variant}`;
+  const face = drawn.get(key) ?? DRAW[material](SHADES[colour], variant);
+  drawn.set(key, face);
+  return face;
+}
 
 /** Dark pips are drilled, with light on their lower edge. In glass all pips have a shadow below. */
 export const drawPip = ({ colour, material }: DiceSkin): Pip => {
