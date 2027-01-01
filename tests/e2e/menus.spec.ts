@@ -19,7 +19,7 @@ test('the same game as last time is one tap', async ({ page }) => {
   await tap(page, 'Add a person');
   await page.getByRole('textbox', { name: 'Name of player 3' }).fill('Ben');
   await tap(page, 'Move Ben up');
-  await page.getByRole('combobox', { name: 'Level of Dot' }).selectOption('Hard');
+  await page.getByRole('combobox', { name: 'Level of Bot Dot' }).selectOption('Hard');
   await page.getByRole('combobox', { name: 'Statistics for' }).selectOption('Ben');
   await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
   await tap(page, 'Start');
@@ -88,7 +88,7 @@ test('a new game asks before it ends the one that is on', async ({ page }) => {
     await close();
     await expect(question).toHaveCount(0);
     await expect(title(page)).toHaveText('New game');
-    await expect(page.getByRole('button', { name: 'Remove Dot' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove Bot Dot' })).toBeVisible();
   }
   await page.goForward();
   await expect(question).toHaveCount(0);
@@ -157,10 +157,13 @@ test('settings show at once what they do, in a game too, and are kept', async ({
   const before = await colour(page, '--paper');
   await page.getByRole('radio', { name: 'Night, Studio' }).check();
   expect(await colour(page, '--paper')).not.toBe(before);
+  // The bar of the phone above the app.
+  const bar = page.locator('meta[name=theme-color]');
+  await expect(bar).toHaveAttribute('content', await colour(page, '--floor-top'));
   const follow = page.getByRole('checkbox', { name: 'Follow the theme' });
   await expect(follow).toBeChecked();
   await expect(page.getByText('Green and matte, as in Night')).toBeVisible();
-  await page.getByRole('radio', { name: 'Glass' }).check();
+  await page.getByRole('group', { name: 'Dice', exact: true }).getByLabel('Glass').check();
   await expect(follow).not.toBeChecked();
   await page.getByRole('radio', { name: 'Blue' }).check();
   await page.getByRole('radio', { name: 'Citrus, Studio' }).check();
@@ -212,21 +215,97 @@ test('the setup works with only a keyboard, and the focus is never lost', async 
   const focused = (name: string) => expect(page.getByRole('button', { name })).toBeFocused();
   for (let more = 0; more < 5; more++) await press('Add a bot');
   await focused('Add a bot');
-  await expect(page.getByRole('status')).toHaveText('Otto added. 6 is the most');
+  await expect(page.getByRole('status')).toHaveText('Bot Otto added. 6 is the most');
   await expect(page.getByRole('listitem')).toHaveCount(6);
-  await press('Move Otto up');
-  await focused('Move Otto up');
-  await press('Remove Otto');
-  await focused('Remove Robin');
-  await press('Remove Robin');
-  await focused('Remove Bolt');
-  await press('Move Dot up');
+  await press('Move Bot Otto up');
+  await focused('Move Bot Otto up');
+  await press('Remove Bot Otto');
+  await focused('Remove Bot Robin');
+  await press('Remove Bot Robin');
+  await focused('Remove Bot Bolt');
+  await press('Move Bot Dot up');
   await expect(page.getByRole('textbox', { name: 'Name of bot 1' })).toBeFocused();
-  for (const name of ['Dot', 'Pip', 'Bolt']) await press(`Remove ${name}`);
+  for (const name of ['Dot', 'Pip', 'Bolt']) await press(`Remove Bot ${name}`);
   await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toBeFocused();
   await page.keyboard.type('Maximilian the first');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Name of player 1' })).toHaveValue('Maximilian t');
+});
+
+test('a name of letters that take much room is cut between two letters', async ({ page }) => {
+  const family = '\u{1f469}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}';
+  await page.goto('/');
+  await tap(page, 'Change players');
+  const name = page.getByRole('textbox', { name: 'Name of player 1' });
+  await name.focus();
+  await page.keyboard.insertText(family.repeat(15));
+  await page.keyboard.press('Enter');
+  await expect(name).toHaveValue(family.repeat(12));
+});
+
+test('who plays alone keeps the name that was typed', async ({ page }) => {
+  await page.goto('/');
+  await tap(page, 'Change players');
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Anna');
+  await expect(page.getByRole('combobox', { name: 'Statistics for' })).toContainText('Anna');
+  await tap(page, 'Start');
+  await expect(title(page)).toContainText('Anna');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'New game' })).toContainText('Anna and Bot Dot');
+});
+
+test('with Tab and Shift+Tab, what has the focus is never under something else', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  const hidden = () =>
+    page.evaluate(() => {
+      const element = document.activeElement;
+      if (!element?.closest('.menu-body')) return null;
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const isSeen = [3, height - 3].every((down) => {
+        const hit = document.elementFromPoint(left + width / 2, top + down);
+        return hit && (element.contains(hit) || hit.contains(element));
+      });
+      return isSeen ? null : element.ariaLabel || element.outerHTML;
+    });
+  for (const [name, more] of [
+    ['Settings', 0],
+    ['Change players', 4],
+  ] as const) {
+    await tap(page, name);
+    for (let bot = 0; bot < more; bot++) await tap(page, 'Add a bot');
+    await title(page).focus();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let press = 0; press < 30; press++) {
+        await page.keyboard.press(key);
+        expect.soft(await hidden(), `${key} in ${name}`).toBeNull();
+      }
+    }
+    await tap(page, 'Back');
+  }
+});
+
+test('a page scrolls at once with the keyboard, and with the wheel anywhere', async ({ page }, {
+  project,
+}) => {
+  await page.goto('/');
+  await tap(page, 'How to play');
+  await expect(title(page)).toBeFocused();
+  const last = page.getByRole('heading', { name: 'Bots' });
+  await expect(last).not.toBeInViewport();
+  await page.keyboard.press('End');
+  await expect(last).toBeInViewport();
+  await page.keyboard.press('Home');
+  // Until it lies still: a wheel that turns during the way up is lost.
+  await expect.poll(() => page.getByRole('main').evaluate((main) => main.scrollTop)).toBe(0);
+  await page.mouse.move(100, 300);
+  await page.mouse.wheel(0, 5000);
+  await expect(last).toBeInViewport();
+  if (project.name === 'laptop') {
+    await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport();
+  }
 });
 
 test('the guide says what each row gives', async ({ page }) => {

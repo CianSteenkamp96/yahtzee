@@ -1,4 +1,5 @@
 import type { DiceSkin } from './dice/index.ts';
+import type { Sound } from './sounds/sets.ts';
 import type { LoungeTheme, ThemeId } from './themes.ts';
 import { THEMES } from './themes.ts';
 
@@ -9,17 +10,30 @@ export type Settings = {
   readonly dice: 'theme' | DiceSkin;
   /** Score with the first tap on a row, without the button. */
   readonly oneTap: boolean;
+  /** What a throw sounds like. */
+  readonly sound: Sound;
+  /** For a throw of a person. Also kept on a device that cannot do it, as is `shake`. */
+  readonly vibrate: boolean;
+  /** Shaking the phone rolls. */
+  readonly shake: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'ember', dice: 'theme', oneTap: false };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'ember',
+  dice: 'theme',
+  oneTap: false,
+  sound: 'wood',
+  vibrate: true,
+  shake: false,
+};
 
-export const skinOf = ({ theme, dice }: Settings): DiceSkin =>
+export const skinOf = ({ theme, dice }: Pick<Settings, 'theme' | 'dice'>): DiceSkin =>
   dice === 'theme' ? THEMES[theme].dice : dice;
 
 const FONTS = { studio: '"Geist Variable"', lounge: '"Outfit Variable"' };
 
 /** The colours of the theme for the style sheets, and the font of its look. */
-export function coloursOf({ theme }: Settings): Record<string, string> {
+export function coloursOf({ theme }: Pick<Settings, 'theme'>): Record<string, string> {
   const colours = THEMES[theme];
   const { floor, shadow, mark, paper, ink, softInk, line, worth, onWorth } = colours;
   return {

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lie } from '../../src/ui/lounge/lie.ts';
 import { TRAY } from '../../src/ui/lounge/lie.ts';
@@ -36,6 +36,9 @@ const roll = async (page: Page, ...dice: number[]) => {
   await expect(button(page, /worth/).first()).toBeVisible();
   await lieStill(page);
 };
+
+/** The colour behind a text or a button. */
+const ground = (of: Locator) => of.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 /** The tray and the dice as they are on the screen, in pixels. */
 const measure = (page: Page) =>
@@ -111,6 +114,128 @@ test('dice lie free in the tray, and no line covers them, on every screen', asyn
     expect(line?.top, `line at ${width} x ${height}`).toBeGreaterThan(radius - 0.5);
     expect(line?.bottom, `line at ${width} x ${height}`).toBeLessThanOrEqual(rail + 0.5);
   }
+});
+
+test('bars of the phone leave the dice large enough, and then the page scrolls', async ({
+  page,
+}) => {
+  const phone = await page.context().newCDPSession(page);
+  for (const [width, height, top, bottom] of [
+    [360, 640, 24, 48],
+    [360, 640, 40, 34],
+    [390, 760, 47, 34],
+    [390, 760, 59, 34],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+    await show(page, 'case=alone');
+    const where = `${width} x ${height} with ${top} and ${bottom}`;
+    await expect(page.getByRole('main'), where).toHaveCSS('padding-top', `${top + 8}px`);
+    for (const times of [1, 1.3]) {
+      await enlarge(page, times);
+      const { radius, dice } = await measure(page);
+      const size = radius / TRAY;
+      expect(size, `${where}, letters ${times}`).toBeGreaterThanOrEqual(44);
+      expect(await outside(page), `${where}, letters ${times}`).toBeLessThanOrEqual(0);
+      for (const { x, y, angle } of dice) {
+        for (const corner of corners({ x: x / size, y: y / size, angle })) {
+          expect(Math.hypot(...corner), where).toBeLessThan(TRAY - 0.08);
+        }
+      }
+    }
+  }
+});
+
+/** How far the tiles and the big button come outside the page, where nobody can scroll to them. */
+const outside = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    const boxes = [...document.querySelectorAll('.lounge-tile, .lounge-button')].map((element) =>
+      element.getBoundingClientRect(),
+    );
+    return Math.max(
+      ...boxes.map(({ right, bottom }) => Math.max(right - scrollWidth, bottom - scrollHeight)),
+    );
+  });
+
+/** An app on Android makes all letters larger when the phone asks for it, and nothing else. */
+const enlarge = (page: Page, times: number) =>
+  page.evaluate((times) => {
+    const texts = [...document.querySelectorAll<HTMLElement>('.app *')].filter(
+      (element) =>
+        !element.closest('.die') &&
+        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+    );
+    const sizes = texts.map((text) => Number.parseFloat(getComputedStyle(text).fontSize));
+    for (const [index, text] of texts.entries()) {
+      text.style.fontSize = `${times * (sizes[index] ?? 0)}px`;
+    }
+  }, times);
+
+test('with letters up to 130% every name of a row can be read in full', async ({ page }) => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const times of [1, 1.15, 1.3]) {
+      await show(page, 'case=joker');
+      await page.evaluate(() => document.fonts.ready);
+      await enlarge(page, times);
+      const where = `${times} times at ${width} x ${height}`;
+      const tiles = await page.locator('.lounge-tile').evaluateAll((all) =>
+        all.map((tile) => {
+          const name = tile.querySelector('.lounge-tile-name') as HTMLElement;
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          const [box, text] = [tile.getBoundingClientRect(), range.getBoundingClientRect()];
+          const points = tile.querySelector('.lounge-tile-points')?.getBoundingClientRect();
+          return {
+            name: name.textContent,
+            isCut: name.scrollWidth > name.clientWidth,
+            over: Math.max(
+              box.left - text.left,
+              text.right - box.right,
+              name.getBoundingClientRect().bottom - (points?.top ?? 0),
+              (points?.bottom ?? 0) - box.bottom,
+            ),
+          };
+        }),
+      );
+      expect(tiles, where).toHaveLength(14);
+      const unreadable = tiles.filter(({ isCut, over }) => isCut || over > 0.5);
+      expect(unreadable, where).toEqual([]);
+      expect(await outside(page), where).toBeLessThanOrEqual(0);
+      expect((await measure(page)).radius / TRAY, where).toBeGreaterThanOrEqual(44);
+      const high = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(high, where).toBe(height);
+    }
+  }
+});
+
+test('tiles and pills show what counts now', async ({ page }) => {
+  await show(page, 'case=alone');
+  const [good, none, scored] = await Promise.all(
+    [/^Fives, worth 15/, /^Yahtzee, worth 0/, /^Ones, scored 3/].map((name) =>
+      ground(page.getByRole('button', { name })),
+    ),
+  );
+  expect(good).not.toBe(none);
+  expect(none).toBe(scored);
+  await expect(page.getByText('39 / 63', { exact: true })).toBeVisible();
+
+  await show(page, 'case=joker');
+  await expect(page.getByRole('button', { name: /^Yahtzee, scored/ })).toHaveText('Yahtzee+20050');
+
+  await show(page, 'case=pass');
+  const pills = await page
+    .locator('.lounge-pill')
+    .evaluateAll((all) => all.map((pill) => getComputedStyle(pill).backgroundColor));
+  expect(pills).toHaveLength(6);
+  expect(pills.filter((colour) => colour !== pills[0])).toEqual([pills[1]]);
+  // The sign stands where the dice come.
+  await expect(page.locator('.lounge-sign')).toBeVisible();
+  for (const die of await page.locator('.die').all()) await expect(die).toBeHidden();
 });
 
 test('a held die goes to the rail and back, with the keyboard still on it', async ({ page }) => {
@@ -289,7 +414,7 @@ test('another look during a turn loses nothing', async ({ page }) => {
 });
 
 test('another look halfway a throw tells nothing early, and the turn goes on', async ({ page }) => {
-  await show(page, 'case=yahtzee-comes&slow');
+  await show(page, 'case=yahtzee-comes&slow=throw');
   await button(page, /^Roll/).click();
   await expect(page.locator('.die-moving')).toHaveCount(2);
   await chooseTheme(page, 'night');

@@ -1,5 +1,14 @@
 /** Only for tests. */
 
+/** Random numbers that are the same in every run. */
+export function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
 /** How much light a colour such as `#f43f18` gives, from 0 to 1. */
 function luminance(hex: string): number {
   const [red, green, blue] = [1, 3, 5].map((start) => {

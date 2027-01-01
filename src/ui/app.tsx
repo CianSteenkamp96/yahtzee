@@ -15,15 +15,17 @@ import { SettingsPage } from './settings-page.tsx';
 import type { SettingsStore } from './settings-store.ts';
 import { setupIn } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
+import type { Speaker } from './sounds/index.ts';
 import { Start } from './start.tsx';
 import { StatsPage } from './stats/stats-page.tsx';
 import { THEMES } from './themes.ts';
+import { useShaking } from './use-shaking.ts';
 
 /** What the storage gave. `session` is the last game, also when it is over. */
 type Opened = { session: Session | null; note: string | null; key: number };
 /**
  * Shows instead of the page: that we wait, or what is wrong. Only on the place where it was asked, so
- * going back is always possible. `null` is everywhere, because no page works without an answer.
+ * going back is always possible. `null` is everywhere: until the first answer no page works.
  */
 type Halt = { at: Place | null; trouble: Trouble | null };
 type Trouble = { title: string; text: string; again: () => void };
@@ -34,8 +36,10 @@ const NOTES = {
   newer: 'There is a game from a newer version of this app. It stays on this device.',
 };
 
+type Props = { games: Games; store: SettingsStore; speaker: Speaker };
+
 /** Decides what is on the screen, and is the only one that opens, starts and ends games. */
-export function App({ games, store }: { games: Games; store: SettingsStore }) {
+export function App({ games, store, speaker }: Props) {
   const [pages] = useState(() => pagesOn(window));
   const [place, setPlace] = useState(pages.place);
   const [settings, setSettings] = useState(store.read);
@@ -60,19 +64,25 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
     again,
   });
 
-  /** Reads the last game again, because another tab may have played on. */
-  async function open(thenPlay: boolean): Promise<void> {
+  /** Reads the last game again, because another tab may have played on. `false` if that does not work. */
+  async function open(thenPlay: boolean): Promise<boolean> {
     const from = pages.place;
-    setHalt({ at: null, trouble: null });
+    const at = opened ? from : null;
+    setHalt({ at, trouble: null });
     const result = await games.open();
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
     if (result.status === 'no-storage') {
-      return setHalt({ at: null, trouble: cannotSave(() => open(play())) });
+      setHalt({ at, trouble: cannotSave(() => open(play())) });
+      return false;
     }
-    if (result.status !== 'ready') return have(null, NOTES[result.status]);
-    have(result.session);
-    if (play()) pages.enter('game');
+    if (result.status === 'ready') {
+      have(result.session);
+      if (play()) pages.enter('game');
+    } else {
+      have(null, NOTES[result.status]);
+    }
+    return true;
   }
 
   async function start(setup: Setup, replaces: string | null): Promise<void> {
@@ -88,8 +98,7 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
     switch (result.reason) {
       case 'game-on':
         // From another tab. The start shows it, and asks again.
-        await open(false);
-        if (stays()) pages.enter('start');
+        if ((await open(false)) && stays()) pages.enter('start');
         return;
       case 'no-storage':
         return setHalt({ at: from, trouble: cannotSave(() => start(setup, replaces)) });
@@ -122,6 +131,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
   useEffect(() => {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
+  useEffect(() => speaker.choose(settings.sound), [settings.sound]);
+  const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
   const colours = coloursOf(settings);
   useEffect(() => {
     document
@@ -156,6 +167,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
               key={opened.key}
               session={session}
               settings={settings}
+              speaker={speaker}
+              canShake={settings.shake && shaking.can === 'yes'}
               dialog={place.dialog}
               onDialog={pages.openDialog}
               onCloseDialog={pages.back}
@@ -171,6 +184,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
         return (
           <SettingsPage
             settings={settings}
+            speaker={speaker}
+            shaking={shaking}
             onChange={(change: Partial<Settings>) => {
               setSettings({ ...settings, ...change });
               return store.keep(change);

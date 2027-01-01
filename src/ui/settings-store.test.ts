@@ -19,6 +19,9 @@ const CHOSEN = {
   theme: 'night',
   dice: { colour: 'blue', material: 'glass' },
   oneTap: true,
+  sound: 'felt',
+  vibrate: false,
+  shake: true,
 } as const;
 
 test('what someone chose is there the next time, with a version', () => {
@@ -56,9 +59,22 @@ describe('one field that is unknown does not take the others with it:', () => {
     expect(readFrom({ ...CHOSEN, dice })).toEqual({ ...CHOSEN, dice: 'theme' });
   });
 
-  test('a switch that is no yes or no', () => {
-    expect(readFrom({ ...CHOSEN, oneTap: 'yes' })).toEqual({ ...CHOSEN, oneTap: false });
+  test.each(['trumpet', 'toString', '', 3, null])('the sound %s is the wooden table', (sound) => {
+    expect(readFrom({ ...CHOSEN, sound })).toEqual({ ...CHOSEN, sound: 'wood' });
   });
+
+  test.each(['oneTap', 'vibrate', 'shake'] as const)('%s that is no yes or no', (name) => {
+    expect(readFrom({ ...CHOSEN, [name]: 'yes' })).toEqual({
+      ...CHOSEN,
+      [name]: DEFAULT_SETTINGS[name],
+    });
+  });
+});
+
+test('settings from before there were sounds keep what they say, and get the rest as new', () => {
+  const older = { version: 1, theme: 'night', dice: 'theme', oneTap: true };
+  expect(readFrom(older)).toEqual({ ...DEFAULT_SETTINGS, theme: 'night', oneTap: true });
+  expect(DEFAULT_SETTINGS).toMatchObject({ sound: 'wood', vibrate: true, shake: false });
 });
 
 test('a theme of a look that this version does not have gives the first theme', () => {
@@ -69,7 +85,7 @@ test('a theme of a look that this version does not have gives the first theme', 
 });
 
 test('what a newer version added stays when something else changes', () => {
-  const newer = { ...CHOSEN, version: 3, theme: 'neon', sounds: 'felt' };
+  const newer = { ...CHOSEN, version: 3, theme: 'neon', music: 'jazz' };
   const { kept, settings } = device(JSON.stringify(newer));
   expect(settings.read().theme).toBe('ember');
   settings.keep({ oneTap: false });

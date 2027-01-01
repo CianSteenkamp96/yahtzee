@@ -207,6 +207,14 @@ test('forward shows a page again, but never a dialog', () => {
   expect(at(pages)).toBe('game');
 });
 
+test('a reload stays on the page that took the place of another', () => {
+  const tab = browser();
+  const before = tab.load();
+  before.enter('setup');
+  before.enter('game');
+  expect(at(tab.load())).toBe('game');
+});
+
 test('a reload stays on the page, and closes a dialog', () => {
   const tab = browser();
   const before = tab.load();
@@ -228,6 +236,7 @@ test.each([
   ['a page from every object', { page: 'toString', dialog: null, depth: 1 }],
   ['a depth that is no number', { page: 'settings', dialog: null, depth: '1' }],
   ['more steps than the browser has', { page: 'settings', dialog: null, depth: 3 }],
+  ['a start with steps before it', { page: 'start', dialog: null, depth: 1 }],
   ['a page that cannot be the first', { page: 'game', dialog: null, depth: 0 }],
 ])('a history with %s is the start', (_, state) => {
   const pages = browser([null, state]).load();
@@ -268,6 +277,8 @@ test('a tap while the browser still goes back does nothing', () => {
   pages.back();
   pages.open('settings');
   pages.openDialog('menu');
+  // This would go one more step back, and leave the app.
+  pages.enter('start');
   tab.arrive();
   expect(at(pages)).toBe('start');
   expect(pages.place.depth).toBe(0);

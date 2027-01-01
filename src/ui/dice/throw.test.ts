@@ -1,15 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Die } from '../../game/index.ts';
-import { FACES, middle, planMove, REACH, THROW_MS } from './throw.ts';
+import { seeded } from '../testing.ts';
+import { FACES, hitsOf, middle, planMove, putDown, REACH, THROW_MS } from './throw.ts';
 
-/** Random numbers that are the same in every run. */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
-}
 const moves = Array.from({ length: 5000 }, (_, seed) =>
   planMove(seeded(seed * 7919), seed % 2 ? 1 : -1),
 );
@@ -60,6 +53,34 @@ describe('a throw', () => {
 
   test('looks different each time', () => {
     expect(new Set(moves.map((move) => JSON.stringify(move))).size).toBe(moves.length);
+  });
+});
+
+describe('the hits of a throw', () => {
+  test('are the moments at which the die touches the table, each softer than the one before', () => {
+    for (const move of all) {
+      const hits = hitsOf(move);
+      const touches = move.poses.filter(({ height }) => height === 0);
+      expect(hits.map(({ at }) => at)).toEqual(touches.map(({ at }) => at * move.ms));
+      const forces = hits.map(({ force }) => force);
+      expect(forces).toEqual([...forces].sort((a, b) => b - a));
+      for (const force of forces) {
+        expect(force).toBeGreaterThan(0);
+        expect(force).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('come at once and softly when a die is only put down', () => {
+    for (const count of [0, 1, 5]) {
+      const hits = putDown(Math.random, count);
+      expect(hits).toHaveLength(count);
+      for (const { at, force } of hits) {
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(at).toBeLessThanOrEqual(100);
+        expect(force).toBeLessThan(0.6);
+      }
+    }
   });
 });
 

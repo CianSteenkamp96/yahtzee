@@ -1,10 +1,16 @@
+/* A long name takes several lines, its licence never. */
+.menu-body .credit {
+  padding: 8px 0;
+}
+.credit small {
+  white-space: nowrap;
+}
 .licence summary {
   cursor: pointer;
   list-style: none;
 }
 .licence summary small {
   margin-left: auto;
-  white-space: nowrap;
 }
 .licence summary::after {
   width: 14px;

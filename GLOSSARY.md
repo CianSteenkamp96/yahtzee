@@ -6,6 +6,8 @@ Use these words in code, tests and on screen.
 |---|---|
 | Roll | Throwing the dice that are not held. The result is five dice. |
 | Throw | The dice tumbling on the screen. It shows a roll that is already known. |
+| Hit | A die that touches the table during a throw: when, and how hard. In code: `hits`. |
+| Put down | What dice do instead of a throw when the device asks for less motion. `putDown`. |
 | Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
 | Turn | From the first roll until a score is chosen. |
 | Regular rolls | The 3 rolls of every turn. `rollsLeft`. |
@@ -43,6 +45,10 @@ Use these words in code, tests and on screen.
 | Theme | The colours of a look, such as Ember or Felt. `theme`. |
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
 | Skin | A dice colour and a dice material together. In code: `skin`. |
+| Sound set | What a throw sounds like, such as Felt or Arcade. It has ten knocks. `sound`. |
+| Knock | One short sound of one die. |
+| Speaker | What plays the sound of a throw. Not a player of the game. `speaker`. |
+| Shake | Moving the phone back and forth to roll. |
 | Tray | The round place where the dice land in Lounge. |
 | Lie | The place and the angle of a die in the tray. They follow from the game and the number of rolls, never from the dice. `lie`. |
 | Rail | The row of five places for held dice in Lounge. |

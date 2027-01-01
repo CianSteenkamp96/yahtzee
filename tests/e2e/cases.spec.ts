@@ -104,7 +104,12 @@ const faults = (page: Page) =>
           range.selectNode(node);
           // Of a name that ends in dots, only what shows.
           const isCut = getComputedStyle(element).textOverflow === 'ellipsis';
-          return { element, box: (isCut ? element : range).getBoundingClientRect() };
+          const box = (isCut ? element : range).getBoundingClientRect();
+          // Dots come when less than a pixel is missing.
+          if (isCut && range.getBoundingClientRect().width > box.width + 0.1) {
+            wrong.push(`cut: ${named(element)}`);
+          }
+          return { element, box };
         }),
     );
     for (const { element, box } of boxes) {
@@ -143,25 +148,28 @@ const faults = (page: Page) =>
     return wrong;
   });
 
+/** Twelve of the widest letters end in dots in a narrow place. The sign has the whole name. */
+async function faultsWith(page: Page, name: string) {
+  const found = await faults(page);
+  const isWide = name === 'widest-names' || name === 'six-emoji';
+  return isWide ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
+}
+
 for (const [theme, width, height] of SIZES) {
   test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
       await show(page, `case=${name}&theme=${theme}`);
-      const found = await faults(page);
-      // Twelve times the widest letter ends in dots in a narrow place. The sign has the whole name.
-      const wrong =
-        name === 'widest-names' ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
-      expect.soft(wrong, name).toEqual([]);
+      expect.soft(await faultsWith(page, name), name).toEqual([]);
     }
     await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
-    for (const name of ['high-scores', 'joker']) {
+    for (const name of ['high-scores', 'joker', 'six-names', 'six-alike', 'six-emoji']) {
       await show(page, `case=${name}&theme=${theme}`);
       await openCards(page);
-      expect.soft(await faults(page), `all scorecards of ${name}`).toEqual([]);
+      expect.soft(await faultsWith(page, name), `all scorecards of ${name}`).toEqual([]);
     }
     await show(page, `open=broken&theme=${theme}`);
     expect.soft(await faults(page), 'start').toEqual([]);
@@ -366,9 +374,26 @@ test('each problem in a game says what to do', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('This game went on in another tab.');
   await show(page, 'case=bot');
   await button(page, 'Faster').click();
-  await page.locator('.die').first().click({ force: true });
-  expect(await asked(page)).toEqual(['hurry', 'hurry']);
+  expect(await asked(page)).toEqual(['hurry']);
 });
+
+for (const [theme, font] of [
+  ['ember', 'Geist Variable'],
+  ['wine', 'Outfit Variable'],
+] as const) {
+  test(`${theme} has its font, a dot for each roll that is left, and dice that hurry a bot`, async ({
+    page,
+  }) => {
+    await show(page, `case=bot&theme=${theme}`);
+    await expect(page.getByRole('main')).toHaveCSS('font-family', new RegExp(`^"${font}"`));
+    const dots = await page
+      .locator('.rolls i')
+      .evaluateAll((all) => all.map((dot) => getComputedStyle(dot).opacity === '1'));
+    expect(dots).toEqual([true, true, false]);
+    await page.locator('.die').first().click({ force: true });
+    expect(await asked(page)).toEqual(['hurry']);
+  });
+}
 
 test('the start opens when there is no game, and says so when one cannot be opened', async ({
   page,
@@ -401,21 +426,75 @@ test('a game that cannot start says why, and nobody loses what they chose', asyn
   await expect(page.getByRole('heading', { name: 'Update first' })).toBeVisible();
 
   // Another tab started a game. It is not replaced, and not opened without asking.
-  await show(page, 'case=alone&open=none&start=game-on');
-  await play();
+  await show(page, 'case=alone&page=setup&open=none&start=game-on');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('button', { name: 'Go on Round 8 of 13' })).toBeVisible();
 });
 
-test('a start that takes long does not take you away from where you went', async ({ page }) => {
-  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
+test('what cannot be saved stands only where it was asked, and going back is possible', async ({
+  page,
+}) => {
   const title = page.getByRole('heading', { level: 1 });
-  await show(page, 'case=turn&page=setup&slow');
+  const tap = (name: string) => page.getByRole('button', { name }).click();
+  await show(page, 'case=turn&page=setup&open=ready&open=no-storage&start=no-storage');
+  for (const answer of ['Keep playing', 'End it and start new']) {
+    await tap('Start');
+    await tap(answer);
+    await expect(title).toHaveText('Cannot save');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goBack();
+    await expect(title).toHaveText('New game');
+  }
+
+  // Another tab started a game, and then it cannot be read.
+  await show(page, 'case=alone&page=setup&open=none&start=game-on&open=no-storage');
+  await tap('Start');
+  await expect(title).toHaveText('Cannot save');
+  await tap('Try again');
+  await expect(title).toHaveText('New game');
+  await tap('Start');
+  await expect(page.getByRole('dialog', { name: 'End the game that is on?' })).toBeVisible();
+});
+
+test('without a game, its page is the start', async ({ page }) => {
+  await show(page, 'page=game&open=none');
+  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
+});
+
+test('after the end you can choose who plays next', async ({ page }) => {
+  await show(page, 'case=end');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New game');
+  await expect(page.getByRole('listitem')).toHaveCount(6);
+});
+
+const answer = (page: Page) =>
+  page.evaluate(() => (window as unknown as { answer(): void }).answer());
+
+test('a game that opens late does not take you away from where you went', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  await show(page, 'case=turn&page=setup&slow=open');
+  await answer(page);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(line(page, 'Opening your game')).toBeVisible();
+  await page.goBack();
+  await expect(title).toHaveText('New game');
+  await answer(page);
+  // Long enough for the answer to do something wrong.
+  await page.waitForTimeout(200);
+  await expect(title).toHaveText('New game');
+});
+
+test('a start that takes long does not take you away from where you went', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  await show(page, 'case=turn&page=setup&slow=start');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('button', { name: 'End it and start new' }).click();
   await expect(line(page, 'Opening your game')).toBeVisible();
   await page.goBack();
   await expect(title).toHaveText('New game');
-  await answer();
+  await answer(page);
   await page.getByRole('button', { name: 'Back' }).click();
   // The new game is there, and waits.
   await expect(page.getByRole('button', { name: 'Go on Round 1 of 13' })).toBeVisible();
@@ -439,19 +518,21 @@ test('with less motion a Yahtzee has words but no paper, and no dice fly', async
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
-test('a Yahtzee is celebrated when it is rolled, and not when its game is opened', async ({
-  page,
-}) => {
-  await show(page, 'case=joker');
-  await page.waitForTimeout(200);
-  expect(await paper(page)).toBe(0);
-  await show(page, 'case=yahtzee-comes');
-  await button(page, /^Roll/).click();
-  await expect(line(page, 'Yahtzee!')).toHaveCount(0);
-  await expect(page.locator('.celebration i').first()).toBeAttached();
-  await expect(line(page, 'Yahtzee!')).toBeVisible();
-  await expect(page.locator('.celebration')).toHaveCount(0);
-});
+for (const theme of ['ember', 'wine']) {
+  test(`a Yahtzee is celebrated in ${theme} when it is rolled, and not when its game is opened`, async ({
+    page,
+  }) => {
+    await show(page, `case=joker&theme=${theme}`);
+    await page.waitForTimeout(200);
+    expect(await paper(page)).toBe(0);
+    await show(page, `case=yahtzee-comes&theme=${theme}`);
+    await button(page, /^Roll/).click();
+    await expect(line(page, 'Yahtzee!')).toHaveCount(0);
+    await expect(page.locator('.celebration i').first()).toBeAttached();
+    await expect(line(page, 'Yahtzee!')).toBeVisible();
+    await expect(page.locator('.celebration')).toHaveCount(0);
+  });
+}
 
 test('the dice of a bot that hurries do not fly, and nothing is celebrated', async ({ page }) => {
   await show(page, 'case=bot-starts');

@@ -109,7 +109,7 @@ describe('the button', () => {
       'uses saved rolls after the regular ones',
       { dice: DICE, rollsLeft: 0, withSavedRolls: true, players: [player({}, 0, 1)] },
       {},
-      { label: 'Use saved roll', does: 'roll', passive: false },
+      { label: 'Use saved roll', does: 'useSavedRoll', passive: false },
     ],
     [
       'cannot roll with all dice held',
@@ -208,6 +208,12 @@ describe('after a score', () => {
     expect(now.player.name).toBe('You');
     expect(now.sign).toEqual({ above: 'You scored', big: '15', below: 'in Fives' });
     expect(now.round).toBe(1);
+  });
+
+  test('the round stays too, when that score was the last of it', () => {
+    const view = { seats: people(2), players: [player({ fives: 15 }), player({ ones: 3 })] };
+    expect(table({ ...view, scoredBy: 1 }, { lastScore: { ...lastScore, seat: 1 } }).round).toBe(1);
+    expect(table(view).round).toBe(2);
   });
 
   test('also after the last score of the game', () => {

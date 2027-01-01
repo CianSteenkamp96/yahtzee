@@ -248,6 +248,44 @@ test('a storage that cannot be read says so, and works again later', async ({ pa
   await expect(line(page, 'Played')).toHaveText('2');
 });
 
+for (const [theme, font] of [
+  ['ember', /Geist/],
+  ['wine', /Outfit/],
+] as const) {
+  test(`on a laptop the keyboard scrolls the numbers at once, and the graph stays, in ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem('settings', JSON.stringify({ version: 1, theme })),
+      theme,
+    );
+    await openWith(page, savedGames());
+    await tap(page, 'Statistics');
+    await expect(page.getByRole('main')).toHaveCSS('font-family', font);
+    await expect(title(page)).toBeFocused();
+    const first = page.getByRole('heading', { name: 'Scores', exact: true });
+    const last = page.getByText('Used in a game, on average');
+    await expect(first).toBeInViewport();
+    await expect(last).not.toBeInViewport();
+
+    await page.keyboard.press('End');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(first).not.toBeInViewport();
+    for (const part of [
+      page.getByRole('button', { name: 'Back' }),
+      title(page),
+      page.getByRole('group').first(),
+      page.getByRole('figure'),
+    ]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+
+    await page.keyboard.press('Home');
+    await expect(first).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('5,000 games are counted quickly', async ({ page }) => {
   await openWith(page, savedGames({ count: 5000 }));
   const start = Date.now();

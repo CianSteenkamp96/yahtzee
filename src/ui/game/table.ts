@@ -4,12 +4,14 @@ import type { View } from '../../session/index.ts';
 import type { Score } from './words.ts';
 import {
   calledOf,
+  filledIn,
   fullNameOf,
   levelOf,
   nameOf,
   peopleIn,
   pointsOf,
   ROW_NAMES,
+  roundOf,
   saysBlocked,
   saysScore,
   saysYahtzee,
@@ -34,6 +36,8 @@ export type RowView = {
   readonly label: string;
   /** The points on the card, or `null` while the row is empty. */
   readonly points: number | null;
+  /** The points on top that stand in the Yahtzee row, for extra Yahtzees. */
+  readonly extra: number;
   /** What it gives for the dice on the table. */
   readonly worth: Choice | null;
   /** The joker rules ask for another row first. */
@@ -46,7 +50,7 @@ export type RowView = {
 export type Button = {
   readonly label: string;
   /** `null` when it cannot be used now. */
-  readonly does: 'roll' | 'score' | 'hurry' | 'tryAgain' | 'goOnHere' | null;
+  readonly does: 'roll' | 'useSavedRoll' | 'score' | 'hurry' | 'tryAgain' | 'goOnHere' | null;
   /** If it asks for something else first, and should not look like a button. */
   readonly passive: boolean;
 };
@@ -88,7 +92,6 @@ export type Moment = {
 };
 
 const NOBODY_HELD: Held = [false, false, false, false, false];
-const filledIn = (card: Scorecard) => ROWS.filter((row) => card.rows[row] !== null).length;
 
 export function playersOf(seats: View['seats'], state: GameState): readonly Player[] {
   return state.players.map(({ card }, seat) => ({
@@ -117,7 +120,7 @@ export function tableOf(view: View, moment: Moment): Table {
   return {
     players,
     player,
-    round: Math.min(scoredBy === null ? filled + 1 : filled, ROWS.length),
+    round: scoredBy === null ? roundOf(state) : filled,
     rows,
     roll: rollOf(view),
     dice,
@@ -156,7 +159,17 @@ function rowView(
     return worth ? `worth ${pointsOf(withExtra(worth))}${selected ? ', selected' : ''}` : 'empty';
   };
   const label = `${name}, ${says()}`;
-  return { row, name, label, points, worth, blocked, selected, canTap: canTap && points === null };
+  return {
+    row,
+    name,
+    label,
+    points,
+    extra,
+    worth,
+    blocked,
+    selected,
+    canTap: canTap && points === null,
+  };
 }
 
 function signOf(
@@ -210,7 +223,9 @@ function buttonOf(view: View, rows: readonly RowView[]): Button {
   if (worth) return button(`Score ${pointsOf(withExtra(worth))}`, canAct ? 'score' : null);
   const next = nextRoll(state);
   if (!next) return button('Choose a row', null, true);
-  return button(next === 'saved' ? 'Use saved roll' : 'Roll', canAct ? 'roll' : null);
+  return next === 'saved'
+    ? button('Use saved roll', canAct ? 'useSavedRoll' : null)
+    : button('Roll', canAct ? 'roll' : null);
 }
 
 const withExtra = ({ points, extraYahtzee }: Choice) => ({

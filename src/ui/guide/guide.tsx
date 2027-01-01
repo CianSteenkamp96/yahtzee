@@ -65,7 +65,7 @@ export function Guide({ skin, onBack }: { skin: DiceSkin; onBack: () => void }) 
       </p>
       <p>
         <b>Joker:</b> if your Yahtzee row is filled, also with 0, the next Yahtzee is a joker. It
-        fits rows that it would not fit otherwise, but you cannot put it anywhere:
+        also fits rows that it would not fit otherwise. This is where it goes:
       </p>
       <Shown skin={skin} dice={JOKER_DICE}>
         A joker with fours
@@ -88,6 +88,9 @@ export function Guide({ skin, onBack }: { skin: DiceSkin; onBack: () => void }) 
         </li>
         <li>There is no maximum. At the end they are worth nothing.</li>
       </ul>
+      <Shown skin={skin} dice={[6, 6, 6, 6, 2]} held={[true, true, true, true, false]}>
+        All {REGULAR_ROLLS} rolls are used. A saved roll throws the 2 once more.
+      </Shown>
 
       <h2>The end</h2>
       <p>

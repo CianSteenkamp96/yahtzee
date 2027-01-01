@@ -11,12 +11,12 @@ import { DiceRow, MenuPage, SOME_DICE } from './page.tsx';
 import type { DraftPlayer } from './setup.ts';
 import {
   addPlayer,
+  calledNames,
   canRemove,
   changePlayer,
   cleanName,
   draftOf,
   isFull,
-  LONGEST_NAME,
   moveUp,
   removePlayer,
   setupOf,
@@ -42,6 +42,7 @@ export function SetupPage({ skin, last, onBack, onStart }: Props) {
   /** Whose row gets the focus after a change that took away the button that had it. */
   const [focus, setFocus] = useState<{ key: number; on: 'up' | 'remove' } | null>(null);
   const names = shownNames(draft);
+  const called = calledNames(draft);
   const { players, you } = draft;
 
   useLayoutEffect(() => {
@@ -56,18 +57,18 @@ export function SetupPage({ skin, last, onBack, onStart }: Props) {
     const next = addPlayer(draft, kind);
     setDraft(next);
     const most = isFull(next) ? `. ${MAX_PLAYERS} is the most` : '';
-    setSaid(`${shownNames(next).at(-1)} added${most}`);
+    setSaid(`${calledNames(next).at(-1)} added${most}`);
   }
   function remove(player: DraftPlayer, place: number) {
     const next = removePlayer(draft, player.key);
     setDraft(next);
-    setSaid(`${names[place]} removed`);
+    setSaid(`${called[place]} removed`);
     const near = next.players[place] ?? next.players[place - 1];
     if (near) setFocus({ key: near.key, on: 'remove' });
   }
   function up(player: DraftPlayer, place: number) {
     setDraft(moveUp(draft, player.key));
-    setSaid(`${names[place]} is now number ${place}`);
+    setSaid(`${called[place]} is now number ${place}`);
     setFocus({ key: player.key, on: 'up' });
   }
 
@@ -89,6 +90,7 @@ export function SetupPage({ skin, last, onBack, onStart }: Props) {
             player={player}
             place={place}
             name={names[place] ?? ''}
+            called={called[place] ?? ''}
             canRemove={canRemove(draft, player)}
             onUp={() => up(player, place)}
             onRemove={() => remove(player, place)}
@@ -144,13 +146,16 @@ type RowProps = {
   place: number;
   /** What they are called, also without a name of their own. */
   name: string;
+  /** The same, and for a bot that it is one. */
+  called: string;
   canRemove: boolean;
   onUp: () => void;
   onRemove: () => void;
   onChange: (change: { name?: string; level?: BotLevel }) => void;
 };
 
-function SeatRow({ player, place, name, canRemove, onUp, onRemove, onChange }: RowProps) {
+function SeatRow(props: RowProps) {
+  const { player, place, name, called, canRemove, onUp, onRemove, onChange } = props;
   const isBot = player.kind === 'bot';
   return (
     <li class="seat" data-key={player.key}>
@@ -158,7 +163,7 @@ function SeatRow({ player, place, name, canRemove, onUp, onRemove, onChange }: R
         <button
           type="button"
           class="round-button"
-          aria-label={`Move ${name} up`}
+          aria-label={`Move ${called} up`}
           data-does="up"
           onClick={onUp}
         >
@@ -173,11 +178,10 @@ function SeatRow({ player, place, name, canRemove, onUp, onRemove, onChange }: R
         aria-label={`Name of ${isBot ? 'bot' : 'player'} ${place + 1}`}
         value={player.name}
         placeholder={name}
-        // Letters can be several characters. What is too long is cut when you leave the field.
-        maxLength={LONGEST_NAME * 4}
         autocomplete="off"
         enterkeyhint="done"
         onInput={(event) => onChange({ name: event.currentTarget.value })}
+        // Not with `maxLength`, which counts characters, and cuts a letter that is made of several.
         onBlur={(event) => onChange({ name: cleanName(event.currentTarget.value) })}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur();
@@ -185,7 +189,7 @@ function SeatRow({ player, place, name, canRemove, onUp, onRemove, onChange }: R
       />
       {isBot && (
         <Pick
-          label={`Level of ${name}`}
+          label={`Level of ${called}`}
           value={player.level}
           options={LEVELS}
           onChange={(level) => onChange({ level })}
@@ -195,7 +199,7 @@ function SeatRow({ player, place, name, canRemove, onUp, onRemove, onChange }: R
         <button
           type="button"
           class="round-button"
-          aria-label={`Remove ${name}`}
+          aria-label={`Remove ${called}`}
           data-does="remove"
           onClick={onRemove}
         >

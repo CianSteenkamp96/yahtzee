@@ -12,7 +12,7 @@ import {
   UPPER_ROWS,
 } from '../../game/index.ts';
 import type { Seat, Step } from '../../session/index.ts';
-import { cut, isSame } from '../setup.ts';
+import { cut, isGiven, isSame } from '../setup.ts';
 
 export const ROW_NAMES: Record<Row, string> = {
   ones: 'Ones',
@@ -34,16 +34,19 @@ type Seats = readonly Seat[];
 
 export const peopleIn = (seats: Seats) => seats.filter(({ kind }) => kind === 'person').length;
 
-/** The only person in a game is "You". */
+/** The only person in a game. Sentences call them "You". */
 const isYou = (seats: Seats, seat: number) =>
   seats[seat]?.kind === 'person' && peopleIn(seats) === 1;
 
-export const nameOf = (seats: Seats, seat: number): string =>
-  isYou(seats, seat) ? 'You' : (seats[seat]?.name ?? '');
+/** The name that was typed. The only person is "You" without one. */
+export function nameOf(seats: Seats, seat: number): string {
+  const name = seats[seat]?.name ?? '';
+  return isYou(seats, seat) && isGiven(name) ? 'You' : name;
+}
 
 /** How a sentence calls someone. People can name a bot themselves, so the name alone does not tell. */
 export const calledOf = (seats: Seats, seat: number): string =>
-  `${seats[seat]?.kind === 'bot' ? 'Bot ' : ''}${nameOf(seats, seat)}`;
+  isYou(seats, seat) ? 'You' : `${seats[seat]?.kind === 'bot' ? 'Bot ' : ''}${nameOf(seats, seat)}`;
 
 const SHORT = 5;
 /** Where there is little room. Two long names that start the same get the number of their seat. */
@@ -65,14 +68,15 @@ export const levelOf = (seat: Seat | undefined): string | null =>
 export const fullNameOf = (seats: Seats, seat: number): string =>
   [nameOf(seats, seat), levelOf(seats[seat])?.toLowerCase()].filter(Boolean).join(', ');
 
-export const list = (words: readonly string[]) =>
+const list = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+export const filledIn = (card: Scorecard) => ROWS.filter((row) => card.rows[row] !== null).length;
 
 /** The round that is on, from 1. */
 export function roundOf({ players, turn }: GameState): number {
   const card = players[turn?.seat ?? 0]?.card;
-  const filled = ROWS.filter((row) => card && card.rows[row] !== null).length;
-  return Math.min(filled + 1, ROWS.length);
+  return Math.min((card ? filledIn(card) : 0) + 1, ROWS.length);
 }
 
 /** A score as it landed on a card. */

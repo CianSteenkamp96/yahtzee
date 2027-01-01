@@ -22,6 +22,14 @@ export type Pose = {
 /** The path of one thrown die. It holds no number: a path cannot know or decide the result. */
 export type Move = { readonly ms: number; readonly poses: readonly Pose[] };
 
+/** A die that touches the table. All that sound and vibration know of a throw, so they cannot tell a number. */
+export type Hit = {
+  /** Milliseconds after the start of the throw. */
+  readonly at: number;
+  /** From 0 to 1. */
+  readonly force: number;
+};
+
 /** How far each face is turned away from the one in front, in degrees around the x and y axis. */
 export const FACES: Readonly<Record<Die, readonly [number, number]>> = {
   1: [0, 0],
@@ -34,6 +42,8 @@ export const FACES: Readonly<Record<Die, readonly [number, number]>> = {
 
 const FALL = 'cubic-bezier(.5, 0, .9, .6)';
 const RISE = 'cubic-bezier(.2, .6, .5, 1)';
+
+const HIGHEST = 1.7;
 
 /**
  * Makes up a path: a die falls, bounces, rolls over onto a face and comes to rest. It rolls in the
@@ -60,7 +70,7 @@ export function planMove(random: () => number, side: 1 | -1): Move {
         at: 0,
         x,
         y,
-        height: between(1.45, 1.7),
+        height: between(1.45, HIGHEST),
         turn: [spin * 2, turnX + between(200, 380), turnY + side * between(200, 380)],
         easing: FALL,
       },
@@ -86,6 +96,24 @@ export function planMove(random: () => number, side: 1 | -1): Move {
     ],
   };
 }
+
+/** When this die is heard and felt. What falls from higher hits harder. */
+export const hitsOf = ({ ms, poses }: Move): Hit[] =>
+  poses.flatMap(({ at, height }, index) => {
+    const from = poses[index - 1]?.height ?? 0;
+    return height === 0 && from > 0 ? [{ at: at * ms, force: Math.sqrt(from / HIGHEST) }] : [];
+  });
+
+/** A whole throw, for where there are no dice to look at. */
+export const hitsOfDice = (dice: number, random: () => number = Math.random): Hit[] =>
+  Array.from({ length: dice }, () => hitsOf(planMove(random, 1))).flat();
+
+/** For someone who asks for less motion: dice that are put down, one just after the other. */
+export const putDown = (random: () => number, dice: number): Hit[] =>
+  Array.from({ length: dice }, (_, die) => ({
+    at: 20 * (die + random() * 0.8),
+    force: 0.4 + 0.15 * random(),
+  }));
 
 /** Where the middle of the die is drawn. You look down on the table, a little from the front. */
 export const middle = ({ x, y, height }: Pose): [number, number] => [x, y - height * 0.95];

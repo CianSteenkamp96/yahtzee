@@ -4,6 +4,7 @@ import { viewOf } from './game/testing.ts';
 import type { Draft } from './setup.ts';
 import {
   addPlayer,
+  calledNames,
   canRemove,
   changePlayer,
   cleanName,
@@ -95,13 +96,18 @@ describe('"you"', () => {
     const draft = removePlayer(addPlayer(moveUp(nobody, 1), 'person'), 0);
     expect(setupOf(draft).you).toBeNull();
   });
-  test('is never somebody new with the place of who left', () => {
-    const draft = addPlayer(removePlayer(people('Anna', 'Ben'), 0), 'person');
+  test.each([0, 1])('is never somebody new with the place of who left: %i', (you) => {
+    const draft = addPlayer(removePlayer({ ...people('Anna', 'Ben'), you }, you), 'person');
     expect(setupOf(draft).you).toBeNull();
+    expect(new Set(draft.players.map(({ key }) => key)).size).toBe(2);
   });
 });
 
 describe('bots', () => {
+  test('are called a bot, whatever their name is', () => {
+    const draft = changePlayer(draftOf(null), 1, { name: 'Anna' });
+    expect(calledNames(draft)).toEqual(['You', 'Bot Anna']);
+  });
   test('a new one has a free name and the level of the last one', () => {
     let draft = changePlayer(draftOf(null), 1, { level: 'hard', name: 'Pip' });
     draft = addPlayer(addPlayer(draft, 'bot'), 'bot');
@@ -134,7 +140,12 @@ describe('names', () => {
   });
   test('the same one twice gets a number, also in capitals and for a bot', () => {
     expect(typed('Anna', 'anna', 'ANNA')).toEqual(['Anna', 'anna 2', 'ANNA 3']);
-    expect(shownNames(changePlayer(draftOf(null), 0, { name: 'Dot' }))).toEqual(['You', 'Dot 2']);
+    expect(shownNames(changePlayer(draftOf(null), 0, { name: 'Dot' }))).toEqual(['Dot', 'Dot 2']);
+  });
+  test('the only person is called what was typed, or else "You"', () => {
+    const named = changePlayer(draftOf(null), 0, { name: 'Anna' });
+    expect(shownNames(named)).toEqual(['Anna', 'Dot']);
+    expect(shownNames(changePlayer(named, 0, { name: ' ' }))).toEqual(['You', 'Dot']);
   });
   test('a number that someone typed is not given to another', () => {
     expect(typed('Anna', 'Anna', 'Anna 2')).toEqual(['Anna', 'Anna 3', 'Anna 2']);
