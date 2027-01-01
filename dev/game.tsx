@@ -49,6 +49,7 @@ const named: Seat[] = [
 ];
 /** Cut short, these would be the same. */
 const alike = [...'ABCDEF'].map((last): Seat => ({ kind: 'person', name: `Wilhelmina ${last}` }));
+const emoji = alike.map((seat): Seat => ({ ...seat, name: '\u{1f469}\u200d\u{1f467}'.repeat(12) }));
 const widest = named.map((seat): Seat => ({ ...seat, name: 'W'.repeat(12) }));
 const { chance: _, ...allButChance } = full();
 const lastTurn = player(allButChance);
@@ -75,6 +76,7 @@ const CASES: Record<string, View> = {
   },
   'six-names-pass': viewOf({ seats: named, players: half }),
   'six-alike': viewOf({ seats: alike, players: half, ...turn }),
+  'six-emoji': viewOf({ seats: emoji, players: half, ...turn }),
   'three-alike': viewOf({ seats: alike.slice(0, 3), players: half.slice(0, 3), ...turn }),
   'two-alike': viewOf({ seats: alike.slice(0, 2), players: half.slice(0, 2), ...turn }),
   'widest-names': viewOf({ seats: widest, players: half }),

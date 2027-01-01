@@ -43,7 +43,7 @@ export async function startWith(
   { people = 1, bots = 0, savedRolls = false }: Record<string, number | boolean>,
 ) {
   await page.getByRole('button', { name: 'Change players' }).click();
-  await page.getByRole('button', { name: 'Remove Dot' }).click();
+  await page.getByRole('button', { name: 'Remove Bot Dot' }).click();
   for (let more = 1; more < Number(people); more++) {
     await page.getByRole('button', { name: 'Add a person' }).click();
   }

@@ -106,6 +106,7 @@
 }
 .lounge-menu {
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -451,13 +452,16 @@
   }
   .lounge-top > div {
     display: flex;
+    min-width: 0;
     align-items: baseline;
     gap: 12px;
   }
   .lounge-top h1 {
+    min-width: 0;
     font-size: 24px;
   }
   .lounge-round {
+    flex: none;
     font-size: 18px;
   }
   .lounge-pills {

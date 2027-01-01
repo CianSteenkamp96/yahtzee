@@ -4,6 +4,7 @@ import { viewOf } from './game/testing.ts';
 import type { Draft } from './setup.ts';
 import {
   addPlayer,
+  calledNames,
   canRemove,
   changePlayer,
   cleanName,
@@ -102,6 +103,10 @@ describe('"you"', () => {
 });
 
 describe('bots', () => {
+  test('are called a bot, whatever their name is', () => {
+    const draft = changePlayer(draftOf(null), 1, { name: 'Anna' });
+    expect(calledNames(draft)).toEqual(['You', 'Bot Anna']);
+  });
   test('a new one has a free name and the level of the last one', () => {
     let draft = changePlayer(draftOf(null), 1, { level: 'hard', name: 'Pip' });
     draft = addPlayer(addPlayer(draft, 'bot'), 'bot');
@@ -134,7 +139,12 @@ describe('names', () => {
   });
   test('the same one twice gets a number, also in capitals and for a bot', () => {
     expect(typed('Anna', 'anna', 'ANNA')).toEqual(['Anna', 'anna 2', 'ANNA 3']);
-    expect(shownNames(changePlayer(draftOf(null), 0, { name: 'Dot' }))).toEqual(['You', 'Dot 2']);
+    expect(shownNames(changePlayer(draftOf(null), 0, { name: 'Dot' }))).toEqual(['Dot', 'Dot 2']);
+  });
+  test('the only person is called what was typed, or else "You"', () => {
+    const named = changePlayer(draftOf(null), 0, { name: 'Anna' });
+    expect(shownNames(named)).toEqual(['Anna', 'Dot']);
+    expect(shownNames(changePlayer(named, 0, { name: ' ' }))).toEqual(['You', 'Dot']);
   });
   test('a number that someone typed is not given to another', () => {
     expect(typed('Anna', 'Anna', 'Anna 2')).toEqual(['Anna', 'Anna 3', 'Anna 2']);

@@ -104,7 +104,12 @@ const faults = (page: Page) =>
           range.selectNode(node);
           // Of a name that ends in dots, only what shows.
           const isCut = getComputedStyle(element).textOverflow === 'ellipsis';
-          return { element, box: (isCut ? element : range).getBoundingClientRect() };
+          const box = (isCut ? element : range).getBoundingClientRect();
+          // Dots come when less than a pixel is missing.
+          if (isCut && range.getBoundingClientRect().width > box.width + 0.1) {
+            wrong.push(`cut: ${named(element)}`);
+          }
+          return { element, box };
         }),
     );
     for (const { element, box } of boxes) {
@@ -140,25 +145,28 @@ const faults = (page: Page) =>
     return wrong;
   });
 
+/** Twelve of the widest letters end in dots in a narrow place. The sign has the whole name. */
+async function faultsWith(page: Page, name: string) {
+  const found = await faults(page);
+  const isWide = name === 'widest-names' || name === 'six-emoji';
+  return isWide ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
+}
+
 for (const [theme, width, height] of SIZES) {
   test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
       await show(page, `case=${name}&theme=${theme}`);
-      const found = await faults(page);
-      // Twelve times the widest letter ends in dots in a narrow place. The sign has the whole name.
-      const wrong =
-        name === 'widest-names' ? found.filter((each) => !/^cut|^the same/.test(each)) : found;
-      expect.soft(wrong, name).toEqual([]);
+      expect.soft(await faultsWith(page, name), name).toEqual([]);
     }
     await show(page, `case=joker&theme=${theme}`);
     await button(page, /^Large straight, worth/).click();
     expect.soft(await faults(page), 'selected').toEqual([]);
-    for (const name of ['high-scores', 'joker']) {
+    for (const name of ['high-scores', 'joker', 'six-names', 'six-alike', 'six-emoji']) {
       await show(page, `case=${name}&theme=${theme}`);
       await openCards(page);
-      expect.soft(await faults(page), `all scorecards of ${name}`).toEqual([]);
+      expect.soft(await faultsWith(page, name), `all scorecards of ${name}`).toEqual([]);
     }
     await show(page, `open=broken&theme=${theme}`);
     expect.soft(await faults(page), 'start').toEqual([]);

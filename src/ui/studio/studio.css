@@ -290,12 +290,14 @@
   }
   .studio-paper {
     flex: 1.15;
+    min-width: 0;
     align-self: center;
     max-width: none;
     padding: 12px clamp(20px, 4vw, 64px);
   }
   .studio-floor {
     flex: 1;
+    min-width: 0;
     margin: 0;
     padding: 20px 32px 32px;
   }

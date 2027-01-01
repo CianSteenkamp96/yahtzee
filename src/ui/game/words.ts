@@ -12,7 +12,7 @@ import {
   UPPER_ROWS,
 } from '../../game/index.ts';
 import type { Seat, Step } from '../../session/index.ts';
-import { cut, isSame } from '../setup.ts';
+import { cut, isGiven, isSame } from '../setup.ts';
 
 export const ROW_NAMES: Record<Row, string> = {
   ones: 'Ones',
@@ -34,16 +34,19 @@ type Seats = readonly Seat[];
 
 export const peopleIn = (seats: Seats) => seats.filter(({ kind }) => kind === 'person').length;
 
-/** The only person in a game is "You". */
+/** The only person in a game. Sentences call them "You". */
 const isYou = (seats: Seats, seat: number) =>
   seats[seat]?.kind === 'person' && peopleIn(seats) === 1;
 
-export const nameOf = (seats: Seats, seat: number): string =>
-  isYou(seats, seat) ? 'You' : (seats[seat]?.name ?? '');
+/** The name that was typed. The only person is "You" without one. */
+export function nameOf(seats: Seats, seat: number): string {
+  const name = seats[seat]?.name ?? '';
+  return isYou(seats, seat) && isGiven(name) ? 'You' : name;
+}
 
 /** How a sentence calls someone. People can name a bot themselves, so the name alone does not tell. */
 export const calledOf = (seats: Seats, seat: number): string =>
-  `${seats[seat]?.kind === 'bot' ? 'Bot ' : ''}${nameOf(seats, seat)}`;
+  isYou(seats, seat) ? 'You' : `${seats[seat]?.kind === 'bot' ? 'Bot ' : ''}${nameOf(seats, seat)}`;
 
 const SHORT = 5;
 /** Where there is little room. Two long names that start the same get the number of their seat. */
