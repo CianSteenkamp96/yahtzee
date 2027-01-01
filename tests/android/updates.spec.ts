@@ -35,7 +35,7 @@ test.afterEach(async ({}, info) => {
 const kept = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ game: { version: number }; finished: unknown[]; settings: object }>(
+      new Promise<{ game: { version: number }; finished: unknown[]; settings: { settings: string } }>(
         (resolve) => {
           const request = indexedDB.open('games');
           request.onsuccess = () => {
@@ -48,7 +48,7 @@ const kept = (page: Page) =>
               resolve({
                 game: game.result,
                 finished: finished.result,
-                settings: { ...localStorage },
+                settings: { ...localStorage } as unknown as { settings: string },
               });
             };
           };
@@ -75,6 +75,9 @@ async function play(page: Page) {
     finished,
   );
   await chooseTheme(page, 'wine');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'Long', exact: true }).check();
+  await page.getByRole('button', { name: 'Back' }).click();
   await startWith(page, {});
   await button(page, 'Roll').click();
   await button(page, /^Chance, worth/).click();
@@ -84,6 +87,7 @@ async function play(page: Page) {
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
   const all = await kept(page);
   expect(all.finished).toHaveLength(1);
+  expect(JSON.parse(all.settings.settings)).toMatchObject({ theme: 'wine', rollLength: 'long' });
   return all;
 }
 
@@ -225,6 +229,8 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   await look(page, notThere);
   site.connect();
   const resetDate = phone.setDate('010100002001');
+  // Afresh, because a connection of just now would be used again.
+  page = await again();
   await look(page, notThere);
   resetDate();
 
@@ -282,13 +288,13 @@ test('a version that stops the app goes back after two times, and one whose page
   site.publish({ more: 2, fault: 'never starts' });
   await look(page, `Version ${later(2)} is here.`);
   phone.kill(id);
-  const from = Date.now();
   phone.start(id);
   await expect.poll(() => phone.hasPage(id)).toBe(true);
   phone.crashPage();
-  page = await phone.pageOf(id);
-  await expect(page.getByText(`Version ${later(2)} did not start.`)).toBeVisible();
-  expect(Date.now() - from).toBeLessThan(28_000);
+  // Long before the 30 seconds are over.
+  const failure = `failed.${codeOf(later(2))}=1`;
+  await expect.poll(() => phone.memoryOf(id), { timeout: 10_000 }).toContain(failure);
+  page = await wentBack(later(2));
   await expectVersion(page, later(0));
   expect(await kept(page)).toEqual(before);
 });

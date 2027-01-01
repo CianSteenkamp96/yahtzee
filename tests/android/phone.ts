@@ -86,6 +86,10 @@ export const versionsOf = (id: string) =>
     .split('\n')
     .filter((name) => /^\d+$/.test(name));
 
+/** What the app wrote down about the versions, such as failures. */
+export const memoryOf = (id: string) =>
+  shell(`su 0 cat /data/user/0/${id}/no_backup/versions/memory`);
+
 /** The page that the app shows now. A test can only look inside an app that was built for that. */
 export async function pageOf(id: string): Promise<Page> {
   await expect.poll(() => hasPage(id)).toBe(true);

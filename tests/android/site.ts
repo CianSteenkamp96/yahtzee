@@ -26,8 +26,13 @@ export async function openSite() {
     'bash',
     '-c',
     `isOpen() { (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null; }
-    isOpen && exit
-    java /tmp/Site.java /tmp/site /tmp/keys/site.p12 ${PASSWORD} >/dev/null 2>&1 &
+    # One from before may have another key.
+    isOpen && cmp -s /tmp/keys/site.p12 /tmp/site.p12 && exit
+    [ -f /tmp/site.pid ] && kill "$(cat /tmp/site.pid)" 2>/dev/null
+    while isOpen; do sleep 0.2; done
+    cp /tmp/keys/site.p12 /tmp/site.p12
+    java /tmp/Site.java /tmp/site /tmp/site.p12 ${PASSWORD} >/dev/null 2>&1 &
+    echo $! > /tmp/site.pid
     for _ in $(seq 100); do isOpen && exit; sleep 0.2; done
     exit 1`,
   ]);

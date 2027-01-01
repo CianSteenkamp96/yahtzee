@@ -140,22 +140,21 @@ final class Installer {
         }
     }
 
-    // Android 9 itself cannot tell the new way for a file, so there we ask as before.
-    private static final boolean HAS_HISTORY = Build.VERSION.SDK_INT >= 29;
-
+    /** Both ways, because Android 9 does not always tell the new way for a file. */
     private static int flags() {
-        return HAS_HISTORY ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        int old = PackageManager.GET_SIGNATURES;
+        return Build.VERSION.SDK_INT >= 28 ? old | PackageManager.GET_SIGNING_CERTIFICATES : old;
     }
 
     /** The certificates that sign it now. */
     private static List<Signature> now(PackageInfo info) {
-        if (!HAS_HISTORY) return Arrays.asList(info.signatures);
-        return info.signingInfo == null ? List.of() : Arrays.asList(info.signingInfo.getApkContentsSigners());
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) return Arrays.asList(info.signingInfo.getApkContentsSigners());
+        return info.signatures == null ? List.of() : Arrays.asList(info.signatures);
     }
 
     /** Those, and the ones before. */
     private static List<Signature> ever(PackageInfo info) {
-        if (!HAS_HISTORY) return now(info);
+        if (Build.VERSION.SDK_INT < 28) return now(info);
         SigningInfo signing = info.signingInfo;
         boolean hasPast = signing != null && !signing.hasMultipleSigners();
         return hasPast ? Arrays.asList(signing.getSigningCertificateHistory()) : now(info);
