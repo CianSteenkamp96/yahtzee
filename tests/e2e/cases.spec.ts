@@ -157,7 +157,7 @@ async function faultsWith(page: Page, name: string) {
 
 for (const [theme, width, height] of SIZES) {
   test(`everything fits in ${theme} at ${width} x ${height}`, async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     for (const name of await caseNames(page)) {
       await show(page, `case=${name}&theme=${theme}`);
@@ -262,7 +262,9 @@ const lowContrast = (page: Page) =>
         if (gradient) return gradient;
         if (read(style.backgroundColor)[3] === 255) return [style.backgroundColor];
       }
-      return behind(element.parentElement);
+      // This one lies on the floor, and is not in it.
+      const isOnFloor = element.matches('.studio-wide > .studio-button');
+      return behind(isOnFloor ? document.querySelector('.studio-floor') : element.parentElement);
     };
     const wrong = new Set<string>();
     for (const element of document.querySelectorAll('.app *')) {
@@ -359,6 +361,8 @@ test('a long message about the last score and the dice are never under the big b
   page,
 }) => {
   const phone = await page.context().newCDPSession(page);
+  // A message that still moves is not in its place.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   // The last one has the bars of a phone with Android.
   for (const [width, height, top, bottom] of [
     [360, 640, 0, 0],

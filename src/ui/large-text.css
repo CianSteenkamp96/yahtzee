@@ -113,7 +113,7 @@
   /* What stands side by side here only fits with text at about its normal size. */
   &:not(.large-text) {
     .studio-total {
-      font-size: min(60px, 76px / var(--text-scale));
+      font-size: min(60px, 70px / var(--text-scale));
     }
     .studio-total-long {
       font-size: min(46px, 52px / var(--text-scale));

@@ -344,7 +344,9 @@ test('the keyboard goes from top to bottom, and shows where it is on a selected 
   page,
 }) => {
   await show(page, 'case=alone');
-  await page.keyboard.press('Tab');
+  // A game opens with the focus on its title, which comes after everyone's points.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('button', { name: /^All scorecards/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Menu' })).toBeFocused();
