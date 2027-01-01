@@ -66,7 +66,7 @@ export const lookAway = (page: Page) => page.context().browser()?.close();
 export const kill = (id: string) => shell(`am force-stop ${id}`);
 
 export const isInFront = (id: string) =>
-  shell('dumpsys activity activities | grep -m1 topResumedActivity').includes(id);
+  shell('dumpsys activity activities | grep topResumedActivity').includes(id);
 
 /** If the app keeps the screen on now. */
 export const keepsScreenOn = (id: string) =>

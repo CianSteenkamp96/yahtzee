@@ -30,8 +30,9 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with two small Jav
 - **The tests in an emulator are only for what a browser cannot show.** They use the real sensor, motor, back button and restart. A screen without a window draws slowly, so they say nothing about speed.
 - **The check of a pull request has no secret, no key and no cache that a release uses.** A stranger can change what it runs.
 
-To use a newer library or Capacitor, change the version, and then run this. Read what changed in both files.
+To use a newer library or Capacitor, change the version, and then run this. Without an empty cache some hashes are left out. Read what changed in both files.
 
 ```sh
+docker volume rm yahtzee-android-gradle
 scripts/android/gradle.sh --write-locks --write-verification-metadata sha256 assembleTrial assembleRelease
 ```
