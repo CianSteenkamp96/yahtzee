@@ -1,6 +1,6 @@
 import type { BotLevel } from '../bots/index.ts';
 import { BOT_LEVELS } from '../bots/index.ts';
-import type { Action, GameState, Row } from '../game/index.ts';
+import type { Action, GameState, ReadResult, Row } from '../game/index.ts';
 import { MAX_PLAYERS, ROWS, readGame, startGame } from '../game/index.ts';
 
 export type Seat =
@@ -105,25 +105,48 @@ function turnsAfter(game: SavedGame, action: Action, state: GameState): readonly
 }
 
 /**
- * Checks what came out of the storage. Never throws and repairs nothing. It looks only at the structure
- * and does not play the game again, so that a later change in the rules cannot make old games unreadable.
+ * Checks what came out of the storage. Never throws and repairs nothing. A game that is on must be
+ * possible under the rules, because it is played on. Of a finished game only the structure counts, so that
+ * a later change of a rule cannot make it unreadable.
  */
 export function readSavedGame(data: unknown): ReadSavedGame {
   if (!isObject(data)) return { ok: false, reason: 'broken' };
   if (Number.isInteger(data.version) && Number(data.version) > 1) {
     return { ok: false, reason: 'newer' };
   }
-  const state = readGame(data.state);
+  const state = data.finishedAt === null ? readGame(data.state) : readEnd(data.state);
   if (!state.ok) return state;
   return isSavedGame(data, state.state)
     ? { ok: true, game: data }
     : { ok: false, reason: 'broken' };
 }
 
+/** The state of a finished game, without asking if the rules of today could lead to it. */
+function readEnd(data: unknown): ReadResult {
+  if (!isObject(data)) return { ok: false, reason: 'broken' };
+  const { version, withSavedRolls, players, turn } = data;
+  if (Number.isInteger(version) && Number(version) > 1) return { ok: false, reason: 'newer' };
+  const isEnd =
+    version === 1 &&
+    typeof withSavedRolls === 'boolean' &&
+    turn === null &&
+    Array.isArray(players) &&
+    Array.from(players).every(hasFullCard);
+  return isEnd ? { ok: true, state: data as GameState } : { ok: false, reason: 'broken' };
+}
+
+function hasFullCard(player: unknown): boolean {
+  if (!isObject(player) || !isCount(player.savedRolls) || !isObject(player.card)) return false;
+  const { rows, extraYahtzees } = player.card;
+  return isObject(rows) && ROWS.every((row) => isCount(rows[row])) && isCount(extraYahtzees);
+}
+
 type Unchecked<T> = { readonly [Key in keyof T]?: unknown };
 
 const isObject = (data: unknown): data is Record<string, unknown> =>
   typeof data === 'object' && data !== null;
+
+const isCount = (data: unknown): data is number => Number.isInteger(data) && Number(data) >= 0;
 
 const isFromZero = (data: unknown): data is number => Number.isFinite(data) && Number(data) >= 0;
 
@@ -133,8 +156,7 @@ function isSavedGame(data: Unchecked<SavedGame>, state: GameState): data is Save
     version === 1 &&
     typeof id === 'string' &&
     id !== '' &&
-    Number.isInteger(step) &&
-    isFromZero(step) &&
+    isCount(step) &&
     isFromZero(startedAt) &&
     (state.turn ? finishedAt === null : isFromZero(finishedAt)) &&
     isFromZero(playedMs) &&

@@ -9,7 +9,8 @@ the same one. What is allowed, rolled or won still comes only from `src/game/`.
   gives a second roll. Only holding a die shows at once, because there is no luck in it and quick taps must all count.
 - **When saving fails, the game waits.** It keeps the same step, does not show it, and tries again every 10 seconds or when asked, also after the last
   score. There is no way to play on without saving, because then a restart would give another roll. A new game needs working storage too.
-- **After a roll or a score nobody can act for a moment**, so a double tap does one thing. The dice roll for as long as `rolling` says.
+- **After a roll or a score nobody can act for a moment**, so a double tap does one thing. In that pause
+  `scoredBy` says whose score it was. Bots play only while someone listens. The dice roll for as long as `rolling` says.
 
 ## IndexedDB
 
@@ -23,6 +24,10 @@ games, and should work the same in the Android app, which #12 tests.
 - **Two tabs:** a save happens only if the stored game is the one that this session knew, or wrote itself. Otherwise this tab stops with `elsewhere`.
 - **The database is opened without a version number**, so that an older app can open what a newer one made. That happens when Android goes back to the
   last working version. If our stores are missing, that counts as `newer`. An app that must change the stores adds to them.
+- **Opening and starting give up after 10 seconds for each thing they wait for**, if the storage does not even answer that it stopped. If that write still
+  comes through, the new game is simply there the next time, and `start` says `game-on`.
+- **We do not ask the browser yet to keep the storage for ever.** Firefox shows a question for that, and a first visit or a first game is a bad moment for it.
+  Putting the app on the home screen (#11) is a better one.
 - It closes when another tab wants to change it, and opens again at the next use. Its name does not contain the name of the app.
 
 | Store | Key | Holds |
@@ -41,7 +46,11 @@ One shape, `SavedGame`, for a game that is on and a finished one: the seats, who
   it. A game of three takes about 3 KB.
 - **The time played** counts each gap between two actions up to 5 minutes, and nothing while the app was closed. Otherwise a game that was left
   for a night would be the longest.
-- **Reading checks only the structure.** It never plays the old game again, or a later change in the rules would make old games unreadable.
+- **Of a finished game, reading checks only the structure.** It asks neither `readGame` nor the rules if the points are possible, and never plays the
+  game again. Otherwise a later change of a rule would drop old games from the statistics. A game that is on does go through `readGame`, because it
+  is played on. If a new rule makes it impossible, it counts as broken and is set aside. The bot levels and the highest number of players are checked in both,
+  so a level that was once saved must stay known.
 - **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
   next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
-- **A game that is broken or newer is never removed.** The screen says so, and a new game sets it aside.
+- **A game that is broken or newer is never removed.** The screen says so, and a new game sets it aside. Nothing offers it again yet, also not after going
+  back to the version that can read it.

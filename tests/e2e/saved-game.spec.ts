@@ -254,7 +254,7 @@ test('storage of a newer version is left alone', async ({ page }) => {
       }),
   );
   expect(await open(page)).toEqual({ status: 'newer', dice: null });
-  await expect(start(page)).rejects.toThrow('no-storage');
+  await expect(start(page)).rejects.toThrow('newer');
   expect(await names()).toEqual(['other']);
 });
 

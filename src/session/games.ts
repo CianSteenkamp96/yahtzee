@@ -1,11 +1,11 @@
 import type { RollDie } from '../game/index.ts';
 import type { Clock } from './pace.ts';
-import { withPatience } from './pace.ts';
+import { inTime, withPatience } from './pace.ts';
 import type { SavedGame, Setup } from './saved-game.ts';
 import { isSetup, newGame, readSavedGame } from './saved-game.ts';
 import type { OwnSession, Session } from './session.ts';
 import { startSession } from './session.ts';
-import type { Change, Current, Store } from './store.ts';
+import type { Change, Current, Store, Stored } from './store.ts';
 
 export type OpenResult =
   | { readonly status: 'ready'; readonly session: Session }
@@ -14,8 +14,11 @@ export type OpenResult =
 
 export type StartResult =
   | { readonly ok: true; readonly session: Session }
-  /** `game-on`: another game is not finished, and `replaces` does not say that it may go. */
-  | { readonly ok: false; readonly reason: 'game-on' | 'invalid' | 'no-storage' };
+  /**
+   * `game-on`: another game is not finished, and `replaces` does not say that it may go.
+   * `newer`: a later version of the app changed the storage.
+   */
+  | { readonly ok: false; readonly reason: 'game-on' | 'invalid' | 'newer' | 'no-storage' };
 
 export type FinishedResult =
   | {
@@ -60,11 +63,17 @@ export function gamesOn(device: Device): Games {
     return result;
   }
 
+  /** Saves what the last session did. It goes on trying when this gives up. */
+  const settled = async () => !session || inTime(clock, session.settle(), false);
+
+  const ask = <T>(work: (signal: AbortSignal) => Promise<Stored<T>>): Promise<Stored<T>> =>
+    inTime(clock, withPatience(clock, work), { ok: false, reason: 'failed' });
+
   async function open(): Promise<OpenResult> {
     session?.close();
-    if (session && !(await session.settle())) return { status: 'no-storage' };
-    const result = await withPatience(clock, (signal) => store.current(signal));
-    if (!result.ok) return { status: result.reason === 'newer' ? 'newer' : 'no-storage' };
+    if (!(await settled())) return { status: 'no-storage' };
+    const result = await ask((signal) => store.current(signal));
+    if (!result.ok) return { status: reasonOf(result) };
     if (!result.value) return { status: 'none' };
     const read = readSavedGame(result.value.game);
     if (!read.ok) return { status: read.reason };
@@ -74,24 +83,22 @@ export function gamesOn(device: Device): Games {
 
   async function start(setup: Setup, replaces: string | null): Promise<StartResult> {
     if (!isSetup(setup)) return { ok: false, reason: 'invalid' };
-    if (session && !(await session.settle())) return { ok: false, reason: 'no-storage' };
+    if (!(await settled())) return { ok: false, reason: 'no-storage' };
     const game = newGame(setup, newId(), clock.now());
     const token = newId();
-    const result = await withPatience(clock, (signal) =>
+    const result = await ask((signal) =>
       store.change((current) => changeToNew(game, token, current, replaces), signal),
     );
-    if (!result.ok) return { ok: false, reason: 'no-storage' };
+    if (!result.ok) return { ok: false, reason: reasonOf(result) };
     if (!result.value) return { ok: false, reason: 'game-on' };
-    await session?.close();
+    session?.close();
     session = startSession(game, { ...device, token });
     return { ok: true, session };
   }
 
   async function finished(): Promise<FinishedResult> {
-    const result = await withPatience(clock, (signal) => store.finished(signal));
-    if (!result.ok) {
-      return { ok: false, reason: result.reason === 'newer' ? 'newer' : 'no-storage' };
-    }
+    const result = await ask((signal) => store.finished(signal));
+    if (!result.ok) return { ok: false, reason: reasonOf(result) };
     const games = result.value.map(readSavedGame).flatMap((read) => (read.ok ? read.game : []));
     return { ok: true, games, unreadable: result.value.length - games.length };
   }
@@ -102,6 +109,9 @@ export function gamesOn(device: Device): Games {
     finished,
   };
 }
+
+const reasonOf = ({ reason }: { reason: 'failed' | 'newer' }) =>
+  reason === 'newer' ? 'newer' : 'no-storage';
 
 /** `null` if that would end a game that someone still wants to play. */
 function changeToNew(

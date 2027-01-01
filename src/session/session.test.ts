@@ -214,6 +214,68 @@ test('hurrying shortens the wait that is going on, and all others until a person
   expect(session.view.rolling).toBe(true);
 });
 
+test('hurrying never makes a wait longer, also when the clock was set back', async () => {
+  const { session, seen, clock } = await annPlays([bot, ann]);
+  await clock.pass(200);
+  clock.setBy(-3_600_000);
+  session.hurry();
+  await clock.pass(140);
+  expect(seen.steps).toHaveLength(1);
+});
+
+test('a bot waits a moment after a score before it rolls', async () => {
+  const { session, seen, clock } = await annPlays([ann, bot]);
+  session.act(ROLL);
+  await clock.pass(900);
+  session.act(CHANCE);
+  await clock.pass(400 + 599);
+  expect(seen.steps).toHaveLength(2);
+  await clock.pass(1);
+  expect(seen.steps).toHaveLength(3);
+});
+
+test('a bot stops when nobody watches any more, and goes on when someone does', async () => {
+  const { session, seen, clock } = await annPlays([bot, ann]);
+  const other = watch(session);
+  await clock.pass(700);
+  seen.stop();
+  await clock.pass(900 + 700);
+  expect(other.steps).toHaveLength(2);
+  expect(seen.steps).toHaveLength(1);
+  other.stop();
+  const { state } = session.view;
+  await clock.pass(60_000);
+  expect(session.view.state).toBe(state);
+  const late = watch(session);
+  await clock.pass(700);
+  expect(late.steps).toHaveLength(1);
+});
+
+test('someone who starts to watch later does not make a pause or a wait longer', async () => {
+  const { session, seen, clock } = await annPlays([bot, ann]);
+  await clock.pass(500);
+  watch(session);
+  await clock.pass(200);
+  expect(seen.steps).toHaveLength(1);
+  await clock.pass(800);
+  watch(session);
+  await clock.pass(100);
+  expect(session.view.rolling).toBe(false);
+});
+
+test('a pause takes as long when someone starts or stops watching in it', async () => {
+  const { session, seen, clock } = await annPlays();
+  session.act(ROLL);
+  await clock.pass(300);
+  seen.stop();
+  await clock.pass(300);
+  watch(session);
+  await clock.pass(299);
+  expect(session.view.rolling).toBe(true);
+  await clock.pass(1);
+  expect(session.view.rolling).toBe(false);
+});
+
 test('a hurried turn of a bot takes about a fifth of the time', async () => {
   const time = async (isHurried: boolean) => {
     const { session, clock } = await annPlays([bot, ann]);
@@ -364,15 +426,87 @@ test('a tab stops when another one started a new game', async () => {
 });
 
 test('closing during a roll keeps that roll', async () => {
-  const { session, seen, games, clock, store } = await annPlays();
+  const { store } = app();
+  const rollDie = vi.fn(fallsAs(3, 1, 4, 1, 5));
+  const { games, clock } = app({ store, rollDie });
+  const session = await started(games, setup([ann]));
+  const seen = watch(session);
   session.act(ROLL);
-  await session.close();
+  const closing = session.close();
+  expect(session.view).toMatchObject({ rolling: false, canAct: false });
+  await closing;
   expect(session.act(ROLL)).toEqual(notNow);
   const again = await opened(games);
-  expect(diceOf(again)?.join('')).toBe(savedIn(store).turns[0]?.rolls[0]);
+  expect(diceOf(again)).toEqual([3, 1, 4, 1, 5]);
   expect(again.view).toMatchObject({ rolling: false, canAct: true });
   await clock.pass(5_000);
-  expect(seen.steps.length).toBeLessThanOrEqual(1);
+  expect(session.view.rolling).toBe(false);
+  expect(seen.steps).toEqual([]);
+  expect(rollDie).toHaveBeenCalledTimes(5);
+});
+
+test('a hold that cannot be saved stops the game until it is saved', async () => {
+  const { session, seen, clock, store } = await annPlays();
+  session.act(ROLL);
+  await clock.pass(1_000);
+  store.does = 'full';
+  expect(session.act(HOLD)).toEqual({ ok: true });
+  await clock.pass(0);
+  expect(session.view).toMatchObject({ problem: 'no-storage', canAct: false });
+  expect(session.act(ROLL)).toEqual(notNow);
+  store.does = 'works';
+  session.tryAgain();
+  await clock.pass(0);
+  expect(session.view).toMatchObject({ problem: null, canAct: true, rolling: false });
+  expect(seen.views.at(-1)).toBe(session.view);
+  expect(savedIn(store).state.turn?.held).toEqual(HOLD.held);
+  expect(seen.steps).toHaveLength(2);
+  expect(session.act(ROLL)).toEqual({ ok: true });
+});
+
+test('a bot goes on by itself after its hold could not be saved', async () => {
+  const { session, seen, clock, store, rollDie } = await annPlays([bot, ann]);
+  await clock.pass(700 + 900 + 600);
+  const thrown = rollDie.mock.calls.length;
+  store.does = 'full';
+  await clock.pass(5_000);
+  expect(seen.steps.map(({ action }) => action.type)).toEqual(['roll', 'hold']);
+  expect(session.view.problem).toBe('no-storage');
+  expect(rollDie).toHaveBeenCalledTimes(thrown);
+  store.does = 'works';
+  session.tryAgain();
+  await clock.pass(499);
+  expect(session.view.problem).toBeNull();
+  expect(seen.steps).toHaveLength(2);
+  await clock.pass(1);
+  expect(seen.steps.at(-1)?.action.type).toBe('roll');
+});
+
+test('the view says whose score is being shown, for as long as the pause after it', async () => {
+  const { session, seen, clock } = await annPlays([ann, ben]);
+  session.act(ROLL);
+  await clock.pass(900);
+  session.act(CHANCE);
+  expect(session.view.scoredBy).toBeNull();
+  await clock.pass(399);
+  expect(session.view).toMatchObject({ scoredBy: 0, state: { turn: { seat: 1 } } });
+  await clock.pass(1);
+  expect(session.view.scoredBy).toBeNull();
+  session.act(ROLL);
+  await clock.pass(900);
+  expect(seen.views.filter(({ scoredBy }) => scoredBy !== null)).toHaveLength(1);
+  session.act(CHANCE);
+  await clock.pass(0);
+  expect(session.view.scoredBy).toBe(1);
+});
+
+test('the last score of the game is shown too, but not after opening it again', async () => {
+  const { session, games, clock } = await annPlays();
+  session.act(await beforeTheLastScore(session, clock));
+  await clock.pass(0);
+  expect(session.view).toMatchObject({ scoredBy: 0, state: { turn: null } });
+  expect((await opened(games)).view.scoredBy).toBeNull();
+  expect(session.view.scoredBy).toBeNull();
 });
 
 test('nobody can play on in a session that is closed', async () => {

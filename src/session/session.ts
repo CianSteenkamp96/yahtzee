@@ -23,6 +23,8 @@ export type View = {
   readonly state: GameState;
   /** From asking for a roll until the dice lie still. */
   readonly rolling: boolean;
+  /** Whose score is being shown, in the pause after it. Also after the last score of the game. */
+  readonly scoredBy: number | null;
   /** If a person on this device can do something now. */
   readonly canAct: boolean;
   /** If the bots hurry, until it is a person's turn. */
@@ -43,7 +45,7 @@ export type ActResult =
 /** A game that is being played. Online games get the same interface. */
 export type Session = {
   readonly view: View;
-  /** Bots start with the first listener, so nobody misses what they do. Gives a function to stop listening. */
+  /** Gives a function to stop listening. Bots play only while someone listens, so nobody misses it. */
   subscribe(listener: Listener): () => void;
   /** For the person whose turn it is. `ok` means that it will be done: a roll shows when it is saved. */
   act(action: Action): ActResult;
@@ -51,7 +53,7 @@ export type Session = {
   hurry(): void;
   /** Tries now to save the step that could not be saved. */
   tryAgain(): void;
-  /** Stops playing. The game can be opened again. */
+  /** Stops playing and telling. The game can be opened again. */
   close(): Promise<void>;
 };
 
@@ -86,13 +88,13 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
   let problem: View['problem'] = null;
 
   let lastAction: Action['type'] | null = null;
+  let lastSeat = 0;
   let lastAt = clock.now();
   /** During the pause after an action. */
   let pausing = false;
-  let watched = false;
   let hurrying = false;
   let closed = false;
-  let wait: { readonly until: number; readonly then: () => void; stop(): void } | null = null;
+  let wait: { ms: number; until: number; then: () => void; stop: () => void } | null = null;
   let stopTrying = () => {};
 
   let view = look();
@@ -105,10 +107,12 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
       seats,
       you,
       state,
-      rolling: unseen?.action.type === 'roll' || (pausing && lastAction === 'roll'),
+      rolling: !closed && (unseen?.action.type === 'roll' || (pausing && lastAction === 'roll')),
+      scoredBy: !closed && pausing && lastAction === 'score' ? lastSeat : null,
       canAct: isFree && state.turn !== null && !botToPlay(),
       hurrying,
-      problem,
+      // What another tab does is of no interest to a session that is closed.
+      problem: closed && problem === 'elsewhere' ? null : problem,
     };
   }
 
@@ -158,6 +162,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     shown = newest;
     unseen = null;
     lastAction = step.action.type;
+    lastSeat = step.seat;
     pausing = pauseAfter(lastAction) > 0;
     if (!botToPlay()) hurrying = false;
     goOn();
@@ -176,7 +181,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
         goOn();
         tell();
       });
-    } else if (bot && watched) {
+    } else if (bot && listeners.size > 0) {
       later(botWait(lastAction), () => {
         const result = perform(chooseAction(bot.level, shown.state));
         if (!result.ok)
@@ -187,7 +192,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
 
   function later(ms: number, then: () => void): void {
     const time = hurrying ? ms * HURRY : ms;
-    wait = { until: clock.now() + time, then, stop: clock.after(time, then) };
+    wait = { ms, until: clock.now() + time, then, stop: clock.after(time, then) };
   }
 
   function save(): Promise<void> {
@@ -254,20 +259,21 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     },
     subscribe(listener) {
       listeners.add(listener);
-      if (!watched) {
-        watched = true;
-        if (!pausing) goOn();
-      }
-      return () => listeners.delete(listener);
+      if (listeners.size === 1 && !pausing) goOn();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0 && !pausing) goOn();
+      };
     },
     act: (action) => (view.canAct ? perform(action) : { ok: false, reason: 'not-now' }),
     hurry() {
       if (hurrying || closed || problem || !botToPlay()) return;
       hurrying = true;
       if (wait) {
-        const { until, then, stop } = wait;
+        const { ms, until, then, stop } = wait;
         stop();
-        later(Math.max(until - clock.now(), 0), then);
+        // The clock of the device may have been changed since.
+        later(Math.min(Math.max(until - clock.now(), 0), ms), then);
       }
       tell();
     },
@@ -278,6 +284,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
       closed = true;
       goOn();
       tell();
+      listeners.clear();
       await settle();
     },
     settle,
