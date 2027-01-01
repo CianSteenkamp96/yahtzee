@@ -316,4 +316,43 @@ test('the guide says what each row gives', async ({ page }) => {
   await expect(row('Large straight')).toContainText('40');
   await expect(page.getByText('with 63 points or more')).toContainText('35 on top');
   await expect(page.getByText('Full house 25, Small straight 30, Large straight 40')).toBeVisible();
+  await expect(page.getByText('After the 3 regular rolls of a turn')).toBeVisible();
+});
+
+test('a game that opens has the focus on its title, and says whose turn it is', async ({
+  page,
+}) => {
+  await knownDice(page);
+  await page.goto('/');
+  const status = page.getByRole('status');
+  const opens = async (text: string) => {
+    await expect(page.getByText('Round 1 of 13')).toBeVisible();
+    await expect(title(page)).toBeFocused();
+    await expect(status).toHaveText(text);
+  };
+  await tap(page, /^Play/);
+  await expect(title(page)).toBeFocused();
+  await expect(status).not.toBeEmpty();
+  await page.goBack();
+
+  await tap(page, 'Change players');
+  await tap(page, 'Add a person');
+  await tap(page, 'Remove Bot Dot');
+  await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Anna');
+  await tap(page, 'Start');
+  await tap(page, 'End it and start new');
+  await opens('Pass the phone to Anna');
+  await nextDice(page, 1, 2, 4, 6, 6);
+  await button(page, /^Roll/).click();
+  await expect(status).toContainText('1, 2, 4, 6, 6');
+  for (const theme of ['Wine', 'Ember']) {
+    await tap(page, 'Menu');
+    await tap(page, 'Settings');
+    await page.getByRole('radio', { name: new RegExp(`^${theme}`) }).check();
+    await tap(page, 'Back');
+    await opens('Pass the phone to Anna');
+  }
+  await page.goBack();
+  await tap(page, /^Go on/);
+  await opens('Pass the phone to Anna');
 });

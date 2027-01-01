@@ -37,6 +37,10 @@ body {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
+/* A title only has the focus so that it is read out, and to start from with Tab. */
+.app h1:focus {
+  outline: none;
+}
 .icon {
   flex: none;
 }

@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Row } from '../../game/index.ts';
 import { ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
 import { BotIcon } from '../icons.tsx';
+import { useLargeText } from '../large-text.ts';
 import { useMedia } from '../use-media.ts';
 import { Points } from './points.tsx';
 import './scorecards.css';
@@ -21,8 +22,12 @@ type Props = {
 
 /** All cards side by side, only to look at. Small enough for six players on a small phone. */
 export function Scorecards({ players, marked }: Props) {
-  const isRoomy = useMedia(ROOMY);
+  const isLarge = useLargeText();
+  const isRoomy = useMedia(ROOMY) && !isLarge;
   const isTight = !isRoomy && players.some(({ total }) => total > 999);
+  /** Few enough for their names in full. */
+  const isFew = players.length < 4;
+  const longest = Math.max(...players.map(({ name }) => name.length));
   const line = (name: string, value: (player: Player) => ComponentChildren, kind = '') => (
     <tr key={name} class={kind}>
       <th scope="row">{name}</th>
@@ -34,8 +39,11 @@ export function Scorecards({ players, marked }: Props) {
     </tr>
   );
   return (
-    <table class={`cards ${isRoomy ? 'cards-roomy' : ''} ${isTight ? 'cards-tight' : ''}`}>
-      <Names players={players} marked={marked} short={players.length > 3 && !isRoomy} />
+    <table
+      class={`cards ${isRoomy ? 'cards-roomy' : ''} ${isTight ? 'cards-tight' : ''} ${isFew ? 'cards-few' : ''}`}
+      style={{ '--players': players.length, '--letters': longest }}
+    >
+      <Names players={players} marked={marked} short={!isFew && !isRoomy} />
       <tbody>
         {ROWS.flatMap((row) => [
           line(ROW_NAMES[row], ({ card }) => card.rows[row]),

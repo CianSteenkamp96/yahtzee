@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { ROWS, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
@@ -8,6 +9,8 @@ import { LiveScorecards, PlayerName } from '../game/scorecards.tsx';
 import type { Table } from '../game/table.ts';
 import { bonusOf } from '../game/words.ts';
 import { MenuIcon } from '../icons.tsx';
+import { useLargeText } from '../large-text.ts';
+import { useFocusOnOpen } from '../page.tsx';
 import { useMedia } from '../use-media.ts';
 import './studio.css';
 
@@ -16,9 +19,11 @@ const WIDE = '(min-width: 1000px) and (min-height: 700px)';
 
 /** Big dice on a coloured floor, and the scores on paper. */
 export function Studio(props: LookProps) {
-  const { table, onRow, onCards, onMenu } = props;
+  const { table, onRow, onCards, onMenu, onButton } = props;
   const { player, players, rows } = table;
-  const isWide = useMedia(WIDE);
+  const isLarge = useLargeText();
+  const isWide = useMedia(WIDE) && !isLarge;
+  const title = useFocusOnOpen();
   const menu = (
     <button type="button" class="studio-menu" aria-label="Menu" onClick={onMenu}>
       <MenuIcon />
@@ -26,7 +31,7 @@ export function Studio(props: LookProps) {
   );
   const top = (
     <div class="studio-top">
-      <h1>
+      <h1 ref={title} tabIndex={-1}>
         <PlayerName player={player} short={false} />
       </h1>
       <span>
@@ -48,6 +53,8 @@ export function Studio(props: LookProps) {
             onRow={onRow}
           />
         </div>
+        {/* On the floor, but after the rows, because that is the order in which you use them. */}
+        <BigButton table={table} onButton={onButton} />
       </main>
     );
   }
@@ -64,7 +71,9 @@ export function Studio(props: LookProps) {
         </div>
         <Card table={table} onRow={onRow} />
       </div>
-      <Floor {...props} />
+      <Floor {...props}>
+        <BigButton table={table} onButton={onButton} />
+      </Floor>
     </main>
   );
 }
@@ -124,8 +133,8 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
 
 const PLACES = [0, 1, 2, 3, 4] as const;
 
-function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
-  const { table, skin, moves, celebrating, onDie, onButton, onHurry, top } = props;
+function Floor(props: LookProps & { top?: ComponentChildren; children?: ComponentChildren }) {
+  const { table, skin, moves, celebrating, onDie, onHurry, top, children } = props;
   const { dice, held, sign, line } = table;
   return (
     <div class="studio-floor">
@@ -134,7 +143,10 @@ function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the button does the same for the keyboard. */}
       <div class="studio-area" onClick={onHurry}>
         {sign && (
-          <p class="studio-sign" key={`${sign.above} ${sign.big}`}>
+          <p
+            class={`studio-sign ${sign.below ? 'studio-sign-long' : ''}`}
+            key={`${sign.above} ${sign.big}`}
+          >
             {sign.above} <strong style={{ '--letters': sign.big.length }}>{sign.big}</strong>{' '}
             {sign.below}
           </p>
@@ -154,7 +166,7 @@ function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
           ))}
         </div>
       </div>
-      <BigButton table={table} onButton={onButton} />
+      {children}
       {celebrating && <Celebration />}
     </div>
   );

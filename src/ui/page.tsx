@@ -55,10 +55,15 @@ export const MenuPage = ({
   </main>
 );
 
-/** Takes the focus when its page opens, so a screen reader says where you are. */
-export function PageTitle({ children }: { children: ComponentChildren }) {
+/** For a title that takes the focus when its page opens, so a screen reader says where you are. */
+export function useFocusOnOpen() {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
+  return title;
+}
+
+export function PageTitle({ children }: { children: ComponentChildren }) {
+  const title = useFocusOnOpen();
   return (
     <h1 class="page-title" tabIndex={-1} ref={title}>
       {children}
