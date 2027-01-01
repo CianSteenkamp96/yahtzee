@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * One die, as a button that is pressed while the die is held. The parent places it, and gives its
- * size as `--die-size`. See "A parent" in decision 0007 for what the parents must not do.
+ * size as `--die-size`. See "A parent" in decision 0008 for what the parents must not do.
  */
 export function DieView({ index, value, held, skin, angle = 0, move, onTap }: Props) {
   // A die that appears halfway a throw lies still.
@@ -49,7 +49,7 @@ export function DieView({ index, value, held, skin, angle = 0, move, onTap }: Pr
     <button
       type="button"
       class={moving ? 'die die-moving' : 'die'}
-      aria-label={`Die ${index + 1}: ${value ?? 'not rolled'}`}
+      aria-label={`Die ${index + 1}: ${moving ? 'rolling' : (value ?? 'not rolled')}`}
       aria-pressed={held}
       aria-disabled={!onTap}
       onClick={onTap}
@@ -109,7 +109,7 @@ const PIPS: Record<Die, readonly (readonly [number, number])[]> = {
 type FaceProps = { value: Die | null; index: number; skin: DiceSkin; transform?: string };
 
 function Face({ value, index, skin, transform }: FaceProps) {
-  const style = { ...drawFace(skin, ((value ?? 0) + index) % 4), transform };
+  const style = { ...drawFace(skin, ((value ?? 0) * 5 + index * 7) % 12), transform };
   return (
     <span class="die-face" style={style}>
       {value &&

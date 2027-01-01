@@ -36,6 +36,7 @@ Use these words in code, tests and on screen.
 | Look | How the game screen is laid out: Studio or Lounge. `look`. |
 | Theme | The colours of a look, such as Ember or Felt. `theme`. |
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
+| Skin | A dice colour and a dice material together. In code: `skin`. |
 | Tray | The round place where the dice land in Lounge. |
 | Rail | The row of five places for held dice in Lounge. |
 | Floor | The coloured lower part with the dice in Studio. |
