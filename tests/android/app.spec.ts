@@ -56,6 +56,8 @@ test('a whole game against a bot works without a connection', async () => {
   try {
     const page = await open();
     await expect.poll(phone.isOffline).toBe(true);
+    const workers = await page.evaluate(() => navigator.serviceWorker.getRegistrations());
+    expect(workers).toEqual([]);
     await startWith(page, { bots: 1 });
     const rows = ['Ones', 'Twos', 'Threes', 'Fours', 'Fives', 'Sixes', 'Three of a kind'].concat([
       'Four of a kind',
