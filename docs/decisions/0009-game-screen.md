@@ -4,7 +4,8 @@ Two looks show the same game. We do not want to fix every mistake twice.
 
 - **`src/ui/game/` knows everything except where things go.** `tableOf` turns the view of a session into a `Table`: which card shows, what each row
   says and is worth, the sign, the line and what the big button does. It is a pure function, so most tests need no browser.
-- **A look gets that `Table` and seven functions** (`LookProps`), and only places and draws. It never asks the rules or the session what is allowed.
+- **A look gets that `Table`, how the dice look and fly, whether to celebrate, and five functions** (`LookProps`). It only places and draws, and never asks the
+  rules or the session what is allowed.
 - **Nothing gives a roll away.** While the session rolls or dice still move, rows have no worth, the line is empty and a screen reader hears nothing.
   The dice are on the page all the time, also out of sight, because a die that appears during a throw does not fly.
 - **The card is always of the player whose turn it is**, also of a bot, and for a moment of whoever just scored. One rule serves every mix of people and bots.

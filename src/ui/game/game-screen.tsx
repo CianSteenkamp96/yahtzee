@@ -23,7 +23,6 @@ export function GameScreen({ session, settings, onReopen, onLeave, onAgain }: Pr
   const game = useGame(session, { oneTap: settings.oneTap, onReopen });
   const { view, table, said } = game;
   const [showsCards, setShowsCards] = useState(false);
-  const openCards = () => setShowsCards(true);
   const isOver = view.state.turn === null && view.scoredBy === null;
   return (
     <>
@@ -48,8 +47,7 @@ export function GameScreen({ session, settings, onReopen, onLeave, onAgain }: Pr
           onRow={game.onRow}
           onButton={game.onButton}
           onHurry={game.onHurry}
-          onCards={openCards}
-          onMenu={openCards}
+          onMenu={() => setShowsCards(true)}
         />
       )}
       {showsCards && !isOver && (

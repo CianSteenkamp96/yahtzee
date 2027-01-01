@@ -15,7 +15,6 @@ export type LookProps = {
   readonly onButton: () => void;
   /** A tap on the dice of a bot. Does nothing when it is no bot's turn. */
   readonly onHurry: () => void;
-  /** Shows all scorecards. */
-  readonly onCards: () => void;
+  /** Shows all scorecards and the way to a new game. */
   readonly onMenu: () => void;
 };

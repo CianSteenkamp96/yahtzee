@@ -1,4 +1,4 @@
-import { totals, UPPER_ROWS } from '../../game/index.ts';
+import { REGULAR_ROLLS, ROWS, totals, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
@@ -15,7 +15,7 @@ const WIDE = '(min-width: 1000px) and (min-height: 700px)';
 
 /** Big dice on a coloured floor, and the scores on paper. */
 export function Studio(props: LookProps) {
-  const { table, onRow, onCards, onMenu } = props;
+  const { table, onRow, onMenu } = props;
   const { player, players, rows } = table;
   const isWide = useMedia(WIDE);
   const menu = (
@@ -28,7 +28,9 @@ export function Studio(props: LookProps) {
       <h1>
         <PlayerName player={player} short={false} />
       </h1>
-      <span>Round {table.round} of 13</span>
+      <span>
+        Round {table.round} of {ROWS.length}
+      </span>
       {!isWide && menu}
     </div>
   );
@@ -57,7 +59,7 @@ export function Studio(props: LookProps) {
             {player.total}
             <span class="unseen"> points</span>
           </div>
-          <Others table={table} onCards={onCards} />
+          <Others table={table} onMenu={onMenu} />
         </div>
         <Card table={table} onRow={onRow} />
       </div>
@@ -66,7 +68,7 @@ export function Studio(props: LookProps) {
   );
 }
 
-function Others({ table, onCards }: Pick<LookProps, 'table' | 'onCards'>) {
+function Others({ table, onMenu }: Pick<LookProps, 'table' | 'onMenu'>) {
   const others = table.players.filter((each) => each !== table.player);
   if (others.length === 0) return null;
   const isTight = others.length > 2;
@@ -74,7 +76,7 @@ function Others({ table, onCards }: Pick<LookProps, 'table' | 'onCards'>) {
     <button
       type="button"
       class={`studio-others ${isTight ? 'studio-others-tight' : ''}`}
-      onClick={onCards}
+      onClick={onMenu}
     >
       <span class="unseen">All scorecards. </span>
       {others.map((each) => (
@@ -121,6 +123,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
 }
 
 const PLACES = [0, 1, 2, 3, 4] as const;
+const ROLLS = Array.from({ length: REGULAR_ROLLS }, (_, index) => index);
 
 function Floor(props: LookProps & { top?: preact.ComponentChildren }) {
   const { table, skin, moves, celebrating, onDie, onButton, onHurry, top } = props;
@@ -171,7 +174,7 @@ function BigButton({ table, onButton }: { table: Table; onButton: () => void }) 
         <span class="unseen">
           , {rollsLeft} {rollsLeft === 1 ? 'roll' : 'rolls'} left
         </span>
-        {[0, 1, 2].map((dot) => (
+        {ROLLS.map((dot) => (
           <i key={dot} class={dot < rollsLeft ? '' : 'studio-roll-used'} />
         ))}
         {savedRolls !== null && <span class="studio-saved">{savedRolls} saved</span>}
