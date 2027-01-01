@@ -4,7 +4,7 @@ import { ROWS } from '../../game/index.ts';
 import type { Scores, Statistics } from '../../stats/index.ts';
 import type { DiceSkin } from '../dice/index.ts';
 import { DiePicture } from '../dice/index.ts';
-import { ROW_NAMES } from '../game/words.ts';
+import { LEVEL_NAMES, ROW_NAMES } from '../game/words.ts';
 import { BotIcon } from '../icons.tsx';
 import { count, share, time } from './words.ts';
 
@@ -135,8 +135,6 @@ export function Games({ statistics: { played, alone, against } }: Of) {
   );
 }
 
-const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-
 export function AgainstOthers({
   against,
   times,
@@ -160,7 +158,7 @@ export function AgainstOthers({
             'Hardest bot beaten',
             hardestBot ? (
               <>
-                <BotIcon size={16} /> {LEVELS[hardestBot]}
+                <BotIcon size={16} /> {LEVEL_NAMES[hardestBot]}
               </>
             ) : (
               'None yet'

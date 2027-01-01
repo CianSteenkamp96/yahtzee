@@ -1,6 +1,11 @@
 /* The top is too high to stay in view on a phone. */
-.menu-page.stats .menu-head {
-  position: relative;
+@media not ((min-width: 800px) and (orientation: landscape)) {
+  .menu-page.stats {
+    scroll-padding-top: 0;
+  }
+  .menu-page.stats .menu-head {
+    position: relative;
+  }
 }
 .menu-page.stats .menu-hero {
   display: block;

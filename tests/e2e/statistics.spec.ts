@@ -206,6 +206,17 @@ test('games for nobody and games that cannot be read do not count, and it says s
   await expect(page.getByText('1 game cannot be read by this version')).toBeVisible();
 });
 
+test('when no game can be read, it says that they are kept', async ({ page }) => {
+  await openWith(
+    page,
+    savedGames({ count: 2 }).map((game) => ({ ...game, version: 9 as 1 })),
+  );
+  await tap(page, 'Statistics');
+  await expect(page.getByText('This version cannot read your games')).toBeVisible();
+  await expect(page.getByText('2 games are kept on this device')).toBeVisible();
+  await expect(page.getByText('Nothing to count yet')).toHaveCount(0);
+});
+
 test('a storage that cannot be read says so, and works again later', async ({ page }) => {
   await openWith(page, savedGames({ count: 2 }));
   await page.evaluate(() => {

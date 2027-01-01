@@ -5,6 +5,7 @@ import { MAX_PLAYERS } from '../game/index.ts';
 import type { Seat, Setup } from '../session/index.ts';
 import { Pick, Switch } from './controls.tsx';
 import type { DiceSkin } from './dice/index.ts';
+import { LEVEL_NAMES } from './game/words.ts';
 import { BotIcon, Icon } from './icons.tsx';
 import { DiceRow, MenuPage, SOME_DICE } from './page.tsx';
 import type { DraftPlayer } from './setup.ts';
@@ -23,7 +24,6 @@ import {
 } from './setup.ts';
 import './setup-page.css';
 
-const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 const LEVELS = BOT_LEVELS.map((level) => [level, LEVEL_NAMES[level]] as const);
 const NOBODY = 'nobody';
 

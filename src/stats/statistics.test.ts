@@ -266,9 +266,9 @@ describe('dice', () => {
     const games = [
       madeUp({ rolls: [['44444'], ['41444', '-4---'], ['11111', '----2', '----1']] }),
       // One that was there, but not when the score was chosen.
-      madeUp({ rolls: [['33333', '-2---'], ['12345']] }),
+      madeUp({ rolls: [['33333', '-2---'], ['12345'], ['22222']] }),
     ];
-    expect(count(games)).toMatchObject({ yahtzees: 3, mostYahtzees: 3 });
+    expect(count(games)).toMatchObject({ yahtzees: 4, mostYahtzees: 3 });
   });
 
   test('the average of each row, and how often it was 0', () => {

@@ -392,3 +392,13 @@ test('finished games that cannot be read are counted and kept', async () => {
   expect(await games.finished()).toEqual({ ok: true, games: [], unreadable: 1 });
   expect(store.ended.size).toBe(1);
 });
+
+test('a game without an end among the finished ones does not count, and is kept', async () => {
+  const { games, clock, store } = app();
+  await playOn(await started(games, setup([ann])), clock);
+  await started(games, setup([ann, bot]));
+  const going = savedIn(store);
+  store.ended.set(going.id, going);
+  expect(await games.finished()).toMatchObject({ games: [{ seats: [ann] }], unreadable: 1 });
+  expect(store.ended.size).toBe(2);
+});

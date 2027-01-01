@@ -8,7 +8,7 @@ import { DiceRow, MenuPage } from '../page.tsx';
 import { LastGames } from './last-games.tsx';
 import { AgainstOthers, DiceCount, Games, Rows, SavedRolls, ScoresOf } from './sections.tsx';
 import './stats.css';
-import { count, kindOf } from './words.ts';
+import { count, savedRollsWords } from './words.ts';
 
 type Props = {
   skin: DiceSkin;
@@ -70,12 +70,11 @@ export function StatsPage({ skin, read, onBack, onStart }: Props) {
       </MenuPage>
     );
   }
+  const howMany = result.unreadable === 1 ? '1 game' : `${count(result.unreadable)} games`;
   const unreadable = result.unreadable > 0 && (
-    <p class="stats-note">
-      {result.unreadable === 1 ? '1 game' : `${count(result.unreadable)} games`} cannot be read by
-      this version. Nothing is removed.
-    </p>
+    <p class="stats-note">{howMany} cannot be read by this version. Nothing is removed.</p>
   );
+  const hasOnlyUnreadable = result.unreadable > 0 && result.games.length === 0;
   if (!statistics || statistics.played === 0) {
     return (
       <MenuPage
@@ -89,12 +88,26 @@ export function StatsPage({ skin, read, onBack, onStart }: Props) {
           </button>
         }
       >
-        <p class="lead">Nothing to count yet</p>
-        <p>Finish a game, and your scores, your wins and your luck with the dice show up here.</p>
-        {result.games.length > 0 && (
-          <p>The games so far had statistics for nobody. You choose that before a game.</p>
+        {hasOnlyUnreadable ? (
+          <>
+            <p class="lead">This version cannot read your games</p>
+            <p>
+              {howMany} {result.unreadable === 1 ? 'is' : 'are'} kept on this device. Maybe a newer
+              version of the app can count {result.unreadable === 1 ? 'it' : 'them'}.
+            </p>
+          </>
+        ) : (
+          <>
+            <p class="lead">Nothing to count yet</p>
+            <p>
+              Finish a game, and your scores, your wins and your luck with the dice show up here.
+            </p>
+            {result.games.length > 0 && (
+              <p>The games so far had statistics for nobody. You choose that before a game.</p>
+            )}
+            {unreadable}
+          </>
         )}
-        {unreadable}
       </MenuPage>
     );
   }
@@ -159,7 +172,7 @@ function Highest({ statistics: { scores, hasBothKinds } }: { statistics: Statist
           <b>{each.highest}</b>{' '}
           <span>
             {hasBothKinds || scores.with
-              ? `Highest ${kindOf(each === scores.with)}`
+              ? `Highest ${savedRollsWords(each === scores.with)}`
               : 'Highest score'}
           </span>
         </p>

@@ -1,7 +1,7 @@
 import type { BotLevel } from '../bots/index.ts';
 import { BOT_LEVELS } from '../bots/index.ts';
-import type { GameState, Row } from '../game/index.ts';
-import { REGULAR_ROLLS, ROWS, totals, winners } from '../game/index.ts';
+import type { Dice, Die, GameState, Row } from '../game/index.ts';
+import { isYahtzee, REGULAR_ROLLS, ROWS, totals, winners } from '../game/index.ts';
 
 /** What counting needs of a finished game. A saved game has all of it, and the compiler checks that. */
 export type Game = {
@@ -134,7 +134,7 @@ export function statisticsOf(games: readonly Game[], filter: Filter): Statistics
   };
 }
 
-const FACES = ['1', '2', '3', '4', '5', '6'];
+const FACES: readonly Die[] = [1, 2, 3, 4, 5, 6];
 const sum = (numbers: readonly number[]) => numbers.reduce((total, each) => total + each, 0);
 const average = (numbers: readonly number[]) => sum(numbers) / (numbers.length || 1);
 const highest = (numbers: readonly number[]) => numbers.reduce((a, b) => Math.max(a, b), 0);
@@ -159,7 +159,7 @@ function countedIn({ id, finishedAt, playedMs, seats, you, state, turns }: Game)
     playedMs,
     withSavedRolls: state.withSavedRolls,
     players: seats.length,
-    others: kindOf(others),
+    others: opponentsOf(others),
     result: others.length === 0 ? ('alone' as const) : isWon ? ('won' as const) : ('lost' as const),
     /** The place in `BOT_LEVELS`, or -1. */
     hardestBot: Math.max(...beaten),
@@ -170,7 +170,7 @@ function countedIn({ id, finishedAt, playedMs, seats, you, state, turns }: Game)
   };
 }
 
-function kindOf(others: Game['seats']): 'bots' | 'people' | 'mixed' {
+function opponentsOf(others: Game['seats']): 'bots' | 'people' | 'mixed' {
   const bots = others.filter(({ kind }) => kind === 'bot').length;
   if (bots === 0) return 'people';
   return bots === others.length ? 'bots' : 'mixed';
@@ -184,17 +184,18 @@ function rollsIn(turns: Game['turns']) {
   let mostSaved = 0;
   let usedSaved = 0;
   for (const { rolls } of turns) {
-    const dice: string[] = [];
+    // The first roll of a turn throws all five.
+    const dice: [...Dice] = [1, 1, 1, 1, 1];
     for (const roll of rolls) {
-      for (const [place, die] of [...roll].entries()) {
-        const face = FACES.indexOf(die);
+      for (const [place, shown] of [...roll].entries()) {
+        const die = FACES.find((face) => `${face}` === shown);
         // It was held, so it did not come up again.
-        if (face < 0) continue;
+        if (!die) continue;
         dice[place] = die;
-        faces[face] = (faces[face] ?? 0) + 1;
+        faces[die - 1] = (faces[die - 1] ?? 0) + 1;
       }
     }
-    if (dice.every((die) => die === dice[0])) yahtzees++;
+    if (isYahtzee(dice)) yahtzees++;
     const left = REGULAR_ROLLS - rolls.length;
     saved += left;
     mostSaved = Math.max(mostSaved, saved);

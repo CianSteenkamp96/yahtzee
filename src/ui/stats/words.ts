@@ -23,12 +23,12 @@ export function time(ms: number): string {
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export const kindOf = (withSavedRolls: boolean) =>
+export const savedRollsWords = (withSavedRolls: boolean) =>
   withSavedRolls ? 'with saved rolls' : 'without saved rolls';
 
 /** One game of the graph. `showsKind` if there are games with and without saved rolls. */
 export const saysGame = (game: LastGame, showsKind: boolean): string =>
   [
     `${game.score}, ${game.result}, ${day(game.finishedAt)}`,
-    ...(showsKind ? [kindOf(game.withSavedRolls)] : []),
+    ...(showsKind ? [savedRollsWords(game.withSavedRolls)] : []),
   ].join(', ');

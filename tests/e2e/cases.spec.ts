@@ -176,6 +176,7 @@ const PAGES = ['start', 'setup', 'settings', 'guide', 'about', 'statistics&finis
 const STATISTICS = [
   'none',
   'nobody',
+  'unreadable',
   'one',
   'alone',
   'without',

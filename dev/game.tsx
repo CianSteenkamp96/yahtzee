@@ -202,7 +202,8 @@ const games: Games = {
   async finished() {
     const name = wanted.get('finished') ?? 'none';
     if (name === 'no-storage' || name === 'newer') return { ok: false, reason: name };
-    return { ok: true, games: FINISHED[name] ?? [], unreadable: name === 'nobody' ? 2 : 0 };
+    const unreadable = name === 'nobody' || name === 'unreadable' ? 2 : 0;
+    return { ok: true, games: FINISHED[name] ?? [], unreadable };
   },
 };
 

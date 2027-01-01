@@ -57,9 +57,9 @@ export function shortNameOf(seats: Seats, seat: number): string {
   return isTwice ? `${cut(mine, SHORT - 2)}${seat + 1}` : mine;
 }
 
-const LEVELS = { easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot' } as const;
+export const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 export const levelOf = (seat: Seat | undefined): string | null =>
-  seat?.kind === 'bot' ? LEVELS[seat.level] : null;
+  seat?.kind === 'bot' ? `${LEVEL_NAMES[seat.level]} bot` : null;
 
 /** A bot is always called a bot. */
 export const fullNameOf = (seats: Seats, seat: number): string =>

@@ -11,7 +11,8 @@
 - **`src/stats/` says itself what it needs of a game,** because it may not import the session. The page gives it saved games, so the compiler fails when they no longer
   fit. What a roll such as `--3-6` means is not something that a type can tell. So `src/ui/stats/count.test.ts` plays real games and compares, and counts the oldest saved game
   by hand.
-- **The bonus and the winner come from the rules of today.** A change of a rule would count old games again. Whoever changes one decides here what happens to them.
+- **The bonus, the winner, what is a Yahtzee and how rolls are saved are those of today.** The first three come from `src/game/`. Saved rolls are added up here once more, because a
+  finished game keeps only what was left at the end. A change of a rule would count old games again. Whoever changes one decides here what happens to them.
 
 ## What counts
 
@@ -37,4 +38,4 @@ filter leaves.
 - **A screen reader gets the last games as a list.** There is nothing to tap in the graph.
 - **The filter shows only if you have both kinds,** and starts at all games.
 - **A share is 0% or 100% only if it is exactly that.** Otherwise it says "<1%" or ">99%".
-- **When reading fails** the page says so and offers to try again. Games that this version cannot read are counted in one line. Nothing is ever removed.
+- **When reading fails** the page says so and offers to try again. Games that this version cannot read, or that have no end, are counted in one line. If there are no others, the page is about them. Nothing is ever removed.

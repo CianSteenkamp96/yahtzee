@@ -29,8 +29,16 @@ type MenuPageProps = {
 };
 
 /** A page that you can scroll, with a way back. */
-export const MenuPage = ({ title, hero, showsHero, onBack, foot, ...rest }: MenuPageProps) => (
-  <main class={`menu-page ${showsHero ? 'menu-page-tall' : ''} ${rest.class ?? ''}`}>
+export const MenuPage = ({
+  class: className = '',
+  title,
+  hero,
+  showsHero,
+  onBack,
+  foot,
+  children,
+}: MenuPageProps) => (
+  <main class={`menu-page ${showsHero ? 'menu-page-tall' : ''} ${className}`}>
     <header class="menu-head">
       <div class="menu-bar">
         <button type="button" class="round-button" aria-label="Back" onClick={onBack}>
@@ -41,7 +49,7 @@ export const MenuPage = ({ title, hero, showsHero, onBack, foot, ...rest }: Menu
       <div class="menu-hero">{hero}</div>
     </header>
     <div class="menu-paper">
-      <div class="menu-body">{rest.children}</div>
+      <div class="menu-body">{children}</div>
       {foot && <div class="menu-foot">{foot}</div>}
     </div>
   </main>

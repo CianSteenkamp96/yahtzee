@@ -12,6 +12,14 @@ test.each([
   expect(scaleOf(scores)).toEqual(lines);
 });
 
+test.each([
+  [0, 1e12],
+  [1e300, 1e300],
+  [0, Number.MAX_VALUE],
+])('scores of %d and %d, from a strange record, do not stop the page', (low, high) => {
+  expect(scaleOf([low, high]).length).toBeLessThanOrEqual(5);
+});
+
 test('every score is between the lowest and the highest line, and there are 3 to 5', () => {
   for (let low = 0; low < 1500; low += 37) {
     for (let high = low; high < 1600; high += 41) {
