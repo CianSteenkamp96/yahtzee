@@ -86,9 +86,9 @@ The owner lets you merge pull requests from Dependabot, between two tasks, when 
   not install or run the new versions on this computer before the merge, because it is logged in to GitHub.
 - **Somebody read what changed:** for a major version, a `uses:` line, a package that `npm ls --omit=dev` shows, a tool that makes what we ship, such
   as Vite, and `wrangler`, which gets the key for Cloudflare, an `advisor` read the release notes of every version in between, and found no problem. No complete notes means no merge.
-
 - **A new version of Capacitor** (`@capacitor/*`) changes the Android app. So "Android app", with its tests in the emulator, passed on that commit, and an
-  `advisor` read what changed in its Java. Never merge it without both. It also needs new hashes, see [decision 0014](../../../docs/decisions/0014-android-app.md).
+  `advisor` read what changed in its Java. Never merge it without both. If the build needs new hashes or
+  lock lines, leave it open and tell the owner.
 
 Dependabot does not look at what is pinned in `android/` and `scripts/android/Dockerfile`: Gradle, its libraries, Java and the tools of Android. Nobody tells us
 about a new version of those.

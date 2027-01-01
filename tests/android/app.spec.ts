@@ -231,7 +231,7 @@ test('a page that crashes again at once does not go round for ever', async () =>
   phone.crashPage();
   await phone.pageOf(id);
   phone.crashPage();
-  await expect.poll(() => phone.isInFront(id)).toBe(false);
+  await expect.poll(() => phone.isRunning(id)).toBe(false);
 
   page = await phone.openApp(id);
   await page.getByRole('button', { name: /^Go on/ }).click();
@@ -334,6 +334,8 @@ const unreadable = (page: Page) =>
     );
     const found: { text: string; box: DOMRect }[] = [];
     const lost: string[] = [];
+    // Text that is too large makes the page wider, and `innerWidth` grows with it.
+    if (innerWidth > screen.width) lost.push('the page is wider than the phone');
     while (walker.nextNode()) {
       const node = walker.currentNode;
       const text = node.textContent?.trim() ?? '';
@@ -343,7 +345,7 @@ const unreadable = (page: Page) =>
       if (!text || !parent || parent.closest('.unseen')) continue;
       // Each line by itself.
       for (const box of range.getClientRects()) {
-        if (box.left < -1 || box.right > innerWidth + 1) lost.push(text);
+        if (box.left < -1 || box.right > screen.width + 1) lost.push(text);
         for (let up: Element | null = parent; up; up = up.parentElement) {
           const edge = up.getBoundingClientRect();
           const isCut = box.right > edge.right + 1 || box.left < edge.left - 1;
