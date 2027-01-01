@@ -21,7 +21,6 @@ const good: Apk = {
   versionCode: 2001003,
   manifest: readManifest(
     [
-      permission('android.permission.INTERNET'),
       permission('android.permission.VIBRATE'),
       permission(`${ID}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`),
       element('application', { allowBackup: 'false', usesCleartextTraffic: 'false' }),

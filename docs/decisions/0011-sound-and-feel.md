@@ -40,6 +40,7 @@
   Chrome has that function too, so we first ask without a tap. A refusal or "prompt" means that the question is open. Then the switch shows, also on a phone without the sensor, because
   nothing can tell before the answer.
 
-## For the Android app
+## In the Android app
 
-`src/platform/` has the only code that may change for it. The browser version should work in its WebView, with the permission `VIBRATE`.
+The browser version of all three works in its WebView, with the permission `VIBRATE`. The tests in an emulator check that they reach Android. Android counts the vibration as touch feedback, so
+someone who switched that off on the phone feels nothing.

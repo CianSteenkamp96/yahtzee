@@ -52,10 +52,10 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/platform/` | The only place that imports Capacitor: vibration, shaking, updates, sharing, the screen staying on. Each has a browser version. | nothing |
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
-| `android/` | The Capacitor Android project. | |
+| `android/` | The Capacitor Android project, with the parts in Java. | |
 | `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
 | `scripts/` | Building, signing and putting a release online. Making the table for the hard bot, and the sounds of the dice. | |
-| `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser. Unit tests sit next to the code. | |
+| `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser, `android/` an Android phone. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.
 
@@ -66,7 +66,15 @@ npm run dev        # the app in a browser
 npm run check      # lint, types, unit tests and build
 npm run test:e2e   # browser tests; run `npm run build` first
 npm run format     # fix formatting
+
+npm run android            # builds the Android app and checks it. The first time it downloads 1 GB
+scripts/android/phone.sh   # starts an Android phone without a window. The first time it downloads 3 GB
+npm run test:android       # tests the app on that phone
+scripts/android/phone.sh stop
 ```
+
+The Android commands need Docker, and the phone needs `/dev/kvm`. GitHub runs them for every pull request. Run them yourself after a change in
+`android/`, `src/platform/` or what depends on the height of the screen.
 
 Use Node 24. Other agents may be busy on this computer, also on other projects. Stop only what you started.
 

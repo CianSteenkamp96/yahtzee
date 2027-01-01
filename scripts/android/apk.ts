@@ -9,7 +9,6 @@ import { APP_NAME } from '../../src/ui/app-name.ts';
 
 /** All it may ask. The last one is for messages inside the app, and only the app itself can have it. */
 const PERMISSIONS = (id: string) => [
-  'android.permission.INTERNET',
   'android.permission.VIBRATE',
   `${id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
 ];

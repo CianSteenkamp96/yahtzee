@@ -14,7 +14,9 @@
     "check": "biome ci && npm run types && npm run test && npm run build",
     "types": "tsc",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "android": "npm run build && scripts/android/gradle.sh assembleTrial assembleRelease && node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk",
+    "test:android": "playwright test --config playwright.android.config.ts"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

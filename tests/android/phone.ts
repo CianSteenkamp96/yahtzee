@@ -23,6 +23,7 @@ export function install(apk: string): string {
   return (packages()[0] ?? '').replace('package:', '');
 }
 
+/** Waits until the phone can be used. */
 export async function isOn() {
   await expect
     .poll(
@@ -33,6 +34,8 @@ export async function isOn() {
       },
     )
     .toBe('1');
+  // It has no battery to save, and a screen that is off draws nothing.
+  shell('svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
 }
 
 const pidOf = (id: string) => shell(`pidof ${id} || true`);
@@ -51,9 +54,13 @@ export async function pageOf(id: string): Promise<Page> {
   const browser = await chromium.connectOverCDP(PAGES, { noDefaults: true });
   const page = browser.contexts()[0]?.pages()[0];
   if (!page) throw new Error('There is no page in the app');
+  page.setDefaultTimeout(20_000);
   await page.getByRole('main').waitFor();
   return page;
 }
+
+/** Lets go of the page. It stays as it is. */
+export const lookAway = (page: Page) => page.context().browser()?.close();
 
 /** Ends the app at once, as Android does when it needs the memory. Nothing of it can still be saved. */
 export const kill = (id: string) => shell(`am force-stop ${id}`);
@@ -63,19 +70,24 @@ export const isInFront = (id: string) =>
 
 /** If the app keeps the screen on now. */
 export const keepsScreenOn = (id: string) =>
-  shell(`dumpsys window windows | grep -A30 ' ${id}/' | grep -c KEEP_SCREEN_ON || true`) !== '0';
+  shell('dumpsys window | grep mHoldScreenWindow').includes(` ${id}/`);
 
 export const pressBack = () => shell('input keyevent KEYCODE_BACK');
 
+/** Touches the middle of the screen. */
+export const touch = () => shell('input tap 540 1200');
+
 /** Moves the phone itself, so the whole way from the sensor to the page is tried. */
 export function shakePhone() {
+  // Straight to the emulator, because `adb` takes too long for each move.
   const moves = [25, -25, 25, -25, 25, 0].map(
-    (pull) => `adb emu sensor set acceleration ${pull}:9.8:0`,
+    (pull) => `echo sensor set acceleration ${pull}:9.8:0 >&3; sleep 0.1`,
   );
-  inside(['sh', '-c', moves.join(' && ')]);
+  const token = 'echo "auth $(cat ~/.emulator_console_auth_token)" >&3';
+  inside(['bash', '-c', ['exec 3<>/dev/tcp/127.0.0.1/5554', token, ...moves].join('; ')]);
 }
 
-/** When the motor of the phone was last started by the app, or nothing. */
+/** When and how long the motor of the phone last ran for the app, or nothing. Remembers earlier tests too. */
 export const lastVibration = (id: string) =>
   shell(`dumpsys vibrator_manager | grep 'finished' | grep ' ${id} ' | tail -1`);
 
@@ -88,12 +100,13 @@ export const isPlaying = (id: string) =>
 /** Turns everything that connects the phone off or on. */
 export const setOffline = (isOffline: boolean) =>
   shell(`cmd connectivity airplane-mode ${isOffline ? 'enable' : 'disable'}`);
+export const isOffline = () =>
+  shell('dumpsys connectivity | grep "Active default network"').endsWith('none');
 
 /** Kills only the page in the app, as Android does when it has too little memory. */
-export const crashPage = (id: string) =>
-  shell(
-    `su 0 sh -c 'kill -9 $(pgrep -f "webview:sandboxed|webview_service:sandboxed")'; pidof ${id}`,
-  );
+export const crashPage = () =>
+  // Android keeps only the end of `...SandboxedProcessService0:0`.
+  shell('su 0 pkill -9 ocessService0:');
 
 export async function restart() {
   adb('reboot');
@@ -109,7 +122,7 @@ export const setCamera = (isThere: boolean) =>
   );
 
 /** If the time and the buttons of Android are light, for a dark page. */
-export const hasLightIcons = (id: string) => {
-  const looks = shell(`dumpsys window windows | grep -A30 ' ${id}/' | grep -m1 apr=`);
-  return !looks.includes('LIGHT_STATUS_BARS') && !looks.includes('LIGHT_NAVIGATION_BARS');
-};
+export const hasLightIcons = (id: string) =>
+  !/LIGHT_STATUS_BARS|LIGHT_NAVIGATION_BARS/.test(
+    shell(`dumpsys window windows | grep -A10 ' ${id}/'`),
+  );

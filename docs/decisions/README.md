@@ -16,3 +16,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0010](0010-menus.md) | The pages around the game, and how settings are kept |
 | [0011](0011-sound-and-feel.md) | Sound, vibration and shaking |
 | [0012](0012-statistics.md) | What counts in the statistics, and that only games are kept |
+| [0014](0014-android-app.md) | What is Android about the Android app, and how it is built |
