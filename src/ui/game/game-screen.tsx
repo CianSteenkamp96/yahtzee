@@ -62,7 +62,8 @@ export function GameScreen(props: Props) {
     groundOf: (roll) => (diceRef.current ? groundOf({ roll, dice: diceRef.current }) : IN_A_ROW),
   });
   const { view, table, said } = game;
-  useDiceInView(diceRef, `${table.player.seat} ${table.round} ${view.scoredBy}`, game.rolls);
+  const isPerson = view.seats[table.player.seat]?.kind === 'person';
+  useDiceInView(diceRef, isPerson ? `${table.player.seat} ${table.round}` : null, game.rolls);
   const isOver = view.state.turn === null && view.scoredBy === null;
   useScreen(view, !isOver);
   return (

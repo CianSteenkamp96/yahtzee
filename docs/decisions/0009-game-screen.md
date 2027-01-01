@@ -12,7 +12,7 @@ Two looks show the same game. We do not want to fix every mistake twice.
 - **Passing the phone costs no tap.** The sign says to whom, and that person's first tap is the roll. There is nothing to hide in Yahtzee.
 - **Who is "you" does not change what the screen says.** Only who plays without other people is called "You": in sentences, and as a name if none was typed. See [0010](0010-menus.md).
 - **The screens fill the window and never scroll**, from 360 x 640. Dice take the room that is left. From 800 px wide and wider than high, the dice are on
-  the left. The page scrolls when the bars of a phone take so much that in Lounge a die would get under 44 px, or in Studio lie under the button. In Studio the dice and the button stay in view then, and the rows scroll behind them. It also scrolls with [large text](#large-text). In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
+  the left. The page scrolls when the bars of a phone take so much that in Lounge a die would get under 44 px, or in Studio lie under the button. In Studio the dice and the button stay in view then, and the rows scroll behind them, but not on an upright screen lower than 500 px: that would leave a row or two of the card. It also scrolls with [large text](#large-text). In Studio, from 1000 x 700, all cards stand side by side, with rows of 44 px. Lounge shows everyone's total and one card.
 
 - **A game that opens puts the focus on the name of the player**, its title, as every page does. Then the status says whose turn it is. Not on the big
   button: who holds Enter on "Play" would roll.
@@ -33,8 +33,8 @@ game. Without the classes none of them counts, so the normal layout cannot chang
 - **Two or three names are in full.** With more players the others get their short names, as at the normal size. The title is the name of who plays, and breaks into lines.
 - **Big titles and totals stay as large as they were.** They are larger than most text at 200 % already, and would not fit.
 
-Where the page scrolls, also at the normal size, **it moves back to the dice** when a roll starts, and to the name and the dice when someone scores or a turn begins. So nobody
-misses a roll who scrolled down to a row. `src/ui/game/use-dice-in-view.ts` does that. With less motion it jumps.
+Where the page scrolls, also at the normal size, **it moves back to the dice** when a person rolls, and to the name and the dice when the turn of a person begins. So nobody
+misses a roll who scrolled down to a row. Not for a bot: who reads their card while bots play goes on reading. And never so far that the big button someone just used leaves the screen. `src/ui/game/use-dice-in-view.ts` does that. With less motion it jumps.
 
 ## Where dice lie in Lounge
 

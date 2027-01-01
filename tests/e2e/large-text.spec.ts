@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { button, DEV } from './known-dice.ts';
+import { button, chooseTheme, DEV, knownDice, startWith } from './known-dice.ts';
 
 // A phone or a browser can make text larger, and only text. Nothing may be cut off then.
 // Only the browser of a phone does what `text-size-adjust` says. Every test sets its own size.
@@ -16,9 +16,12 @@ async function show(page: Page, query: string, percent: number) {
 }
 
 async function setText(page: Page, percent: number) {
-  await page.addStyleTag({
-    content: `* { -webkit-text-size-adjust: ${percent}% !important; }`,
-  });
+  // Not in a style element, because the built app refuses one.
+  await page.evaluate((percent) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`* { -webkit-text-size-adjust: ${percent}% !important; }`);
+    document.adoptedStyleSheets = [sheet];
+  }, percent);
   await expect(page.locator('.larger-text')).toHaveCount(percent > 100 ? 1 : 0);
   await expect(page.locator('.large-text')).toHaveCount(percent > 130 ? 1 : 0);
 }
@@ -337,7 +340,7 @@ for (const [theme, width, height, percent] of [
     await touch(page, row);
     await touch(page, bigButton);
     await expect(page.locator('main')).toContainText('Pass the phone to');
-    await expect.poll(() => hidden(page, 'h1')).toBe(0);
+    await expect.poll(() => hidden(page, 'main h1')).toBe(0);
     await expect.poll(() => hidden(page, dice)).toBe(0);
 
     for (const [name, shakes] of [
@@ -378,24 +381,103 @@ test('on its side a page does not move for a button that is next to the dice', a
   expect(await scrolls(page)).toEqual([]);
 });
 
-test('in Studio with large text the dice stay in view, but not on a screen that is too low', async ({
+test('in Studio the dice stay in view, but not on an upright screen that is too low', async ({
   page,
 }) => {
-  for (const [height, covers] of [
-    [500, true],
-    [499, false],
+  for (const [width, height, percent, covers] of [
+    [360, 500, 100, true],
+    [360, 499, 100, false],
+    [740, 360, 100, false],
+    [360, 500, 200, true],
+    [360, 499, 200, false],
   ] as const) {
-    await page.setViewportSize({ width: 360, height });
-    await show(page, 'case=alone&theme=ember', 200);
+    await page.setViewportSize({ width, height });
+    await show(page, 'case=alone&theme=ember', percent);
     const isOver = await page.evaluate(() => {
       const [floor, paper] = ['.studio-floor', '.studio-paper'].map((part) =>
         (document.querySelector(part) as Element).getBoundingClientRect(),
       ) as [DOMRect, DOMRect];
       return floor.top < paper.bottom - 1;
     });
-    expect(isOver, `${height} high`).toBe(covers);
+    expect(isOver, `${width} x ${height} at ${percent} %`).toBe(covers);
   }
 });
+
+test('who scores with one tap sees the next turn on a short screen, if the big button is not there', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  await show(page, 'case=two-alike&oneTap&theme=wine', 100);
+  await page.evaluate(() => scrollTo(0, 150));
+  await expect(page.locator('.lounge-button')).not.toBeInViewport({ ratio: 1 });
+  expect(await hidden(page, '.lounge-table')).toBeGreaterThan(20);
+  await touch(page, page.getByRole('button', { name: /^Yahtzee, worth/ }));
+  await expect(page.locator('.lounge-sign')).toContainText('Pass the phone to');
+  await expect.poll(() => hidden(page, '.lounge-table')).toBe(0);
+});
+
+for (const theme of ['ember', 'wine']) {
+  test(`the big button that rolls stays on a short screen in ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const bigButton = page.locator('.studio-button, .lounge-button');
+    for (const [width, height] of [
+      [360, 480],
+      [740, 360],
+      [360, 400],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await show(page, `case=two-alike&theme=${theme}`, 100);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      for (const next of [/^Roll.*1 roll left/, /^Choose a row/]) {
+        await expect(button(page, /^Roll/)).toBeVisible();
+        await touch(page, bigButton);
+        await expect(bigButton).toHaveAccessibleName(next);
+        await expect(bigButton, `${width} x ${height}`).toBeInViewport({ ratio: 1 });
+      }
+    }
+  });
+
+  test(`nobody is pulled away from their card while bots play in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await knownDice(page);
+    await page.goto('/');
+    await chooseTheme(page, theme);
+    await startWith(page, { bots: 2 });
+    await setText(page, 200);
+    await button(page, /^Roll/).click();
+    await page.getByRole('button', { name: /^Yahtzee, worth/ }).click();
+    // Scrolls down all the time, as someone who reads, and notes whose turn it is at each pull.
+    await page.evaluate(() => {
+      const pulls: string[] = [];
+      const turns = new Set<string>();
+      Object.assign(window, { pulls, turns });
+      const name = () => document.querySelector('main h1 .player-name')?.textContent ?? '';
+      const real = window.scrollBy.bind(window);
+      window.scrollBy = ((how: ScrollToOptions) => {
+        pulls.push(name());
+        real(how);
+      }) as typeof window.scrollBy;
+      const read = () => {
+        turns.add(name());
+        if (name() !== 'You') scrollTo(0, document.documentElement.scrollHeight);
+        requestAnimationFrame(read);
+      };
+      read();
+    });
+    await button(page, /^Score/).click();
+    const title = page.locator('main h1');
+    await expect(title).not.toContainText('You');
+    await expect(title).toContainText('You', { timeout: 20_000 });
+    await expect(button(page, /^Roll/)).toBeVisible();
+    await expect.poll(() => hidden(page, 'main h1')).toBe(0);
+    const { pulls, turns } = await page.evaluate(() => {
+      const { pulls, turns } = window as unknown as { pulls: string[]; turns: Set<string> };
+      return { pulls, turns: turns.size };
+    });
+    expect(turns).toBe(3);
+    expect(pulls).toEqual(['You']);
+  });
+}
 
 test('the page moves to the dice at once with less motion, and never where everything fits', async ({
   page,
