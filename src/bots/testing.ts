@@ -1,10 +1,20 @@
-import type { Action, Dice, GameState, Player, RollDie, Scorecard, Turn } from '../game/index.ts';
+import type {
+  Action,
+  Dice,
+  Die,
+  GameState,
+  Player,
+  RollDie,
+  Row,
+  Scorecard,
+  Turn,
+} from '../game/index.ts';
 import { choices, play, ROWS, scoreRow, startGame, totals } from '../game/index.ts';
 import { seededDie } from '../game/testing.ts';
 import { diceOf, FULL_SETS, findHolds, newHolds, setOf } from './dice-sets.ts';
 import type { BotLevel } from './index.ts';
 import { chooseAction } from './index.ts';
-import { weigh } from './look-ahead.ts';
+import { costOf, weigh } from './look-ahead.ts';
 import { mediumOutlook } from './medium.ts';
 
 /** Playing and checking bots in tests. */
@@ -73,12 +83,11 @@ export function turnsOf(level: BotLevel, options: { games: number; withSavedRoll
 }
 
 /** Every moment in these games at which a bot has just rolled and must decide. */
-export function decisionsOf(
+export function* decisionsOf(
   level: BotLevel,
   options: { games: number; withSavedRolls: boolean },
-): readonly GameState[] {
+): Generator<GameState> {
   const rollDie = seededDie(options.games);
-  const decisions: GameState[] = [];
   for (let game = 0; game < options.games; game++) {
     let state = startGame({ players: 1, withSavedRolls: options.withSavedRolls });
     while (state.turn) {
@@ -86,42 +95,46 @@ export function decisionsOf(
       const result = play(state, action, rollDie);
       if (!result.ok) throw new Error(`${level} wanted ${JSON.stringify(action)}`);
       state = result.state;
-      if (action.type === 'roll') decisions.push(state);
+      if (action.type === 'roll') yield state;
     }
   }
-  return decisions;
 }
 
-/** What a bot does with dice that it just rolled, next to the best that it could do. */
-export function judge(level: BotLevel, state: GameState) {
-  const action = chooseAction(level, state);
-  const { dice, rollsLeft, held: before } = state.turn as Turn & { dice: Dice };
+/** Medium looks ahead over the whole turn, so it can say what every action costs. */
+export const costByMedium = (state: GameState, action: Action): number =>
+  costOf(state, action, weigh(state, mediumOutlook()));
+
+/** If a bot scores a full house, a straight or a Yahtzee. Easy always takes those, whatever that costs. */
+export function takesComplete({ players, turn }: GameState, action: Action): boolean {
+  const { dice } = turn as Turn & { dice: Dice };
+  const found = choices((players[0] as Player).card, dice).find(
+    ({ row }) => action.type === 'score' && row === action.row,
+  );
+  const complete: readonly Row[] = ['fullHouse', 'smallStraight', 'largeStraight', 'yahtzee'];
+  return found !== undefined && found.points > 0 && complete.includes(found.row);
+}
+
+/** The dice that stay for the next roll. All of them when the turn ends. */
+export function keptBy({ turn }: GameState, action: Action): readonly Die[] {
+  const { dice, held } = turn as Turn & { dice: Dice };
+  if (action.type === 'score') return dice;
+  const places = action.type === 'hold' ? action.held : held;
+  return dice.filter((_, place) => places[place]);
+}
+
+/** If a bot rolls with no chance to get a point after it, while another hold has one. */
+export function isHopeless(state: GameState, action: Action): boolean {
+  const { dice, rollsLeft } = state.turn as Turn & { dice: Dice };
   const { card, savedRolls } = state.players[0] as Player;
-  // Rolling at once keeps what was held already.
-  const places = action.type === 'hold' ? action.held : before;
-  const held = setOf(dice.filter((_, place) => places[place]));
-  const own = setOf(dice);
-
-  // Medium looks ahead over the whole turn, so it can say what every other decision gives.
-  const { stops, holds } = weigh(state, mediumOutlook());
-  const best = Math.max(...stops.map(({ value }) => value), holds?.best[own] ?? 0);
-  const value =
-    action.type === 'score'
-      ? stops.find(({ row }) => row === action.row)?.value
-      : holds?.averages[held];
-  const cost = best - (value as number);
-
-  /** If this hold cannot give a point after the last roll, and another one can. Earlier on, all can. */
-  let isHopeless = false;
-  if (action.type !== 'score' && rollsLeft + savedRolls === 1) {
-    const canScore = newHolds();
-    const scores = Array.from({ length: FULL_SETS }, (_, set) =>
-      choices(card, diceOf(set)).some(({ points, extraYahtzee }) => points > 0 || extraYahtzee),
-    );
-    findHolds(Float64Array.from(scores, Number), canScore);
-    isHopeless = canScore.averages[held] === 0 && (canScore.best[own] as number) > 0;
-  }
-  return { action, cost, isHopeless };
+  // Before the last roll there is always a chance.
+  if (action.type === 'score' || rollsLeft + savedRolls !== 1) return false;
+  const canScore = newHolds();
+  const scores = Array.from({ length: FULL_SETS }, (_, set) =>
+    choices(card, diceOf(set)).some(({ points, extraYahtzee }) => points > 0 || extraYahtzee),
+  );
+  findHolds(Float64Array.from(scores, Number), canScore);
+  const own = canScore.best[setOf(dice)] as number;
+  return canScore.averages[setOf(keptBy(state, action))] === 0 && own > 0;
 }
 
 export const average = (numbers: readonly number[]) =>

@@ -123,7 +123,8 @@ export function saysBlocked(allowed: readonly Row[]): string {
 /** The upper bonus, or how far it is. */
 export function bonusOf(card: Scorecard): { text: string; label: string; earned: boolean } {
   const { upper, upperBonus } = totals(card);
-  if (upperBonus > 0) return { text: `${UPPER_BONUS}`, label: 'Bonus: 35', earned: true };
+  if (upperBonus > 0)
+    return { text: `${UPPER_BONUS}`, label: `Bonus: ${UPPER_BONUS}`, earned: true };
   const label = `Bonus: ${upper} of the ${UPPER_BONUS_FROM} points that it needs`;
   return { text: `${upper} / ${UPPER_BONUS_FROM}`, label, earned: false };
 }
