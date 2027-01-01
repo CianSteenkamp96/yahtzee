@@ -199,10 +199,14 @@ export const versionCode = (id: string) =>
   Number(shell(`dumpsys package ${id} | grep -m1 versionCode`).match(/versionCode=(\d+)/)?.[1]);
 
 /** The date of the phone, as `date` in a shell wants it. */
-export function setDate(date: string): () => void {
-  const from = Date.now() - Number(shell('date +%s')) * 1000;
+export function setDate(date: string) {
+  // Android would put it right within a second.
+  shell('settings put global auto_time 0');
   shell(`su 0 date ${date}`);
-  return () => void shell(`su 0 date @${Math.round((Date.now() - from) / 1000)}`);
+}
+export function resetDate() {
+  shell(`su 0 date @${Math.round(Date.now() / 1000)}`);
+  shell('settings put global auto_time 1');
 }
 
 /** How large Android writes, where 1 is as usual. The screen is 360 wide then, as on a small phone. */

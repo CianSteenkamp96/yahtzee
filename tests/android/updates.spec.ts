@@ -21,6 +21,7 @@ let id = '';
 test.beforeEach(async () => {
   test.setTimeout(420_000);
   await phone.isOn();
+  phone.resetDate();
   await site.openSite();
   id = phone.install(APK);
 });
@@ -228,13 +229,13 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
   await look(page, notThere);
   site.setSite('elsewhere', false);
   site.connect(false);
-  await look(page, notThere);
-  site.connect();
-  const resetDate = phone.setDate('010100002001');
-  // Afresh, because a connection of just now would be used again.
+  // Afresh, because the connection of just now is still open.
   page = await again();
   await look(page, notThere);
-  resetDate();
+  site.connect();
+  phone.setDate('010100002001');
+  await look(page, notThere);
+  phone.resetDate();
 
   await expect(page.getByText(news)).toBeHidden();
   page = await again();
@@ -367,10 +368,10 @@ test('a phone whose storage does not work still gets a new version, and then its
 
   // Nobody can look by hand there. After six hours the app does it.
   site.publish({ more: 2 });
-  const resetDate = phone.setDate(phone.shell('date -d @$(($(date +%s) + 25200)) +%m%d%H%M%Y'));
+  phone.setDate(phone.shell('date -d @$(($(date +%s) + 25200)) +%m%d%H%M%Y'));
   page = await again();
   await expect.poll(() => phone.versionsOf(id)).toContain(`${codeOf(later(2))}`);
-  resetDate();
+  phone.resetDate();
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);
