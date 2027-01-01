@@ -1,4 +1,4 @@
-import { totals } from '../../game/index.ts';
+import { totals, UPPER_ROWS } from '../../game/index.ts';
 import { DieView } from '../dice/index.ts';
 import { Celebration } from '../game/celebration.tsx';
 import type { LookProps } from '../game/look.ts';
@@ -105,7 +105,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
   ));
   return (
     <div class="studio-card">
-      {rows.slice(0, 6)}
+      {rows.slice(0, UPPER_ROWS.length)}
       <div class="studio-row studio-bonus">
         <span class="studio-row-name" aria-hidden="true">
           Bonus
@@ -115,7 +115,7 @@ function Card({ table, onRow }: Pick<LookProps, 'table' | 'onRow'>) {
         </span>
         <span class="unseen">{bonus.label}</span>
       </div>
-      {rows.slice(6)}
+      {rows.slice(UPPER_ROWS.length)}
     </div>
   );
 }

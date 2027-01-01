@@ -113,6 +113,18 @@ for (const look of LOOKS) {
   });
 }
 
+test('the phone goes round a table of five people and a bot', async ({ page }) => {
+  await knownDice(page);
+  await page.goto('/');
+  await startWith(page, { people: 5, bots: 1 });
+  for (let person = 1; person <= 5; person++) {
+    await expect(name(page)).toContainText(`Player ${person}`);
+    await play(page, [[1, 2, 4, 6, 6], 'Chance', '19']);
+  }
+  await expect(shown(page, /Pass the phone to\s*Player 1/)).toBeVisible();
+  await expect(shown(page, 'Round 2 of 13')).toBeVisible();
+});
+
 test('one person plays a whole game with only the keyboard', async ({ page }) => {
   test.setTimeout(60_000);
   await knownDice(page);

@@ -1,12 +1,5 @@
 import type { Choice, GameState, Held, Row, Scorecard, Turn } from '../../game/index.ts';
-import {
-  choices,
-  EXTRA_YAHTZEE_POINTS,
-  nextRoll,
-  ROWS,
-  totals,
-  UPPER_ROWS,
-} from '../../game/index.ts';
+import { choices, EXTRA_YAHTZEE_POINTS, nextRoll, ROWS, totals } from '../../game/index.ts';
 import type { View } from '../../session/index.ts';
 import type { Score } from './words.ts';
 import {
@@ -214,5 +207,3 @@ const withExtra = ({ points, extraYahtzee }: Choice) => ({
 /** What to say about a row that the joker rules block. */
 export const whyBlocked = (rows: readonly RowView[]): string =>
   saysBlocked(rows.flatMap(({ row, worth }) => (worth ? row : [])));
-
-export const isUpper = (row: Row) => UPPER_ROWS.includes(row);
