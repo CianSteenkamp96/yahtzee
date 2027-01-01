@@ -38,6 +38,7 @@ Use these words in code, tests and on screen.
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
 | Skin | A dice colour and a dice material together. In code: `skin`. |
 | Tray | The round place where the dice land in Lounge. |
+| Lie | The place and the angle of a die in the tray. They follow from the game and the number of rolls, never from the dice. `lie`. |
 | Rail | The row of five places for held dice in Lounge. |
 | Floor | The coloured lower part with the dice in Studio. |
 | Room | An online game with its players and settings. From step 2. |

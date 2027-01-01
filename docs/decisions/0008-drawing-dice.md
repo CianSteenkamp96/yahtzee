@@ -8,6 +8,8 @@
   front. The throw turns it more, and back to exactly that. So a path cannot decide a result: it does not know the number.
 - **The path is measured from where the die lies.** That is why one throw serves a row and a tray. The middle of a die stays
   within `REACH` of that place, and everything lies still after `THROW_MS`.
+- **A throw comes from one side, and a die hits the table within a quarter of its size from its place.** So dice do not land on each
+  other or on the rim of the tray.
 - **Each colour has one colour of pips, in every theme.** So white dice in Cobalt and Ocean have nearly black pips, not the dark
   blue of the mock-ups. Pips have a contrast of at least 3 to 1 on every kind of dice and every floor. A browser test measures it on the screen.
 
