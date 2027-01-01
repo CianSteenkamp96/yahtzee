@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { creditsOf, readAbout } from './about.ts';
+import { creditsOf, groupsWithoutCredit, readAbout } from './about.ts';
 
 const { version, credits } = readAbout();
 
@@ -44,4 +45,31 @@ test('a package without a line in CREDITS.md stops the build', () => {
     ['@three/app', 'Text of three'],
   ]);
   expect(() => creditsOf(TABLE, texts)).toThrow('Not in CREDITS.md: @three/app');
+});
+
+/** What `android/gradle.lockfile` looks like. */
+const LOCK = `# Generated
+androidx.core:core:1.19.1=releaseRuntimeClasspath
+androidx.window:window:1.5.1=releaseRuntimeClasspath
+org.one.more:thing:1.0=releaseRuntimeClasspath
+org.one:thing:1.0=releaseRuntimeClasspath
+empty=`;
+const withCredit = (...groups: string[]) =>
+  [TABLE, ...groups.map((group) => `| Something | MIT | \`${group}\` |`)].join('\n');
+
+test('everything that Gradle puts in the app has a line in CREDITS.md', () => {
+  const read = (path: string) => readFileSync(path, 'utf8');
+  const lock = read('android/app/gradle.lockfile');
+  expect(lock).toContain('androidx.webkit:webkit:');
+  expect(groupsWithoutCredit(read('CREDITS.md'), lock)).toEqual([]);
+});
+
+test('a library without a line is found, also when its name begins like another', () => {
+  expect(groupsWithoutCredit(withCredit('androidx.*', 'org.one', 'org.one.more'), LOCK)).toEqual(
+    [],
+  );
+  expect(groupsWithoutCredit(withCredit('androidx.core', 'org.one'), LOCK)).toEqual([
+    'androidx.window',
+    'org.one.more',
+  ]);
 });

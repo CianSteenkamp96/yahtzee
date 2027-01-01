@@ -1,0 +1,15 @@
+{
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "errorPath": "old-webview.html"
+  },
+  "android": {
+    "minWebViewVersion": 111
+  },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
