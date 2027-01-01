@@ -5,6 +5,9 @@
   max-width: 100%;
 }
 .player-name {
+  /* Room for the tail of a y. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
