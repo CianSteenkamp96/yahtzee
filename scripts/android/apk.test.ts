@@ -15,6 +15,29 @@ const activity = (name: string, exported: boolean) =>
   element('activity', { name: text(name), exported: `${exported}` });
 
 const ID = 'one.two.test';
+const EVERYTHING = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref',
+];
+/** The rules for copies, without the domains in `but`. */
+const copies = (kinds: readonly string[], ...but: string[]) =>
+  readManifest(
+    kinds
+      .flatMap((kind) => [
+        element(kind, {}),
+        ...EVERYTHING.filter((domain) => !but.includes(domain)).map((domain) =>
+          element('exclude', { domain: text(domain), path: text('.') }),
+        ),
+      ])
+      .join('\n'),
+  );
 const good: Apk = {
   id: ID,
   name: 'Dice',
@@ -24,7 +47,11 @@ const good: Apk = {
       permission('android.permission.VIBRATE'),
       permission(`${ID}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`),
       element('application', { allowBackup: 'false', usesCleartextTraffic: 'false' }),
-      activity('app.dice.MainActivity', true),
+      element('activity', {
+        name: text('app.dice.MainActivity'),
+        exported: 'true',
+        screenOrientation: '1',
+      }),
       activity('app.dice.Inside', false),
       element('receiver', {
         name: text('androidx.profileinstaller.ProfileInstallReceiver'),
@@ -33,14 +60,22 @@ const good: Apk = {
       }),
     ].join('\n'),
   ),
+  copies: copies(['cloud-backup', 'device-transfer']),
   settings: {
-    server: { androidScheme: 'https', hostname: 'localhost' },
-    android: { webContentsDebuggingEnabled: false },
+    server: { androidScheme: 'https', hostname: 'localhost', errorPath: 'old-webview.html' },
+    android: { webContentsDebuggingEnabled: false, minWebViewVersion: 111 },
+    plugins: { CapacitorCookies: { disabled: true }, CapacitorHttp: { disabled: true } },
   },
   page: `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'" />`,
-  files: ['AndroidManifest.xml', 'assets/public/index.html'],
+  files: ['assets/public/index.html', 'assets/public/old-webview.html'],
 };
 const wanted = { id: ID, name: 'Dice', version: '2.1.3' };
+
+/** The same app with another setting. */
+const withSetting = (part: 'server' | 'android' | 'plugins', changed: object): Apk => ({
+  ...good,
+  settings: { ...good.settings, [part]: { ...good.settings[part], ...changed } },
+});
 
 /** The same app with something more in its manifest. */
 const plus = (...more: string[]): Apk => ({
@@ -64,29 +99,35 @@ test.each<[string, Apk]>([
   ['allowBackup', plus(element('application', { allowBackup: 'true' }))],
   ['usesCleartextTraffic', plus(element('application', { usesCleartextTraffic: 'true' }))],
   ['no Content-Security-Policy', { ...good, page: '<head>' }],
-  ['sw.js', { ...good, files: ['assets/public/sw.js'] }],
-  ['_headers', { ...good, files: ['assets/public/_headers'] }],
+  ['sw.js', { ...good, files: [...good.files, 'assets/public/sw.js'] }],
+  ['_headers', { ...good, files: [...good.files, 'assets/public/_headers'] }],
+  ['old-webview.html', { ...good, files: ['assets/public/index.html'] }],
+  ['no page for when', withSetting('server', { errorPath: undefined })],
+  ['WebView', withSetting('android', { minWebViewVersion: 60 })],
+  ['CapacitorHttp', withSetting('plugins', { CapacitorHttp: {} })],
+  ['CapacitorCookies', withSetting('plugins', { CapacitorCookies: { disabled: false } })],
+  ['server.url', withSetting('server', { url: 'https://elsewhere' })],
+  ['server.allowNavigation', withSetting('server', { allowNavigation: ['elsewhere'] })],
+  ['server.appStartPath', withSetting('server', { appStartPath: '/other' })],
+  ['cloud-backup: root', { ...good, copies: copies(['device-transfer']) }],
+  ['device-transfer: root', { ...good, copies: copies(['cloud-backup']) }],
+  [
+    'device-transfer: database',
+    { ...good, copies: copies(['cloud-backup', 'device-transfer'], 'database') },
+  ],
+  [
+    'upright',
+    {
+      ...good,
+      manifest: good.manifest.map((part) => ({ ...part, screenOrientation: undefined })),
+    },
+  ],
   ['one.two.three', { ...good, id: 'one.two.three' }],
   ['Other', { ...good, name: 'Other' }],
   ['2001002', { ...good, versionCode: 2001002 }],
-  [
-    'http://localhost',
-    {
-      ...good,
-      settings: { ...good.settings, server: { ...good.settings.server, androidScheme: 'http' } },
-    },
-  ],
-  [
-    'https://elsewhere',
-    {
-      ...good,
-      settings: { ...good.settings, server: { ...good.settings.server, hostname: 'elsewhere' } },
-    },
-  ],
-  [
-    'look inside',
-    { ...good, settings: { ...good.settings, android: { webContentsDebuggingEnabled: true } } },
-  ],
+  ['http://localhost', withSetting('server', { androidScheme: 'http' })],
+  ['https://elsewhere', withSetting('server', { hostname: 'elsewhere' })],
+  ['look inside', withSetting('android', { webContentsDebuggingEnabled: true })],
 ])('it says what is wrong: %s', (word, apk) => {
   expect(problemsOf(apk, wanted).join('\n')).toContain(word);
 });

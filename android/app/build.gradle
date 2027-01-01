@@ -39,6 +39,8 @@ android {
         /** The same app for the tests in an emulator: signed with a key made on the spot, and a test can look inside. */
         trial {
             initWith release
+            // So it can never take the place of the real app, or its games.
+            applicationIdSuffix = '.trial'
             matchingFallbacks = ['release']
             signingConfig = signingConfigs.debug
         }

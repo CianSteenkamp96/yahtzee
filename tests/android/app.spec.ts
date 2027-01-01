@@ -9,6 +9,8 @@ declare global {
   interface Window {
     /** What the page tried to load and may not. */
     refused: string[];
+    /** How many knocks of a die on the table were put in the sound so far. */
+    knocks: number;
   }
 }
 
@@ -34,6 +36,12 @@ async function known(page: Page) {
     addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) =>
       window.refused.push(`${effectiveDirective} ${blockedURI}`),
     );
+    window.knocks = 0;
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      window.knocks++;
+      return start.apply(this, when);
+    };
   });
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).waitFor();
@@ -77,6 +85,9 @@ test('a whole game against a bot works without a connection', async () => {
       '100',
     );
     expect((await saved(page)).finished).toBe(1);
+    phone.pressBack();
+    await expect(page.getByRole('button', { name: 'Change players' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
   } finally {
     phone.setOffline(false);
   }
@@ -89,7 +100,10 @@ test('a throw is heard and felt, and shaking the phone rolls', async () => {
   await page.getByRole('button', { name: 'Back' }).click();
   await startWith(page, {});
   const atFirst = phone.lastVibration(id);
+  expect(await page.evaluate(() => window.knocks)).toBe(0);
   await roll(page, 1, 2, 3, 4, 6);
+  // Android only knows that the app has its speaker open, and not what comes out. So the page is asked too.
+  await expect.poll(() => page.evaluate(() => window.knocks)).toBeGreaterThan(4);
   await expect.poll(() => phone.isPlaying(id)).toBe(true);
   await expect(button(page, /^Roll/)).toBeVisible();
   await expect.poll(() => phone.lastVibration(id)).not.toBe(atFirst);
@@ -129,8 +143,18 @@ test('the back button goes where decision 0010 says, and ends nothing', async ()
   await expect(page.getByRole('dialog')).toBeVisible();
   back();
   await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'All scorecards' }).last().click();
+  await expect(page.getByRole('dialog', { name: 'All scorecards' })).toBeVisible();
+  back();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(shown(page, 'Round 2 of 13')).toBeVisible();
   back();
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('dialog', { name: /^End the game/ })).toBeVisible();
+  back();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
   expect(phone.isInFront(id)).toBe(true);
 
@@ -199,6 +223,21 @@ test('a page that crashes comes back with its game', async () => {
   await expect(button(page, 'Full house, worth 25')).toBeVisible();
 });
 
+test('a page that crashes again at once does not go round for ever', async () => {
+  let page = await open();
+  await startWith(page, {});
+  await roll(page, 6, 6, 6, 5, 5);
+  await expect(button(page, 'Full house, worth 25')).toBeVisible();
+  phone.crashPage();
+  await phone.pageOf(id);
+  phone.crashPage();
+  await expect.poll(() => phone.isInFront(id)).toBe(false);
+
+  page = await phone.openApp(id);
+  await page.getByRole('button', { name: /^Go on/ }).click();
+  await expect(button(page, 'Full house, worth 25')).toBeVisible();
+});
+
 /** What is in the bars of Android or behind the camera, of all that can be read or touched. */
 const hidden = (page: Page) =>
   page.evaluate(() => {
@@ -252,5 +291,111 @@ test('nothing is behind the bars or the camera, and their icons can be read', as
     }
   } finally {
     phone.setCamera(false);
+  }
+});
+
+test('with an older WebView the bars have the colour of the floor, also after a change of Android', async () => {
+  const page = await phone.openApp(id);
+  // Without this word Capacitor keeps the page out of the bars, as it does for a WebView before 140.
+  await page.addInitScript(() =>
+    new MutationObserver(() => {
+      const view = document.querySelector('meta[name=viewport]');
+      if (view?.getAttribute('content')?.includes('cover'))
+        view.setAttribute('content', 'width=device-width');
+    }).observe(document, { childList: true, subtree: true }),
+  );
+  await known(page);
+  const bar = () => phone.colourAt(500, 20);
+  const floor = () =>
+    page.evaluate(() => document.querySelector('meta[name=theme-color]')?.getAttribute('content'));
+  try {
+    for (const theme of ['ember', 'wine']) {
+      await chooseTheme(page, theme);
+      await expect.poll(bar).toBe(await floor());
+    }
+    expect(await page.evaluate(() => document.body.getBoundingClientRect().height)).toBeLessThan(
+      await page.evaluate(() => screen.height - 60),
+    );
+    phone.setNight(true);
+    // Long enough for Capacitor to put its own colour back.
+    await page.waitForTimeout(2000);
+    expect(bar()).toBe(await floor());
+  } finally {
+    phone.setNight(false);
+  }
+});
+
+/** Text that is cut off, or that stands on other text. */
+const unreadable = (page: Page) =>
+  page.evaluate(() => {
+    const walker = document.createTreeWalker(
+      document.querySelector('dialog[open]') ?? document.querySelector('main') ?? document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    const found: { text: string; box: DOMRect }[] = [];
+    const lost: string[] = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const text = node.textContent?.trim() ?? '';
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const parent = node.parentElement;
+      if (!text || !parent || parent.closest('.unseen')) continue;
+      // Each line by itself.
+      for (const box of range.getClientRects()) {
+        if (box.left < -1 || box.right > innerWidth + 1) lost.push(text);
+        for (let up: Element | null = parent; up; up = up.parentElement) {
+          const edge = up.getBoundingClientRect();
+          const isCut = box.right > edge.right + 1 || box.left < edge.left - 1;
+          if (getComputedStyle(up).overflowX !== 'visible' && isCut) lost.push(text);
+        }
+        found.push({ text, box });
+      }
+    }
+    /** Where the letters are. Above and below them a line has some air. */
+    const ink = ({ top, height }: DOMRect) => [top + height * 0.2, top + height * 0.8] as const;
+    for (const [index, one] of found.entries()) {
+      for (const other of found.slice(index + 1)) {
+        const [[top, bottom], [otherTop, otherBottom]] = [ink(one.box), ink(other.box)];
+        const left = Math.max(one.box.left, other.box.left);
+        const across = Math.min(one.box.right, other.box.right) - left;
+        const down = Math.min(bottom, otherBottom) - Math.max(top, otherTop);
+        if (across > 2 && down > 2) lost.push(`${one.text} on ${other.text}`);
+      }
+    }
+    return [...new Set(lost)];
+  });
+
+test('with the largest text of Android nothing is lost on a narrow phone', async () => {
+  phone.setText(2);
+  try {
+    const page = await open();
+    expect(await page.evaluate(() => innerWidth)).toBe(360);
+    // It is larger, though not as much as Android asks.
+    const size = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('p'));
+      probe.style.cssText = 'font-size: 100px; width: max-content';
+      return Number.parseFloat(getComputedStyle(probe).fontSize);
+    });
+    expect(size).toBeCloseTo(130);
+    for (const name of ['Settings', 'How to play', 'Statistics', 'Change players']) {
+      expect(await unreadable(page)).toEqual([]);
+      await page.getByRole('button', { name }).click();
+      await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+      expect(await unreadable(page)).toEqual([]);
+      phone.pressBack();
+      await expect(page.getByRole('button', { name: 'Change players' })).toBeVisible();
+    }
+    await startWith(page, { bots: 1 });
+    for (const theme of ['ember', 'wine']) {
+      await chooseTheme(page, theme);
+      await roll(page, 6, 6, 6, 5, 5);
+      await expect(button(page, 'Full house, worth 25')).toBeVisible();
+      expect(await unreadable(page)).toEqual([]);
+      const points = button(page, 'Full house, worth 25').getByText('25', { exact: true });
+      await expect(points).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    phone.setText(1);
   }
 });

@@ -8,6 +8,12 @@
     "minWebViewVersion": 111
   },
   "plugins": {
+    "CapacitorCookies": {
+      "disabled": true
+    },
+    "CapacitorHttp": {
+      "disabled": true
+    },
     "SystemBars": {
       "initialViewportFitValueHint": "cover"
     }

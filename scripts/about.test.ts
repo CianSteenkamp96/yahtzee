@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { creditsOf, groupsWithoutCredit, readAbout } from './about.ts';
 
-const { version, credits } = readAbout();
+const { version, credits, texts } = readAbout();
+const textOf = (word: string) => {
+  const text = credits.find(({ name }) => name.startsWith(word))?.text;
+  return typeof text === 'number' ? texts[text] : null;
+};
 
 test('the version is the one of this package', () => {
   expect(version).toMatch(/^\d+\.\d+\.\d+$/);
@@ -16,9 +20,16 @@ test('the credits are the list of CREDITS.md, without the signs of Markdown', ()
 });
 
 test('a package comes with the text of its own licence', () => {
-  const textOf = (word: string) => credits.find(({ name }) => name.startsWith(word))?.text;
   expect(textOf('Preact')).toMatch(/Jason Miller[\s\S]*Permission is hereby granted/);
   expect(textOf('Geist')).toMatch(/Geist[\s\S]*SIL OPEN FONT LICENSE/i);
+  expect(textOf('Sound of dice on wood')).toBeNull();
+});
+
+test('what Gradle puts in the app comes with the text of its licence, which is there once', () => {
+  for (const name of ['AndroidX', 'Kotlin', 'Guava', 'JSpecify']) {
+    expect(textOf(name)).toMatch(/Apache License\s+Version 2.0[\s\S]*END OF TERMS AND CONDITIONS/);
+  }
+  expect(new Set(texts).size).toBe(texts.length);
 });
 
 const TABLE = `| What | Licence | Package |
@@ -28,23 +39,31 @@ const TABLE = `| What | Licence | Package |
 | Two | MIT | \`@two/app\` |`;
 
 test('each package has the text of its own licence, also with names that look alike', () => {
-  const texts = new Map([
+  const packages = new Map([
     ['@two/app', 'Text of two'],
     ['@one/app', 'Text of one'],
   ]);
-  expect(creditsOf(TABLE, texts)).toEqual([
-    { name: 'One for phones', licence: 'MIT', text: 'Text of one' },
-    { name: 'A picture', licence: 'CC0', text: null },
-    { name: 'Two', licence: 'MIT', text: 'Text of two' },
-  ]);
+  expect(creditsOf(TABLE, packages, new Map())).toEqual({
+    credits: [
+      { name: 'One for phones', licence: 'MIT', text: 0 },
+      { name: 'A picture', licence: 'CC0', text: null },
+      { name: 'Two', licence: 'MIT', text: 1 },
+    ],
+    texts: ['Text of one', 'Text of two'],
+  });
+});
+
+test('a package without the text of its licence stops the build', () => {
+  const packages = new Map([['@one/app', 'Text of one']]);
+  expect(() => creditsOf(TABLE, packages, new Map([['Apache-2.0', 'Text']]))).toThrow('@two/app');
 });
 
 test('a package without a line in CREDITS.md stops the build', () => {
-  const texts = new Map([
+  const packages = new Map([
     ['@one/app', 'Text of one'],
     ['@three/app', 'Text of three'],
   ]);
-  expect(() => creditsOf(TABLE, texts)).toThrow('Not in CREDITS.md: @three/app');
+  expect(() => creditsOf(TABLE, packages, new Map())).toThrow('Not in CREDITS.md: @three/app');
 });
 
 /** What `android/gradle.lockfile` looks like. */

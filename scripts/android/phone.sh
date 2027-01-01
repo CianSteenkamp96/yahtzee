@@ -1,9 +1,9 @@
 #!/bin/sh
 # Starts an Android phone without a window, and waits until it is on. Tests reach the page in the app on
-# ANDROID_PORT, only from this computer. `scripts/android/phone.sh stop` throws the phone away.
+# ANDROID_PORT, only from this computer. A second phone needs another port and another ANDROID_PHONE. `scripts/android/phone.sh stop` throws the phone away.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-name=yahtzee-android-phone
+name=${ANDROID_PHONE:-yahtzee-android-phone}
 docker rm --force "$name" >/dev/null 2>&1 || true
 if [ "${1:-}" = stop ]; then exit 0; fi
 

@@ -5,12 +5,14 @@ export type About = {
   readonly version: string;
   /** From `CREDITS.md`. */
   readonly credits: readonly Credit[];
+  /** Each once, because some are of more than one. */
+  readonly texts: readonly string[];
 };
 type Credit = {
   readonly name: string;
   readonly licence: string;
-  /** All of the licence, for a package that is in the app. MIT and OFL ask us to hand it over. */
-  readonly text: string | null;
+  /** The place in `texts` of the whole licence, for a package that is in the app. They all ask us to hand it over. */
+  readonly text: number | null;
 };
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -33,16 +35,28 @@ const rowsOf = (markdown: string) =>
         ),
     );
 
-/** `texts` has the licence of each package in the app. Each needs a line in `CREDITS.md`. */
-export function creditsOf(markdown: string, texts: ReadonlyMap<string, string>): Credit[] {
+/**
+ * `packages` has the licence of each npm package in the app. Each needs a line in `CREDITS.md`. What Gradle adds brings no text, and
+ * `common` has one for each licence.
+ */
+export function creditsOf(
+  markdown: string,
+  packages: ReadonlyMap<string, string>,
+  common: ReadonlyMap<string, string>,
+): Pick<About, 'credits' | 'texts'> {
   const rows = rowsOf(markdown);
-  const missing = [...texts.keys()].filter((name) => !rows.some((row) => row[2] === name));
+  const missing = [...packages.keys()].filter((name) => !rows.some((row) => row[2] === name));
   if (missing.length > 0) throw new Error(`Not in CREDITS.md: ${missing}`);
-  return rows.map(([name = '', licence = '', packageName = '']) => ({
-    name,
-    licence,
-    text: texts.get(packageName) ?? null,
-  }));
+  const texts: string[] = [];
+  const credits = rows.map(([name = '', licence = '', packageName = '']) => {
+    const isPackage = packageName !== '' && packageName !== 'None';
+    if (!isPackage) return { name, licence, text: null };
+    const text = packages.get(packageName) ?? common.get(licence);
+    if (!text) throw new Error(`No text of the licence: ${packageName}`);
+    if (!texts.includes(text)) texts.push(text);
+    return { name, licence, text: texts.indexOf(text) };
+  });
+  return { credits, texts };
 }
 
 /** The libraries in Gradle's lock file that `CREDITS.md` does not name. `androidx.*` names a whole family. */
@@ -61,8 +75,9 @@ export function readAbout(): About {
     version: string;
     dependencies: Record<string, string>;
   };
-  const texts = new Map(
+  const packages = new Map(
     Object.keys(dependencies).map((name) => [name, read(`node_modules/${name}/LICENSE`).trim()]),
   );
-  return { version, credits: creditsOf(read('CREDITS.md'), texts) };
+  const common = new Map([['Apache-2.0', read('scripts/android/apache-2.0.txt').trim()]]);
+  return { version, ...creditsOf(read('CREDITS.md'), packages, common) };
 }
