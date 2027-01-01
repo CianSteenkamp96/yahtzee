@@ -1,0 +1,72 @@
+body {
+  margin: 0;
+  background: #fff;
+  color: #141414;
+  font:
+    16px / 1.4 system-ui,
+    sans-serif;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+}
+.bar button,
+.bar select {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+}
+
+/* One stacking context for all five dice: see decision 0008. */
+.row,
+.tray,
+.all {
+  isolation: isolate;
+}
+/* A die in flight must not make the page wider. */
+.row,
+.around {
+  overflow-x: clip;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 22px;
+  justify-content: center;
+  padding: 34px 20px 40px;
+}
+.around {
+  padding: 24px 12px;
+  background: #808080;
+}
+.tray {
+  position: relative;
+  width: 330px;
+  height: 330px;
+  margin: auto;
+  border-radius: 50%;
+}
+
+h2 {
+  margin: 16px 12px 4px;
+  font-size: 16px;
+}
+.floors {
+  display: flex;
+  flex-wrap: wrap;
+}
+.all {
+  display: grid;
+  grid-template-columns: repeat(10, max-content);
+  gap: 12px 10px;
+  padding: 14px;
+}
+@media (max-width: 700px) {
+  .all {
+    grid-template-columns: repeat(5, max-content);
+  }
+}

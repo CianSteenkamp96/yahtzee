@@ -17,6 +17,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts", "tests", "*.ts"],
+  "include": ["src", "dev", "scripts", "tests", "*.ts"],
   "exclude": ["src/server"]
 }
