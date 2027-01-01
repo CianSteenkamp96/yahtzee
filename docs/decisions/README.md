@@ -11,3 +11,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0005](0005-rules-engine.md) | The rules as one function on plain data |
 | [0006](0006-bots.md) | How the bots decide, and how strong they are |
 | [0007](0007-session.md) | A game on this device, and how it is saved |
+| [0007](0007-drawing-dice.md) | Dice drawn with CSS, and a throw that only shows the result |
