@@ -15,6 +15,7 @@
 
 ## A roll
 
+- `hits` says when a die lands, for sound and vibration. See [0011](0011-sound-and-feel.md).
 - Give `useThrow` a `roll` that changes only when a roll happened, also a saved one, in the same render as the new dice.
 - Always show five dice, also blank ones before the first roll. A die that appears during a throw lies still.
 - The session refuses actions during a throw. The dice do not check that again.

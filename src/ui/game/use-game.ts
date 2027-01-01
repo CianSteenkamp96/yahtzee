@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Held } from '../../game/index.ts';
 import { isYahtzee } from '../../game/index.ts';
+import { onShake } from '../../platform/shaking.ts';
 import type { Session, Step, View } from '../../session/index.ts';
+import type { Hit } from '../dice/index.ts';
 import { useThrow } from '../dice/index.ts';
 import type { RowView } from './table.ts';
 import { tableOf, whyBlocked } from './table.ts';
@@ -16,6 +18,17 @@ type Now = {
   readonly rolls: number;
   readonly selected: RowView['row'] | null;
   readonly note: string | null;
+};
+
+export type Options = {
+  oneTap: boolean;
+  onReopen: () => void;
+  /** What people hear and feel of a throw. */
+  feel: { start(hits: readonly Hit[], isByPerson: boolean): void; stop(): void };
+  /** If shaking the phone rolls. */
+  shake: boolean;
+  /** If something lies over the game. */
+  isCovered: boolean;
 };
 
 const CELEBRATION_MS = 1600;
@@ -33,7 +46,7 @@ const after = (now: Now, view: View, step: Step | null): Now =>
     : { ...now, view };
 
 /** Plays a session: what shows now, what a screen reader says, and what a tap does. */
-export function useGame(session: Session, options: { oneTap: boolean; onReopen: () => void }) {
+export function useGame(session: Session, options: Options) {
   const [now, setNow] = useState<Now>(() => ({
     view: session.view,
     step: null,
@@ -49,7 +62,17 @@ export function useGame(session: Session, options: { oneTap: boolean; onReopen: 
 
   const { view, step, selected, note } = now;
   const thrown = step?.before.turn?.held.map((held) => !held) ?? [];
-  const { moves, throwing, finish } = useThrow({ roll: now.rolls, thrown });
+  const { moves, hits, throwing, finish } = useThrow({ roll: now.rolls, thrown });
+  const { feel } = options;
+  useLayoutEffect(() => {
+    // Dice that hurry do not fly, so there is nothing to hear.
+    if (hits.length === 0 || !step || view.hurrying) return;
+    feel.start(hits, view.seats[step.seat]?.kind === 'person');
+    return feel.stop;
+  }, [hits]);
+  useLayoutEffect(() => {
+    if (view.hurrying) feel.stop();
+  }, [view.hurrying]);
   useLayoutEffect(() => {
     if (throwing && (view.hurrying || !view.rolling)) finish();
   });
@@ -77,6 +100,21 @@ export function useGame(session: Session, options: { oneTap: boolean; onReopen: 
   useEffect(() => {
     if (warning) say(warning);
   }, [warning]);
+
+  /** Does what the button does now, if that is a normal roll. */
+  const shaken = useRef(() => {});
+  useLayoutEffect(() => {
+    shaken.current = () => {
+      // People wave their phone when they roll a Yahtzee. That must not roll it away.
+      const dice = session.view.state.turn?.dice;
+      const isJoy = celebrated !== null || (dice && isYahtzee(dice));
+      if (table.button.does === 'roll' && !isJoy && !options.isCovered) {
+        session.act({ type: 'roll' });
+      }
+    };
+  });
+  // All the time, also when a shake does nothing, because only then it is known when one is over.
+  useEffect(() => (options.shake ? onShake(() => shaken.current()) : undefined), [options.shake]);
 
   const select = (row: Now['selected'], why: string | null = null) =>
     setNow((old) => ({ ...old, selected: row, note: why }));
@@ -112,6 +150,7 @@ export function useGame(session: Session, options: { oneTap: boolean; onReopen: 
     onButton() {
       switch (table.button.does) {
         case 'roll':
+        case 'useSavedRoll':
           return void session.act({ type: 'roll' });
         case 'score':
           return selected ? void session.act({ type: 'score', row: selected }) : undefined;

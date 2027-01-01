@@ -1,16 +1,21 @@
 import { useState } from 'preact/hooks';
+import { canVibrate, vibrate } from '../platform/vibration.ts';
 import { Choice, Switch } from './controls.tsx';
-import { DICE_COLOURS, DICE_MATERIALS, DiePicture } from './dice/index.ts';
+import { DICE_COLOURS, DICE_MATERIALS, DiePicture, hitsOf, planMove } from './dice/index.ts';
 import { Icon } from './icons.tsx';
 import { DiceRow, LinkLine, MenuPage, SOME_DICE } from './page.tsx';
 import type { Settings } from './settings.ts';
 import { coloursOf, skinOf } from './settings.ts';
 import './settings-page.css';
+import { SOUND_NAMES, SOUNDS, type Speaker } from './sounds/index.ts';
 import type { ThemeId } from './themes.ts';
 import { LOOK_NAMES, THEME_IDS, THEMES } from './themes.ts';
+import type { Shaking } from './use-shaking.ts';
 
 type Props = {
   settings: Settings;
+  speaker: Speaker;
+  shaking: Shaking;
   /** `false` if it cannot be kept. */
   onChange: (change: Partial<Settings>) => boolean;
   onBack: () => void;
@@ -22,8 +27,12 @@ const LOOKS = Object.entries(LOOK_NAMES)
   .map(([look, name]) => ({ name, themes: THEME_IDS.filter((id) => THEMES[id].look === look) }))
   .filter(({ themes }) => themes.length > 0);
 
+/** To hear and feel what was chosen. */
+const fiveDice = () => SOME_DICE.flatMap(() => hitsOf(planMove(Math.random, 1)));
+
 /** Everything shows at once what it does: the whole page has the theme, and real dice on top. */
-export function SettingsPage({ settings, onChange, onBack, onAbout }: Props) {
+export function SettingsPage(props: Props) {
+  const { settings, speaker, shaking, onChange, onBack, onAbout } = props;
   const [isKept, setIsKept] = useState(true);
   const change = (next: Partial<Settings>) => setIsKept(onChange(next));
   const skin = skinOf(settings);
@@ -100,6 +109,57 @@ export function SettingsPage({ settings, onChange, onBack, onAbout }: Props) {
         </div>
       </fieldset>
       <fieldset>
+        <legend>Sound of the dice</legend>
+        <div class="sounds">
+          {SOUNDS.map((sound) => (
+            <Choice
+              key={sound}
+              group="sound"
+              class="sound"
+              label={SOUND_NAMES[sound]}
+              checked={sound === settings.sound}
+              onTap={() => speaker.hear(sound, fiveDice())}
+              onChoose={() => change({ sound })}
+            >
+              {SOUND_NAMES[sound]}
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
+      {(canVibrate() || shaking.can) && (
+        <fieldset>
+          <legend>Your phone</legend>
+          {canVibrate() && (
+            <Switch
+              name="Vibrate"
+              hint="When you throw, not for bots"
+              checked={settings.vibrate}
+              onChange={(isOn) => {
+                if (isOn) vibrate(fiveDice());
+                change({ vibrate: isOn });
+              }}
+            />
+          )}
+          {shaking.can && (
+            <Switch
+              name="Shake to roll"
+              hint="Never uses a saved roll"
+              checked={settings.shake}
+              onChange={(isOn) => {
+                if (isOn) shaking.ask();
+                change({ shake: isOn });
+              }}
+            />
+          )}
+          {shaking.can === 'no' && settings.shake && (
+            <p class="settings-problem" role="alert">
+              Shaking does not work, because your phone did not allow it. Close this app, open it
+              again, and choose Allow.
+            </p>
+          )}
+        </fieldset>
+      )}
+      <fieldset>
         <legend>Scoring</legend>
         <Switch
           name="Score with one tap"
@@ -130,7 +190,7 @@ export function SettingsPage({ settings, onChange, onBack, onAbout }: Props) {
 
 /** A small game screen in the colours and with the dice of a theme. */
 const ThemePicture = ({ id }: { id: ThemeId }) => {
-  const settings = { theme: id, dice: 'theme', oneTap: false } as const;
+  const settings = { theme: id, dice: 'theme' } as const;
   return (
     <span
       class={`theme-picture theme-picture-${THEMES[id].look}`}

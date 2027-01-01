@@ -1,6 +1,7 @@
 import { DICE_COLOURS, DICE_MATERIALS } from './dice/index.ts';
 import type { Settings } from './settings.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
+import { SOUNDS } from './sounds/sets.ts';
 import { THEME_IDS } from './themes.ts';
 
 /** Not the name of the app, because that may change. See decision 0003. */
@@ -21,8 +22,11 @@ function parse(text: string | null): Fields {
   }
 }
 
+const yesOrNo = (value: unknown, otherwise: boolean) =>
+  typeof value === 'boolean' ? value : otherwise;
+
 /** Each field by itself, so one that is broken or unknown does not take the others with it. */
-function read({ theme, dice, oneTap }: Fields): Settings {
+function read({ theme, dice, oneTap, sound, vibrate, shake }: Fields): Settings {
   const { colour, material } = fieldsOf(dice);
   const known = {
     theme: THEME_IDS.find((id) => id === theme),
@@ -35,7 +39,10 @@ function read({ theme, dice, oneTap }: Fields): Settings {
       known.colour && known.material
         ? { colour: known.colour, material: known.material }
         : DEFAULT_SETTINGS.dice,
-    oneTap: typeof oneTap === 'boolean' ? oneTap : DEFAULT_SETTINGS.oneTap,
+    oneTap: yesOrNo(oneTap, DEFAULT_SETTINGS.oneTap),
+    sound: SOUNDS.find((name) => name === sound) ?? DEFAULT_SETTINGS.sound,
+    vibrate: yesOrNo(vibrate, DEFAULT_SETTINGS.vibrate),
+    shake: yesOrNo(shake, DEFAULT_SETTINGS.shake),
   };
 }
 

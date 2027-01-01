@@ -6,7 +6,11 @@ type Named = { name: string; hint?: string | undefined };
 
 /** A line with a switch. What it does stands below its name. */
 export const Switch = (
-  props: Named & { checked: boolean; onChange: (checked: boolean) => void },
+  props: Named & {
+    checked: boolean;
+    /** Straight from the tap or key, because a browser allows some things only then. */
+    onChange: (checked: boolean) => void;
+  },
 ) => (
   <label class="line">
     <span>
@@ -16,7 +20,7 @@ export const Switch = (
       <input
         type="checkbox"
         checked={props.checked}
-        onChange={(event) => props.onChange(event.currentTarget.checked)}
+        onClick={(event) => props.onChange(event.currentTarget.checked)}
       />
       <span />
     </span>
@@ -48,13 +52,14 @@ export const Pick = <T extends string>({ label, value, options, onChange }: Pick
   </span>
 );
 
-/** One of several pictures. */
+/** One of several pictures or words. `onTap` also comes when it was already chosen. */
 export const Choice = (props: {
   group: string;
   label: string;
   class: string;
   checked: boolean;
   onChoose: () => void;
+  onTap?: () => void;
   children: ComponentChildren;
 }) => (
   <label class={`choice ${props.class}`}>
@@ -63,6 +68,7 @@ export const Choice = (props: {
       name={props.group}
       aria-label={props.label}
       checked={props.checked}
+      onClick={props.onTap}
       onChange={props.onChoose}
     />
     {props.children}

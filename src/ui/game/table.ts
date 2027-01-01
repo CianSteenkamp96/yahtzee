@@ -46,7 +46,7 @@ export type RowView = {
 export type Button = {
   readonly label: string;
   /** `null` when it cannot be used now. */
-  readonly does: 'roll' | 'score' | 'hurry' | 'tryAgain' | 'goOnHere' | null;
+  readonly does: 'roll' | 'useSavedRoll' | 'score' | 'hurry' | 'tryAgain' | 'goOnHere' | null;
   /** If it asks for something else first, and should not look like a button. */
   readonly passive: boolean;
 };
@@ -210,7 +210,9 @@ function buttonOf(view: View, rows: readonly RowView[]): Button {
   if (worth) return button(`Score ${pointsOf(withExtra(worth))}`, canAct ? 'score' : null);
   const next = nextRoll(state);
   if (!next) return button('Choose a row', null, true);
-  return button(next === 'saved' ? 'Use saved roll' : 'Roll', canAct ? 'roll' : null);
+  return next === 'saved'
+    ? button('Use saved roll', canAct ? 'useSavedRoll' : null)
+    : button('Roll', canAct ? 'roll' : null);
 }
 
 const withExtra = ({ points, extraYahtzee }: Choice) => ({

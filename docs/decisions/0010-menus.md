@@ -31,7 +31,7 @@
 
 ## Settings
 
-They are in `localStorage`, under `settings`: `version`, `theme`, `dice` (`theme`, or a colour and a material) and `oneTap`.
+They are in `localStorage`, under `settings`: `version`, `theme`, `dice` (`theme`, or a colour and a material), `oneTap`, `sound`, `vibrate` and `shake`.
 
 - **Not in IndexedDB like the games,** because the first thing on the screen needs the theme, and `localStorage` answers at once. A change in the last seconds before
   the app is killed can be lost ([0007](0007-session.md)). For a colour that is fine.

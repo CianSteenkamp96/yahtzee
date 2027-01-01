@@ -28,8 +28,8 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
   - Colours: ivory, white, black, red, orange, yellow, green, blue, purple, pink.
   - Materials: matte, shiny, wooden, marble, carbon, glass.
 - **Dice sounds:** wooden table, felt, leather cup, glass, arcade, or none. Real recordings. You hear one when you choose it.
-- **Vibration** on a throw, on by default. **Shake to roll**, off by default. Each has its own switch, which shows only where the
-  device can do it.
+- **Vibration** on a throw of a person, not of a bot, on by default. **Shake to roll**, off by default. It never uses a saved roll.
+  Each has its own switch, which shows only where the device can do it.
 - **How to play:** a short guide in the app.
 - **Statistics**, always counted and kept on the device. On a shared phone only for "you".
   - Games: played, won and lost against people, bots and both, the current and longest winning and losing streak, longest
