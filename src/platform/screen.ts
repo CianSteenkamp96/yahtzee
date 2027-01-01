@@ -1,4 +1,5 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { androidScreen } from './android-screen.ts';
 
 /** Keeps the screen on while something happens, and a while after. */
 
@@ -31,10 +32,8 @@ export function whileBusy(stayOn: (on: boolean) => void): Screen {
   };
 }
 
-/** In `ScreenPlugin.java`. A WebView has no certain way of its own. */
-const androidScreen = registerPlugin<{ stayOn(options: { on: boolean }): Promise<void> }>('Screen');
-
 export function screenOnThisDevice(): Screen {
+  // A WebView has no certain way of its own.
   if (Capacitor.isNativePlatform()) return whileBusy((on) => void androidScreen.stayOn({ on }));
   let lock: Promise<WakeLockSentinel | null> = Promise.resolve(null);
   return whileBusy((on) => {

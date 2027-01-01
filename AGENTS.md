@@ -54,7 +54,7 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
 | `android/` | The Capacitor Android project, with the parts in Java. | |
 | `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
-| `scripts/` | Building, signing and putting a release online. Making the table for the hard bot, and the sounds of the dice. | |
+| `scripts/` | Building, signing and putting a release online. Making the table for the hard bot, and the sounds of the dice. `android/` has the containers for the Android app. | |
 | `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser, `android/` an Android phone. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.

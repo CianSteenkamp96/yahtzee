@@ -1,9 +1,7 @@
-import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { androidScreen } from './android-screen.ts';
 
 /** The bars of Android with the time and the buttons. The page is behind them. */
-
-/** In `ScreenPlugin.java`. */
-const screen = registerPlugin<{ paint(options: { colour: string }): Promise<void> }>('Screen');
 
 /** If a colour such as `#f43f18` is a dark one. */
 export function isDark(colour: string): boolean {
@@ -20,5 +18,5 @@ export function isDark(colour: string): boolean {
 export function matchBars({ ink, behind }: { ink: string; behind: string }): void {
   if (!Capacitor.isNativePlatform()) return;
   void SystemBars.setStyle({ style: isDark(ink) ? SystemBarsStyle.Light : SystemBarsStyle.Dark });
-  void screen.paint({ colour: behind });
+  void androidScreen.paint({ colour: behind });
 }

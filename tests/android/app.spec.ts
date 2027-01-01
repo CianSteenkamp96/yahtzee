@@ -13,6 +13,12 @@ test.beforeEach(async () => {
   id = phone.install(APK);
 });
 
+// biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a test wants from this.
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus) return;
+  await info.attach('screen', { body: phone.picture(), contentType: 'image/png' });
+});
+
 /** The page with dice that the test knows. A page of the app itself cannot do that. */
 async function known(page: Page) {
   await knownDice(page);

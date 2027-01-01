@@ -34,9 +34,17 @@ export async function isOn() {
       },
     )
     .toBe('1');
-  // It has no battery to save, and a screen that is off draws nothing.
+  // It has no battery to save, and a screen that is off draws nothing. On a slow computer Android says that
+  // its own apps do not answer, and that would catch the back button.
   shell('svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+  shell('settings put global hide_error_dialogs 1');
 }
+
+/** What is on the whole screen, as a PNG. */
+export const picture = () =>
+  execFileSync('docker', ['exec', CONTAINER, 'adb', 'exec-out', 'screencap', '-p'], {
+    maxBuffer: 2 ** 26,
+  });
 
 const pidOf = (id: string) => shell(`pidof ${id} || true`);
 
