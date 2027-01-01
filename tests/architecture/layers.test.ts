@@ -26,11 +26,13 @@ const importsOf = (text: string) =>
     (match) => match[1] ?? '',
   );
 
-/** The rules have one way in. Tests may also use their made-up cards and dice. */
-const isOpen = (target: string, isTest: boolean) =>
-  target.split('/')[0] !== 'game' ||
-  target === 'game/index.ts' ||
-  (isTest && target === 'game/testing.ts');
+/** These have one way in. Tests may also use their made-up cards, dice and games. */
+const ONE_WAY_IN = ['game', 'bots'];
+const isOpen = (target: string, isTest: boolean) => {
+  const folder = target.split('/')[0] ?? '';
+  const open = [`${folder}/index.ts`, ...(isTest ? [`${folder}/testing.ts`] : [])];
+  return !ONE_WAY_IN.includes(folder) || open.includes(target);
+};
 
 /** What in a file breaks the table. */
 function problems(file: string, text: string): string[] {
@@ -52,9 +54,10 @@ function problems(file: string, text: string): string[] {
   });
   // A bot never gets hold of a roll, not even to try one out. `*` would hide it.
   const usesRolls = /\*|\b(?:play|fairDie|RollDie)\b/;
-  const fromGame = text.match(/^\s*import[^;]*from '[^']*game\/index\.ts'/gm) ?? [];
-  if (folder === 'bots' && !isTest && fromGame.some((line) => usesRolls.test(line))) {
-    wrong.push('can roll');
+  const fromGame = text.match(/^\s*(?:import|export)[^;]*from '[^']*game\/index\.ts'/gm) ?? [];
+  const importsLater = /\bimport\(\s*['"][^'"]*game\/index\.ts/.test(text);
+  if (folder === 'bots' && !isTest) {
+    if (importsLater || fromGame.some((line) => usesRolls.test(line))) wrong.push('can roll');
   }
   const impure = /\bMath\.random\b|\bcrypto\.|\bDate\.now\b|\bnew Date\(\)|\bperformance\.now\b/;
   if (PURE.includes(folder) && !isTest && impure.test(text)) wrong.push('rolls or tells the time');
@@ -79,13 +82,16 @@ describe('layers', () => {
     );
   });
 
-  test('going around the one way into the rules is noticed', () => {
+  test('going around the one way into the rules or the bots is noticed', () => {
     const text =
       "import '../game/index.ts'; import '../game/card.ts'; import '../game/testing.ts';";
     expect(problems('bots/a.ts', text)).toEqual(['../game/card.ts', '../game/testing.ts']);
     expect(problems('bots/a.test.ts', text)).toEqual(['../game/card.ts']);
     expect(problems('bots/a.ts', "import '../game';")).toEqual(['../game']);
     expect(problems('game/a.ts', "import './card.ts';")).toEqual([]);
+    expect(
+      problems('session/a.ts', "import '../bots/hard.ts'; import '../bots/index.ts';"),
+    ).toEqual(['../bots/hard.ts']);
     expect(problems('game/a.ts', "import './testing.ts';")).toEqual(['./testing.ts']);
   });
 
@@ -96,6 +102,11 @@ describe('layers', () => {
       expect(problems('bots/a.test.ts', importing(name))).toEqual([]);
     }
     expect(problems('bots/a.ts', "import * as rules from '../game/index.ts';")).toEqual([
+      'can roll',
+    ]);
+    expect(problems('bots/a.ts', "export { play } from '../game/index.ts';")).toEqual(['can roll']);
+    expect(problems('bots/a.ts', "export * from '../game/index.ts';")).toEqual(['can roll']);
+    expect(problems('bots/a.ts', "const a = await import('../game/index.ts');")).toEqual([
       'can roll',
     ]);
     expect(problems('bots/a.ts', importing('choices'))).toEqual([]);

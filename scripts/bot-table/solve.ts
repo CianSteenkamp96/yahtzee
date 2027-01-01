@@ -2,7 +2,13 @@ import { availableParallelism } from 'node:os';
 import { Worker, workerData } from 'node:worker_threads';
 import { FULL_SETS, fillAverages, findHolds, newHolds } from '../../src/bots/dice-sets.ts';
 import type { Outlook, Position } from '../../src/bots/look-ahead.ts';
-import { afterStops, bestStops, isWorthRolling, stopsOf } from '../../src/bots/look-ahead.ts';
+import {
+  bestStops,
+  isWorthRolling,
+  restAfter,
+  resultsOf,
+  stopsOf,
+} from '../../src/bots/look-ahead.ts';
 import { UPPER_HALVES } from '../../src/bots/table-shape.ts';
 import type { Scorecard } from '../../src/game/index.ts';
 import { REGULAR_ROLLS, ROWS, UPPER_BONUS_FROM, UPPER_ROWS } from '../../src/game/index.ts';
@@ -20,19 +26,27 @@ const UPPER_BITS = 2 ** UPPER_ROWS.length - 1;
 const YAHTZEE_BIT = 1 << ROWS.indexOf('yahtzee');
 
 export type Values = Float64Array;
-const placeOf = ({ filled, yahtzee50, upper }: Position) =>
-  ((filled + (yahtzee50 ? CARDS : 0)) * UPPERS + upper) * SAVED;
+const placeOf = ({ filled, extraCounts, upper }: Position) =>
+  ((filled + (extraCounts ? CARDS : 0)) * UPPERS + upper) * SAVED;
 /** What the rest of the game is worth in this position with this many saved rolls. */
 export const worthIn = (values: Values, position: Position, saved: number): number =>
   values[placeOf(position) + saved] as number;
 
-const bitsIn = (number: number) => number.toString(2).replaceAll('0', '').length;
+/** How many rows are filled. */
+export const bitsIn = (number: number) => number.toString(2).replaceAll('0', '').length;
 
-/** A card like this one. The points in its rows do not matter, except 50 for a Yahtzee. */
-function cardFor(filled: number, yahtzee50: boolean): Scorecard {
-  const points = (i: number) => (1 << i === YAHTZEE_BIT && yahtzee50 ? 50 : 0);
-  const rows = ROWS.map((row, i) => [row, filled & (1 << i) ? points(i) : null]);
-  return { rows: Object.fromEntries(rows), extraYahtzees: 0 };
+/** A card in this position. How its points are divided over the rows does not matter. */
+function cardFor({ filled, extraCounts, upper }: Position): Scorecard {
+  const firstUpper = UPPER_ROWS.findIndex((_, i) => filled & (1 << i));
+  const points = ROWS.map((_, i) => {
+    if (!(filled & (1 << i))) return null;
+    if (i === firstUpper) return upper;
+    return 1 << i === YAHTZEE_BIT && extraCounts ? 50 : 0;
+  });
+  return {
+    rows: Object.fromEntries(ROWS.map((row, i) => [row, points[i]])),
+    extraYahtzees: 0,
+  } as Scorecard;
 }
 
 /**
@@ -42,7 +56,7 @@ function cardFor(filled: number, yahtzee50: boolean): Scorecard {
 function solveCard(
   values: Values,
   filled: number,
-  yahtzee50: boolean,
+  extraCounts: boolean,
   withSavedRolls: boolean,
   outlook?: Outlook,
 ): void {
@@ -50,7 +64,7 @@ function solveCard(
   const mostSaved = withSavedRolls ? (REGULAR_ROLLS - 1) * bitsIn(filled) : 0;
   const mostAfter = withSavedRolls ? mostSaved + REGULAR_ROLLS - 1 : 0;
   const real: Outlook = (after) => values.subarray(placeOf(after), placeOf(after) + SAVED);
-  const stops = stopsOf(cardFor(filled, yahtzee50));
+  const stops = stopsOf(cardFor({ filled, extraCounts, upper: 0 }));
   const stop = new Int32Array(FULL_SETS);
   const holds = newHolds();
   const realAverages = new Float64Array(holds.averages.length);
@@ -84,16 +98,17 @@ function solveCard(
 
   for (const half of UPPER_HALVES) {
     if (half.filled !== (filled & UPPER_BITS)) continue;
-    const position = { filled, yahtzee50, upper: half.upper };
-    const after = afterStops(stops, position, outlook ?? real, mostAfter);
-    const reallyAfter = outlook ? afterStops(stops, position, real, mostAfter) : after;
+    const position = { filled, extraCounts, upper: half.upper };
+    const card = cardFor(position);
+    const results = resultsOf(stops, card);
+    const rest = restAfter(results, outlook ?? real, mostAfter);
+    const realRest = outlook ? restAfter(results, real, mostAfter) : rest;
     stopping.forEach((value, saved) => {
-      bestStops(stops, after, saved, value.chosenBy, stop);
+      bestStops(stops, results, rest, saved, value.chosenBy, stop);
       if (!outlook) return;
       for (let set = 0; set < FULL_SETS; set++) {
-        const i = stop[set] as number;
-        const { bonus, rest } = reallyAfter[stops.result[i] as number] as (typeof after)[number];
-        value.real[set] = (stops.points[i] as number) + bonus + (rest[saved] as number);
+        const at = stop[set] as number;
+        value.real[set] = (results[at]?.points as number) + (realRest[at]?.[saved] as number);
       }
     });
     const place = placeOf(position);
@@ -138,7 +153,10 @@ type Job = {
 const ALL_CARDS = Array.from({ length: CARDS }, (_, filled) => filled)
   .filter((filled) => filled < CARDS - 1)
   .flatMap((filled) =>
-    (filled & YAHTZEE_BIT ? [false, true] : [false]).map((yahtzee50) => ({ filled, yahtzee50 })),
+    (filled & YAHTZEE_BIT ? [false, true] : [false]).map((extraCounts) => ({
+      filled,
+      extraCounts,
+    })),
   );
 
 /** Solves a whole game. With an outlook: what a player gets who decides by it. */
@@ -168,7 +186,7 @@ async function work({ values, next, withSavedRolls, outlook, rows }: Job) {
   for (;;) {
     const card = cards[Atomics.add(counter, 0, 1)];
     if (!card) return;
-    solveCard(new Float64Array(values), card.filled, card.yahtzee50, withSavedRolls, given);
+    solveCard(new Float64Array(values), card.filled, card.extraCounts, withSavedRolls, given);
   }
 }
 

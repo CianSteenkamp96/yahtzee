@@ -35,24 +35,24 @@ export const UPPER_HALVES = upTo(UPPER_BITS + 1).flatMap((filled) =>
   upperTotals(filled).map((upper) => ({ filled, upper })),
 );
 /** Every lower half that exists, as far as it matters for later points. */
-export const LOWER_HALVES = [false, true].flatMap((yahtzee50) =>
+export const LOWER_HALVES = [false, true].flatMap((extraCounts) =>
   upTo(2 ** LOWER_ROWS)
     .map((bits) => bits << UPPER_ROWS.length)
-    .filter((filled) => !yahtzee50 || filled & YAHTZEE_BIT)
-    .map((filled) => ({ filled, yahtzee50 })),
+    .filter((filled) => !extraCounts || filled & YAHTZEE_BIT)
+    .map((filled) => ({ filled, extraCounts })),
 );
 
 const upperKey = (filled: number, upper: number) => filled * (UPPER_BONUS_FROM + 1) + upper;
-const lowerKey = (filled: number, yahtzee50: boolean) => filled * 2 + Number(yahtzee50);
+const lowerKey = (filled: number, extraCounts: boolean) => filled * 2 + Number(extraCounts);
 const UPPER_PLACES = new Map(
   UPPER_HALVES.map(({ filled, upper }, place) => [upperKey(filled, upper), place]),
 );
 const LOWER_PLACES = new Map(
-  LOWER_HALVES.map(({ filled, yahtzee50 }, place) => [lowerKey(filled, yahtzee50), place]),
+  LOWER_HALVES.map(({ filled, extraCounts }, place) => [lowerKey(filled, extraCounts), place]),
 );
 
-export const placesOf = ({ filled, yahtzee50, upper }: Position) => ({
-  lower: LOWER_PLACES.get(lowerKey(filled & ~UPPER_BITS, yahtzee50)) as number,
+export const placesOf = ({ filled, extraCounts, upper }: Position) => ({
+  lower: LOWER_PLACES.get(lowerKey(filled & ~UPPER_BITS, extraCounts)) as number,
   upper: UPPER_PLACES.get(upperKey(filled & UPPER_BITS, upper)) as number,
 });
 

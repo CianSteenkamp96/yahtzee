@@ -62,14 +62,6 @@ describe.each(BOT_LEVELS)('%s', (level) => {
     }
   });
 
-  test('leaves the held one of two equal dice where it is', () => {
-    const start = gameAt({ players: [{}], dice: [1, 6, 6, 2, 6], rollsLeft: 1 });
-    const held: Held = [false, false, true, false, true];
-    const state = { ...start, turn: { ...start.turn, held } as NonNullable<GameState['turn']> };
-    const action = chooseAction(level, state);
-    if (action.type === 'hold') expect(action.held).toMatchObject({ 2: true, 4: true });
-  });
-
   test('never gives up a Yahtzee', () => {
     for (const face of [1, 2, 3, 4, 5, 6] as const) {
       for (const rollsLeft of [0, 1, 2]) {

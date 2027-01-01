@@ -2,7 +2,7 @@
  * Makes the table that the hard bot plans with: node scripts/bot-table.ts
  *
  * Run it after every change to the rules or to a file that the table depends on, also to a comment.
- * `npm test` says when. It takes about a minute. Then `git diff src/bots/table.ts` shows if the numbers
+ * `npm test` says when. It takes one to two minutes. Then `git diff src/bots/table.ts` shows if the numbers
  * changed or only the fingerprint. If they did, run `node scripts/bot-scores.ts` and update decision 0006.
  */
 import { writeFileSync } from 'node:fs';

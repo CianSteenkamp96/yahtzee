@@ -6,35 +6,71 @@ import { chooseAction } from './index.ts';
 
 /** Playing and checking bots in tests. */
 
-/** Lets a bot finish the turn that is going on. Returns what it did and the game after it. */
+/**
+ * Lets a bot finish the turn that is going on. Gives what it did, every roll it made, the regular rolls
+ * it did not use, and the game after the turn.
+ */
 export function finishTurn(level: BotLevel, state: GameState, rollDie: RollDie) {
   const actions: Action[] = [];
+  const rolled: Dice[] = [];
   let now = state;
-  while (now.turn && now.turn.seat === state.turn?.seat && actions.at(-1)?.type !== 'score') {
+  let rollsLeft = 0;
+  while (actions.at(-1)?.type !== 'score') {
     const action = chooseAction(level, now);
     const result = play(now, action, rollDie);
     if (!result.ok) throw new Error(`${level} wanted ${JSON.stringify(action)}: ${result.reason}`);
     actions.push(action);
+    if (action.type === 'score') rollsLeft = now.turn?.rollsLeft ?? 0;
     now = result.state;
+    if (action.type === 'roll' && now.turn?.dice) rolled.push(now.turn.dice);
     if (actions.length > 100) throw new Error(`${level} does not stop`);
   }
-  return { actions, state: now };
+  return { actions, rolled, rollsLeft, state: now };
 }
 
-/** The average result of a bot that plays alone. */
-export function averageOf(
+/** The results of a bot that plays alone. */
+export function pointsOf(
   level: BotLevel,
   options: { games: number; withSavedRolls: boolean },
-): number {
+): readonly number[] {
   const rollDie = seededDie(options.games);
-  let points = 0;
-  for (let game = 0; game < options.games; game++) {
+  return Array.from({ length: options.games }, () => {
     let state = startGame({ players: 1, withSavedRolls: options.withSavedRolls });
     while (state.turn) state = finishTurn(level, state, rollDie).state;
-    points += totals((state.players[0] as Player).card).total;
-  }
-  return points / options.games;
+    return totals((state.players[0] as Player).card).total;
+  });
 }
+
+/** Every turn of these games, as someone who watches would see it. */
+export function turnsOf(level: BotLevel, options: { games: number; withSavedRolls: boolean }) {
+  const rollDie = seededDie(options.games);
+  return Array.from({ length: options.games }, () => {
+    const turns = [];
+    let state = startGame({ players: 1, withSavedRolls: options.withSavedRolls });
+    while (state.turn) {
+      const { card } = state.players[0] as Player;
+      const { actions, rolled, rollsLeft, state: end } = finishTurn(level, state, rollDie);
+      const action = actions.at(-1) as Extract<Action, { type: 'score' }>;
+      const inThatRow = rolled
+        .flatMap((dice) => choices(card, dice))
+        .filter(({ row }) => row === action.row)
+        .map(({ points }) => points);
+      turns.push({
+        row: action.row,
+        points: totals((end.players[0] as Player).card).total - totals(card).total,
+        /** The most that this row was worth during the turn. */
+        mostSeen: Math.max(...inThatRow),
+        rolled,
+        rollsLeft,
+      });
+      state = end;
+    }
+    return turns;
+  }).flat();
+}
+
+export const average = (numbers: readonly number[]) =>
+  numbers.reduce((total, number) => total + number, 0) / numbers.length;
 
 const FACES = ['1', '2', '3', '4', '5', '6'];
 const sorted = (dice: string) => [...dice].sort().join('');

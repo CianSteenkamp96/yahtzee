@@ -9,7 +9,7 @@ import {
 } from '../../src/bots/table-shape.ts';
 import { ROWS } from '../../src/game/index.ts';
 import type { Values } from './solve.ts';
-import { worthIn } from './solve.ts';
+import { bitsIn, worthIn } from './solve.ts';
 
 /**
  * Finds the numbers in the table: products that together come as close as possible to all values. It
@@ -47,11 +47,11 @@ export function squeeze(withoutSaved: Values, withSaved: Values): Table {
     LOWER_HALVES.forEach((lower, i) => {
       UPPER_HALVES.forEach((upper, j) => {
         const filled = lower.filled | upper.filled;
-        const rows = filled.toString(2).replaceAll('0', '').length;
+        const rows = bitsIn(filled);
         // The bots never ask for an empty or a full card, or for more saved rolls than a game gives.
         if (rows === 0 || rows === ROWS.length || (saved && sampleBefore >= 2 * rows)) return;
         const place = (column * LOWER_HALVES.length + i) * uppers + j;
-        const position = { filled, yahtzee50: lower.yahtzee50, upper: upper.upper };
+        const position = { filled, extraCounts: lower.extraCounts, upper: upper.upper };
         wanted[place] = worthIn(
           saved === undefined ? withoutSaved : withSaved,
           position,
