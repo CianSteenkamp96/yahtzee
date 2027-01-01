@@ -1,0 +1,10 @@
+# Decisions
+
+Lasting choices and why we made them. One file each, short, with the next number.
+
+| | |
+|---|---|
+| [0001](0001-foundation.md) | One web codebase, an Android shell and Cloudflare |
+| [0002](0002-dice.md) | Where rolls come from |
+| [0003](0003-name-and-sharing.md) | The name, and who it is for |
+| [0004](0004-looks.md) | Two looks, and themes as data |

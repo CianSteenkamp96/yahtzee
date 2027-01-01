@@ -1,0 +1,73 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { describe, expect, test } from 'vitest';
+
+/** Which folders in src/ each folder may import. The same table as in AGENTS.md. */
+const MAY_IMPORT: Record<string, string[]> = {
+  game: [],
+  bots: ['game'],
+  protocol: ['game', 'bots'],
+  session: ['game', 'bots', 'protocol'],
+  server: ['game', 'bots', 'protocol'],
+  platform: [],
+  stats: ['game', 'bots'],
+  ui: ['game', 'bots', 'protocol', 'session', 'platform', 'stats'],
+};
+/** Only the rules and plain calculations. They use no packages, and nothing that rolls or tells the time. */
+const PURE = ['game', 'bots', 'protocol', 'stats'];
+const SRC = resolve('src');
+
+const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((file) =>
+  /\.tsx?$/.test(file),
+);
+const textOf = (file: string) => readFileSync(join(SRC, file), 'utf8');
+const importsOf = (text: string) =>
+  [...text.matchAll(/(?:\bfrom\s+|\bimport\s+|\bimport\(\s*)['"]([^'"]+)['"]/g)].map(
+    (match) => match[1] ?? '',
+  );
+
+/** What in a file breaks the table. */
+function problems(file: string, text: string): string[] {
+  const folder = file.split('/')[0] ?? '';
+  const isTest = file.includes('.test.');
+  const wrong = importsOf(text).filter((path) => {
+    if (path.startsWith('.')) {
+      const target = relative(SRC, resolve(SRC, file, '..', path)).split('/')[0] ?? '';
+      return target !== folder && !(MAY_IMPORT[folder] ?? []).includes(target);
+    }
+    if (path.startsWith('@capacitor')) return folder !== 'platform';
+    if (path.startsWith('cloudflare:')) return folder !== 'server';
+    if (isTest) return false;
+    if (path.startsWith('preact')) return folder !== 'ui';
+    return PURE.includes(folder);
+  });
+  const impure = /\bMath\.random\b|\bcrypto\.|\bDate\.now\b|\bnew Date\(\)|\bperformance\.now\b/;
+  if (PURE.includes(folder) && !isTest && impure.test(text)) wrong.push('rolls or tells the time');
+  return wrong;
+}
+
+describe('layers', () => {
+  test('every folder in src/ is in the table', () => {
+    const folders = new Set(files.map((file) => file.split('/')[0] ?? ''));
+    expect([...folders].filter((folder) => !(folder in MAY_IMPORT))).toEqual([]);
+  });
+
+  test.each(files)('%s uses only what it may', (file) => {
+    expect(problems(file, textOf(file))).toEqual([]);
+  });
+
+  test('a wrong import is noticed', () => {
+    const text = "import '../ui/b.ts'; import { c } from './c.ts'; import x from 'left-pad';";
+    expect(problems('game/a.ts', text)).toEqual(['../ui/b.ts', 'left-pad']);
+    expect(problems('ui/a.ts', "import '@capacitor/core'; import '../server/b.ts';")).toHaveLength(
+      2,
+    );
+  });
+
+  test('rules that roll by themselves are noticed', () => {
+    expect(problems('game/a.ts', 'const die = Math.random();')).toEqual([
+      'rolls or tells the time',
+    ]);
+    expect(problems('session/a.ts', 'const now = Date.now();')).toEqual([]);
+  });
+});
