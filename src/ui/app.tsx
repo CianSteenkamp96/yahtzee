@@ -15,8 +15,10 @@ import { SettingsPage } from './settings-page.tsx';
 import type { SettingsStore } from './settings-store.ts';
 import { setupIn } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
+import type { Speaker } from './sounds/index.ts';
 import { Start } from './start.tsx';
 import { THEMES } from './themes.ts';
+import { useShaking } from './use-shaking.ts';
 
 /** What the storage gave. `session` is the last game, also when it is over. */
 type Opened = { session: Session | null; note: string | null; key: number };
@@ -33,8 +35,10 @@ const NOTES = {
   newer: 'There is a game from a newer version of this app. It stays on this device.',
 };
 
+type Props = { games: Games; store: SettingsStore; speaker: Speaker };
+
 /** Decides what is on the screen, and is the only one that opens, starts and ends games. */
-export function App({ games, store }: { games: Games; store: SettingsStore }) {
+export function App({ games, store, speaker }: Props) {
   const [pages] = useState(() => pagesOn(window));
   const [place, setPlace] = useState(pages.place);
   const [settings, setSettings] = useState(store.read);
@@ -126,6 +130,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
   useEffect(() => {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
+  useEffect(() => speaker.choose(settings.sound), [settings.sound]);
+  const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
   const colours = coloursOf(settings);
   useEffect(() => {
     document
@@ -160,6 +166,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
               key={opened.key}
               session={session}
               settings={settings}
+              speaker={speaker}
+              canShake={settings.shake && shaking.can === 'yes'}
               dialog={place.dialog}
               onDialog={pages.openDialog}
               onCloseDialog={pages.back}
@@ -175,6 +183,8 @@ export function App({ games, store }: { games: Games; store: SettingsStore }) {
         return (
           <SettingsPage
             settings={settings}
+            speaker={speaker}
+            shaking={shaking}
             onChange={(change: Partial<Settings>) => {
               setSettings({ ...settings, ...change });
               return store.keep(change);

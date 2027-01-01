@@ -18,13 +18,13 @@ export const AboutPage = ({ skin, onBack }: { skin: DiceSkin; onBack: () => void
     {credits.map(({ name, licence, text }) =>
       text ? (
         <details key={name} class="licence">
-          <summary class="line">
+          <summary class="line credit">
             <span>{name}</span> <small>{licence}</small>
           </summary>
           <pre>{text}</pre>
         </details>
       ) : (
-        <p key={name} class="line">
+        <p key={name} class="line credit">
           <span>{name}</span> <small>{licence}</small>
         </p>
       ),

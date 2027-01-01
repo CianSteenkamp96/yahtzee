@@ -1,0 +1,18 @@
+/** Throws and what they sound like, without a browser. */
+import { THROW_MS } from '../dice/throw.ts';
+import type { Knock } from './plan.ts';
+import { KNOCK_MS, RATE } from './sets.ts';
+
+/** What the speaker gets. */
+export function mix(knocks: readonly Knock[], samples: Float32Array): Float32Array {
+  const out = new Float32Array((THROW_MS * RATE) / 1000);
+  const slot = (KNOCK_MS * RATE) / 1000;
+  for (const { at, recording, speed, volume } of knocks) {
+    const start = Math.round((at * RATE) / 1000);
+    for (let index = 0; index * speed < slot - 1 && start + index < out.length; index++) {
+      const sample = samples[recording * slot + Math.floor(index * speed)] ?? 0;
+      out[start + index] = (out[start + index] ?? 0) + sample * volume;
+    }
+  }
+  return out;
+}

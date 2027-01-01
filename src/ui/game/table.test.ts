@@ -109,7 +109,7 @@ describe('the button', () => {
       'uses saved rolls after the regular ones',
       { dice: DICE, rollsLeft: 0, withSavedRolls: true, players: [player({}, 0, 1)] },
       {},
-      { label: 'Use saved roll', does: 'roll', passive: false },
+      { label: 'Use saved roll', does: 'useSavedRoll', passive: false },
     ],
     [
       'cannot roll with all dice held',

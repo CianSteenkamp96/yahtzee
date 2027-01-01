@@ -163,7 +163,7 @@ test('settings show at once what they do, in a game too, and are kept', async ({
   const follow = page.getByRole('checkbox', { name: 'Follow the theme' });
   await expect(follow).toBeChecked();
   await expect(page.getByText('Green and matte, as in Night')).toBeVisible();
-  await page.getByRole('radio', { name: 'Glass' }).check();
+  await page.getByRole('group', { name: 'Dice', exact: true }).getByLabel('Glass').check();
   await expect(follow).not.toBeChecked();
   await page.getByRole('radio', { name: 'Blue' }).check();
   await page.getByRole('radio', { name: 'Citrus, Studio' }).check();

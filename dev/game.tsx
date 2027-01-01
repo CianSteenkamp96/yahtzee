@@ -21,6 +21,7 @@ import { App } from '../src/ui/app.tsx';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
 import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
+import { speakerOnThisDevice } from '../src/ui/sounds/index.ts';
 import { THEMES, type ThemeId } from '../src/ui/themes.ts';
 
 const FIVES: Dice = [5, 5, 5, 5, 5];
@@ -229,7 +230,12 @@ if (found && wanted.has('name')) {
   });
 }
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
-const settings = { ...DEFAULT_SETTINGS, theme, oneTap: wanted.has('oneTap') };
+const settings = {
+  ...DEFAULT_SETTINGS,
+  theme,
+  oneTap: wanted.has('oneTap'),
+  shake: wanted.has('shake'),
+};
 const page = wanted.get('page') ?? (opens.length > 0 ? 'start' : 'game');
 if (page !== 'start' && history.state === null) {
   history.replaceState({ page: 'start', dialog: null, depth: 0 }, '');
@@ -237,6 +243,10 @@ if (page !== 'start' && history.state === null) {
 }
 const store = { read: () => settings, keep: () => !wanted.has('full') };
 render(
-  found || wanted.size > 0 ? <App games={games} store={store} /> : <List />,
+  found || wanted.size > 0 ? (
+    <App games={games} store={store} speaker={speakerOnThisDevice()} />
+  ) : (
+    <List />
+  ),
   document.getElementById('app') as HTMLElement,
 );
