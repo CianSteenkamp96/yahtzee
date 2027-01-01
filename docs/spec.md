@@ -22,12 +22,14 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 - **Bots** roll visibly and at a pace that you can follow. A tap makes them hurry.
 - **Look and themes:** two looks. Studio has Ember, Cobalt, Citrus, Blush and Night. Lounge has Wine, Felt, Ocean and Smoke. A
   new player starts with Studio in Ember. You can change it during a game.
-- **Lounge tray:** all five dice always fit comfortably. They never touch each other or the rim, whatever the throw, from 360 px
+- **Lounge tray:** all five dice always fit comfortably. Where they lie they never touch each other or the rim, whatever the throw, from 360 px
   wide. An automatic test checks this.
 - **Dice:** they follow the theme by default. You can choose a colour and, separately, a material, which then stay with every theme.
   - Colours: ivory, white, black, red, orange, yellow, green, blue, purple, pink.
   - Materials: matte, shiny, wooden, marble, carbon, glass.
 - **Dice sounds:** wooden table, felt, leather cup, glass, arcade, or none. Real recordings. You hear one when you choose it.
+- **How long the dice roll:** short, longer or long, from 0.9 to 2.5 seconds, for the throws of people. Bots keep the short one. Dice, sound and vibration
+  last equally long.
 - **Vibration** on a throw of a person, not of a bot, on by default. **Shake to roll**, off by default. It never uses a saved roll, and never rolls
   five of a kind away.  Each has its own switch, which shows only where the device can do it.
 - **How to play:** a short guide in the app.

@@ -14,10 +14,23 @@ const GAP = 25;
 export const canVibrate = () =>
   typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** How long to vibrate, wait, vibrate and so on. It begins with 0 when the first landing is later. */
-export function pulsesOf(landings: readonly Landing[]): number[] {
+/** What is left when landings are at least `apart` from each other. The hardest stay. */
+function spread(landings: readonly Landing[], apart: number): Landing[] {
+  const kept: Landing[] = [];
+  for (const landing of [...landings].sort((a, b) => b.force - a.force)) {
+    if (kept.every(({ at }) => Math.abs(at - landing.at) >= apart)) kept.push(landing);
+  }
+  return kept;
+}
+
+/**
+ * How long to vibrate, wait, vibrate and so on. It begins with 0 when the first landing is later. With
+ * many landings, `apart` keeps them from running together. Chromium drops all after 99 numbers.
+ */
+export function pulsesOf(landings: readonly Landing[], apart = 0): number[] {
   const pulses: { from: number; to: number }[] = [];
-  const felt = landings.filter(({ force }) => force >= SOFTEST).sort((a, b) => a.at - b.at);
+  const hard = landings.filter(({ force }) => force >= SOFTEST);
+  const felt = (apart ? spread(hard, apart) : hard).sort((a, b) => a.at - b.at);
   for (const { at, force } of felt) {
     const to = at + SHORTEST + (LONGEST - SHORTEST) * force;
     const last = pulses.at(-1);
@@ -33,8 +46,8 @@ export function pulsesOf(landings: readonly Landing[]): number[] {
 }
 
 /** In silent mode a phone does not vibrate. Takes the place of what was still to come. */
-export function vibrate(landings: readonly Landing[]): void {
-  if (canVibrate() && !document.hidden) navigator.vibrate(pulsesOf(landings));
+export function vibrate(landings: readonly Landing[], apart = 0): void {
+  if (canVibrate() && !document.hidden) navigator.vibrate(pulsesOf(landings, apart));
 }
 
 export function stopVibrating(): void {

@@ -1,0 +1,363 @@
+import type { Hit, Move, Pose, Rotation } from './throw.ts';
+
+/** Where a die lies, in die sizes from the middle of the ground. The angle is in degrees. */
+export type Place = { readonly x: number; readonly y: number; readonly angle: number };
+
+/** What dice roll on. It knows no numbers, so a path cannot either. */
+export type Ground = {
+  /** For each of the five dice. */
+  readonly places: readonly Place[];
+  /** If held dice stay in their places, so that the others bounce off them. */
+  readonly keepsHeld: boolean;
+  /** How far from the middle of the ground the middle of a die may go. */
+  readonly edge:
+    | { readonly radius: number }
+    | {
+        readonly left: number;
+        readonly right: number;
+        readonly top: number;
+        readonly bottom: number;
+      };
+};
+
+/** Milliseconds between two moments that we work out. */
+const TICK = 1000 / 60;
+/** Dice bounce apart when their middles are this close, or sooner when they end up even closer. */
+const APART = 1.35;
+/** A throw in which dice come this much closer, or this far over the edge, is tried again, so often. */
+const SLACK = 0.12;
+const TRIES = 8;
+/** After a die fell flat it still rattles a moment. */
+const RATTLE = { ms: 45, height: 0.03 };
+/** Before the end of a throw the last die lies still, so that its last knock can be heard. */
+const QUIET = 105;
+/** Dice that stay close bump again and again. Within this time that sounds as one. */
+const ONE_BUMP = 90;
+/** How fast dice fly in, in die sizes a second. */
+const FLIGHT = 4.2;
+
+/** How dice come to rest in a throw that is not short. Times in milliseconds, speeds in die sizes a second. */
+type Shape = {
+  readonly fall: number;
+  readonly bounces: readonly number[];
+  readonly slowest: number;
+  readonly fastest: number;
+};
+const LONGER: Shape = { fall: 290, bounces: [350, 240], slowest: 2.3, fastest: 3.6 };
+const LONG: Shape = { fall: 320, bounces: [430, 330, 240], slowest: 1.9, fastest: 3.3 };
+/** From here on there is time for one more bounce. */
+const LONG_FROM = 2000;
+
+const FLAT: Rotation = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** First turns like `b`, then like `a`. */
+function after(a: Rotation, b: Rotation): Rotation {
+  const cell = (row: 0 | 3 | 6, column: 0 | 1 | 2) =>
+    a[row] * b[column] +
+    (a[row + 1] as number) * (b[column + 3] as number) +
+    (a[row + 2] as number) * (b[column + 6] as number);
+  return [
+    ...[cell(0, 0), cell(0, 1), cell(0, 2)],
+    ...[cell(3, 0), cell(3, 1), cell(3, 2)],
+    ...[cell(6, 0), cell(6, 1), cell(6, 2)],
+  ] as unknown as Rotation;
+}
+
+/** Around an axis of length 1 that lies on the table. */
+function tip(x: number, y: number, angle: number): Rotation {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const rest = 1 - cos;
+  return [
+    ...([rest * x * x + cos, rest * x * y, sin * y] as const),
+    ...([rest * x * y, rest * y * y + cos, -sin * x] as const),
+    ...([-sin * y, sin * x, cos] as const),
+  ];
+}
+
+const spin = (angle: number): Rotation => {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [cos, -sin, 0, sin, cos, 0, 0, 0, 1];
+};
+
+/** How much higher than flat the middle of a die is that touches the table, on an edge or a corner. */
+const lift = (turn: Rotation) =>
+  (Math.abs(turn[6]) + Math.abs(turn[7]) + Math.abs(turn[8]) - 1) / 2;
+
+/** How high a die gets when it is in the air for so long. */
+const topOf = (ms: number) => 6e-6 * ms ** 2;
+/** What falls from higher hits harder. */
+const forceOf = (height: number) => Math.min(1, Math.sqrt(height / 2));
+
+type Moment = {
+  at: number;
+  x: number;
+  y: number;
+  height: number;
+  turn: Rotation;
+  isRolling: boolean;
+};
+
+type Rolling = {
+  place: Place;
+  x: number;
+  y: number;
+  /** Where it goes, as a direction of length 1. */
+  toX: number;
+  toY: number;
+  turn: Rotation;
+  /** How far it goes in a quarter turn. Less than 1, because dice also slide. */
+  quarter: number;
+  spin: number;
+  top: number;
+  /** When it touches the table between its jumps. */
+  landings: number[];
+  first: number;
+  last: number;
+  end: number;
+  bumpedAt: number;
+  moments: Moment[];
+  bumps: Hit[];
+};
+
+/** Each side on which this is over the edge: how far, and the way back in. In a corner that is two. */
+function outside(edge: Ground['edge'], x: number, y: number) {
+  if ('radius' in edge) {
+    const far = Math.hypot(x, y);
+    return far > edge.radius ? [{ by: far - edge.radius, x: -x / far, y: -y / far }] : [];
+  }
+  return [
+    { by: edge.left - x, x: 1, y: 0 },
+    { by: x - edge.right, x: -1, y: 0 },
+    { by: edge.top - y, x: 0, y: 1 },
+    { by: y - edge.bottom, x: 0, y: -1 },
+  ].filter(({ by }) => by > 0);
+}
+
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y);
+
+/** As far apart as dice can stay when they also have to end in these places. */
+function apartOn({ places }: Ground): number {
+  const gaps = places.flatMap((one, index) =>
+    places.slice(index + 1).map((other) => distance(one, other)),
+  );
+  return Math.min(APART, ...gaps.map((gap) => gap - 0.02));
+}
+
+/**
+ * Works out a throw that is not short, from its end to its start: from dice that lie still to dice that
+ * fly in from one side. So where they end is given, and what the dice show is not even known here. On
+ * the table, dice that meet and dice that reach the edge bounce back, so none lands on another one.
+ * They may cross only while they fly in. `random` only makes throws look different.
+ */
+export function planLongThrow(
+  ground: Ground,
+  thrown: readonly boolean[],
+  ms: number,
+  random: () => number,
+): (Move | null)[] {
+  const apart = apartOn(ground);
+  let best = attempt(ground, thrown, ms, apart, random);
+  for (let tries = 1; tries < TRIES && best.clearance < apart - SLACK; tries++) {
+    const next = attempt(ground, thrown, ms, apart, random);
+    if (next.clearance > best.clearance) best = next;
+  }
+  return best.dice.map((die) => die && moveOf(die));
+}
+
+function attempt(
+  { places, keepsHeld, edge }: Ground,
+  thrown: readonly boolean[],
+  ms: number,
+  apart: number,
+  random: () => number,
+) {
+  const between = (low: number, high: number) => low + (high - low) * random();
+  const shape = ms < LONG_FROM ? LONGER : LONG;
+  const latest = ms - QUIET - RATTLE.ms;
+  const heading = (random() < 0.5 ? 0 : Math.PI) + between(-0.5, 0.5);
+
+  const dice = places.map((place, index): Rolling | null => {
+    if (!thrown[index]) return null;
+    let time = 0;
+    const jumps = [shape.fall, ...shape.bounces].map((jump) => jump * between(0.9, 1.1));
+    const landings = jumps.map((jump) => {
+      time += jump;
+      return time;
+    });
+    // Its last turn is over one edge. Of the four ways to do that, one that goes about as thrown.
+    const ways = [0, 90, 180, 270].map((quarter) => {
+      const way = ((place.angle + quarter) * Math.PI) / 180;
+      return { way, fits: Math.cos(way - heading) + between(-0.9, 0.9) };
+    });
+    const { way } = ways.reduce((a, b) => (b.fits > a.fits ? b : a));
+    return {
+      place,
+      x: place.x,
+      y: place.y,
+      toX: Math.cos(way),
+      toY: Math.sin(way),
+      turn: FLAT,
+      quarter: between(0.55, 0.75),
+      spin: between(-2, 2),
+      top: between(1.6, 1.95),
+      landings,
+      first: landings[0] as number,
+      last: time,
+      end: latest * between(0.93, 1),
+      bumpedAt: 0,
+      moments: [],
+      bumps: [],
+    };
+  });
+
+  /** How close two dice ever come. */
+  let closest = Number.POSITIVE_INFINITY;
+  let farthest = 0;
+  const isDown = (die: Rolling, at: number) => at >= die.first;
+  const moves = (die: Rolling, at: number) => isDown(die, at) && at <= die.end;
+
+  function bump(die: Rolling, at: number, force: number) {
+    if (force > 0.1 && Math.abs(die.bumpedAt - at) > ONE_BUMP) die.bumps.push({ at, force });
+    die.bumpedAt = at;
+  }
+  function turnBy(die: Rolling, x: number, y: number) {
+    const [toX, toY] = [die.toX + x, die.toY + y];
+    const size = Math.hypot(toX, toY) || 1;
+    die.toX = toX / size;
+    die.toY = toY / size;
+  }
+
+  /** Time goes backwards here, so dice that come closer are those that move away from each other. */
+  function meet(die: Rolling, other: Rolling | Place, isOther: boolean, at: number) {
+    const gap = distance(die, other);
+    closest = Math.min(closest, gap);
+    if (gap >= apart) return;
+    const [x, y] = [(die.x - other.x) / gap, (die.y - other.y) / gap];
+    const mine = die.toX * x + die.toY * y;
+    const theirs = isOther ? (other as Rolling).toX * x + (other as Rolling).toY * y : -mine;
+    const speed = mine - theirs;
+    if (speed <= 0) return;
+    turnBy(die, -speed * x, -speed * y);
+    bump(die, at, Math.min(0.5, 0.35 * speed));
+    if (isOther) {
+      turnBy(other as Rolling, speed * x, speed * y);
+      bump(other as Rolling, at, 0);
+    }
+  }
+
+  for (let tick = Math.floor(latest / TICK); tick >= 0; tick--) {
+    const at = tick * TICK;
+    for (const die of dice) if (die && at <= die.end) stepBack(die, at, shape, heading);
+    dice.forEach((die, index) => {
+      if (!die || !moves(die, at)) return;
+      for (const side of outside(edge, die.x, die.y)) {
+        const speed = die.toX * side.x + die.toY * side.y;
+        farthest = Math.max(farthest, side.by);
+        // Time goes backwards, so a die that goes inwards came from further outside.
+        if (speed <= 0) continue;
+        turnBy(die, -2 * speed * side.x, -2 * speed * side.y);
+        bump(die, at, speed / 2);
+      }
+      places.forEach((place, second) => {
+        const other = dice[second];
+        if (second === index) return;
+        if (!other) {
+          if (keepsHeld) meet(die, place, false, at);
+        } else if (!moves(other, at)) {
+          if (isDown(other, at)) meet(die, place, false, at);
+        } else if (second > index) meet(die, other, true, at);
+      });
+    });
+  }
+  return { dice, clearance: closest - farthest };
+}
+
+/** Writes down where a die is, and goes one tick back in time. */
+function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading: number) {
+  const isFalling = at < die.first;
+  const isRolling = at >= die.last;
+  let height = 0;
+  if (isFalling) {
+    height = die.top * (1 - (at / die.first) ** 2);
+    die.toX = Math.cos(heading);
+    die.toY = Math.sin(heading);
+  } else if (!isRolling) {
+    const next = die.landings.findIndex((landing) => landing > at);
+    const [from, to] = [die.landings[next - 1] as number, die.landings[next] as number];
+    const part = (at - from) / (to - from);
+    height = topOf(to - from) * 4 * part * (1 - part);
+  }
+  const { x, y, turn } = die;
+  die.moments.push({ at, x, y, height: height + lift(turn), turn, isRolling });
+
+  const left = (die.end - at) / (die.end - die.first);
+  const speed = isFalling ? FLIGHT : slowest + (fastest - slowest) * left;
+  const way = (speed * TICK) / 1000;
+  die.x -= die.toX * way;
+  die.y -= die.toY * way;
+  // The die lies at an angle, and is turned inside that.
+  const [cos, sin] = [
+    Math.cos((die.place.angle * Math.PI) / 180),
+    Math.sin((die.place.angle * Math.PI) / 180),
+  ];
+  const [axisX, axisY] = [-die.toY, die.toX];
+  const back = tip(
+    cos * axisX + sin * axisY,
+    cos * axisY - sin * axisX,
+    (-way * Math.PI) / 2 / die.quarter,
+  );
+  const spun = (die.spin * 3 * Math.max(0, left - 0.35) * TICK) / 1000;
+  die.turn = after(spin(-spun), after(back, turn));
+}
+
+function moveOf(die: Rolling): Move {
+  const { place, end } = die;
+  const ms = end + RATTLE.ms;
+  const moments = die.moments.reverse();
+  const poses = moments.map(
+    ({ at, x, y, height, turn }): Pose => ({
+      at: at / ms,
+      x: x - place.x,
+      y: y - place.y,
+      height,
+      turn,
+      easing: 'linear',
+    }),
+  );
+  const lying = { x: 0, y: 0, turn: FLAT, easing: 'linear' };
+  for (const [at, height] of [
+    [end, 0],
+    [end + RATTLE.ms / 2, RATTLE.height],
+    [ms, 0],
+  ] as const) {
+    if (at / ms > (poses.at(-1)?.at ?? 0)) poses.push({ ...lying, at: at / ms, height });
+  }
+
+  const jumps = die.landings.map((at, index) => {
+    const before = die.landings[index - 1];
+    return { at, force: forceOf(before === undefined ? die.top : topOf(at - before)) };
+  });
+  const hits = [
+    ...jumps,
+    ...tumbles(moments.filter(({ isRolling }) => isRolling)),
+    { at: end, force: 0.26 },
+    { at: ms, force: 0.1 },
+    ...die.bumps,
+  ];
+  return { ms, poses, hits: hits.sort((a, b) => a.at - b.at) };
+}
+
+/** A die that rolls goes up over an edge, and knocks each time it comes down on a side. */
+function tumbles(moments: readonly Moment[]): Hit[] {
+  let top = 0;
+  return moments.flatMap(({ at, height }, index) => {
+    top = Math.max(top, height);
+    const [before, next] = [moments[index - 1], moments[index + 1]];
+    const isLowest = before && next && height <= before.height && height < next.height;
+    if (!isLowest || top - height < 0.02) return [];
+    const force = 0.6 * Math.sqrt(top - height);
+    top = 0;
+    return [{ at, force }];
+  });
+}

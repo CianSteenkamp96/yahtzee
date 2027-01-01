@@ -2,7 +2,7 @@ import { chooseAction } from '../bots/index.ts';
 import type { Action, GameState, Refusal, RollDie } from '../game/index.ts';
 import { play } from '../game/index.ts';
 import type { Clock } from './pace.ts';
-import { botWait, HURRY, pauseAfter, TRY_AGAIN, withPatience } from './pace.ts';
+import { botWait, HURRY, pauseAfter, rollTime, TRY_AGAIN, withPatience } from './pace.ts';
 import type { SavedGame, Seat } from './saved-game.ts';
 import { withAction } from './saved-game.ts';
 import type { Change, Current, Store } from './store.ts';
@@ -23,6 +23,8 @@ export type View = {
   readonly state: GameState;
   /** From asking for a roll until the dice lie still. */
   readonly rolling: boolean;
+  /** How long the last roll that shows rolls, in milliseconds. */
+  readonly rollMs: number;
   /** Whose score is being shown, in the pause after it. Also after the last score of the game. */
   readonly scoredBy: number | null;
   /** If a person on this device can do something now. */
@@ -47,8 +49,12 @@ export type Session = {
   readonly view: View;
   /** Gives a function to stop listening. Bots play only while someone listens, so nobody misses it. */
   subscribe(listener: Listener): () => void;
-  /** For the person whose turn it is. `ok` means that it will be done: a roll shows when it is saved. */
-  act(action: Action): ActResult;
+  /**
+   * For the person whose turn it is. `ok` means that it will be done: a roll shows when it is saved.
+   * `rollMs` is how long the dice should roll. It only says how this device shows a roll, so it is not
+   * part of the action. Too short or too long a time becomes one that is allowed.
+   */
+  act(action: Action, how?: { readonly rollMs?: number }): ActResult;
   /** Lets the bots play on quickly until it is a person's turn. */
   hurry(): void;
   /** Tries now to save the step that could not be saved. */
@@ -86,11 +92,13 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
   let stored = saved;
   /** The roll or score that is not shown yet. */
   let unseen: Step | null = null;
+  let unseenRollMs = rollTime();
   let saving: Promise<void> | null = null;
   let problem: View['problem'] = null;
 
   let lastAction: Action['type'] | null = null;
   let lastSeat = 0;
+  let lastRollMs = rollTime();
   let lastAt = clock.now();
   /** During the pause after an action. */
   let pausing = false;
@@ -111,6 +119,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
       you,
       state,
       rolling: !closed && (unseen?.action.type === 'roll' || (pausing && lastAction === 'roll')),
+      rollMs: lastRollMs,
       scoredBy: !closed && pausing && lastAction === 'score' ? lastSeat : null,
       canAct: isFree && state.turn !== null && !botToPlay(),
       hurrying,
@@ -143,7 +152,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     telling = false;
   }
 
-  function perform(action: Action): ActResult {
+  function perform(action: Action, rollMs?: number): ActResult {
     const before = shown.state;
     const result = play(before, action, rollDie);
     if (!result.ok) return result;
@@ -155,6 +164,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
       show(step);
     } else {
       unseen = step;
+      unseenRollMs = rollTime(rollMs);
       tell();
     }
     save();
@@ -166,7 +176,8 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     unseen = null;
     lastAction = step.action.type;
     lastSeat = step.seat;
-    pausing = pauseAfter(lastAction) > 0;
+    if (lastAction === 'roll') lastRollMs = unseenRollMs;
+    pausing = pauseAfter(lastAction, lastRollMs) > 0;
     if (!botToPlay()) hurrying = false;
     goOn();
     tell(step);
@@ -179,7 +190,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
     if (closed || frozen || problem || unseen) return;
     const bot = botToPlay();
     if (pausing) {
-      later(pauseAfter(lastAction ?? 'hold'), () => {
+      later(pauseAfter(lastAction ?? 'hold', lastRollMs), () => {
         pausing = false;
         goOn();
         tell();
@@ -268,7 +279,8 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
         if (listeners.size === 0 && !pausing) goOn();
       };
     },
-    act: (action) => (view.canAct ? perform(action) : { ok: false, reason: 'not-now' }),
+    act: (action, how) =>
+      view.canAct ? perform(action, how?.rollMs) : { ok: false, reason: 'not-now' },
     hurry() {
       if (hurrying || closed || frozen || problem || !botToPlay()) return;
       hurrying = true;

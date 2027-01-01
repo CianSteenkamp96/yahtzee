@@ -152,7 +152,7 @@ function Floor(props: LookProps & { top?: ComponentChildren; children?: Componen
           </p>
         )}
         {/* Always there, because a die that appears during a throw lies still. */}
-        <div class={`studio-dice ${dice ? '' : 'studio-dice-away'}`}>
+        <div class={`studio-dice ${dice ? '' : 'studio-dice-away'}`} ref={props.diceRef}>
           {PLACES.map((place) => (
             <DieView
               key={place}

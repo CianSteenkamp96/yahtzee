@@ -1,7 +1,15 @@
-import { useState } from 'preact/hooks';
-import { canVibrate, vibrate } from '../platform/vibration.ts';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { canVibrate, stopVibrating, vibrate } from '../platform/vibration.ts';
 import { Choice, Switch } from './controls.tsx';
-import { DICE_COLOURS, DICE_MATERIALS, DiePicture, hitsOfDice } from './dice/index.ts';
+import {
+  DICE_COLOURS,
+  DICE_MATERIALS,
+  DiePicture,
+  pulseGap,
+  ROLL_LENGTHS,
+  rollMsOf,
+  throwDice,
+} from './dice/index.ts';
 import { Icon } from './icons.tsx';
 import { DiceRow, LinkLine, MenuPage, SOME_DICE } from './page.tsx';
 import type { Settings } from './settings.ts';
@@ -10,6 +18,7 @@ import './settings-page.css';
 import { SOUND_NAMES, SOUNDS, type Speaker } from './sounds/index.ts';
 import type { ThemeId } from './themes.ts';
 import { LOOK_NAMES, THEME_IDS, THEMES } from './themes.ts';
+import { useMedia } from './use-media.ts';
 import type { Shaking } from './use-shaking.ts';
 
 type Props = {
@@ -27,14 +36,39 @@ const LOOKS = Object.entries(LOOK_NAMES)
   .map(([look, name]) => ({ name, themes: THEME_IDS.filter((id) => THEMES[id].look === look) }))
   .filter(({ themes }) => themes.length > 0);
 
-/** To hear and feel what was chosen. */
-const fiveDice = () => hitsOfDice(SOME_DICE.length);
-
 /** Everything shows at once what it does: the whole page has the theme, and real dice on top. */
 export function SettingsPage(props: Props) {
   const { settings, speaker, shaking, onChange, onBack, onAbout } = props;
   const [isKept, setIsKept] = useState(true);
   const change = (next: Partial<Settings>) => setIsKept(onChange(next));
+  const lessMotion = useMedia('(prefers-reduced-motion: reduce)');
+  const stop = () => {
+    speaker.stop();
+    stopVibrating();
+  };
+  // A plain effect would stop only after the next page is drawn.
+  useLayoutEffect(() => stop, []);
+  /** Lets someone hear and feel a throw of five dice as it is in a game with this choice. */
+  function play({
+    rollLength = settings.rollLength,
+    sound = settings.sound,
+    heard = true,
+    felt = false,
+  }) {
+    stop();
+    const rollMs = rollMsOf(rollLength);
+    const { hits } = throwDice(
+      SOME_DICE.map(() => true),
+      rollMs,
+    );
+    if (heard) speaker.hear(sound, hits);
+    if (felt) vibrate(hits, pulseGap(rollMs));
+  }
+  const isSilent = settings.sound === 'none' && !(settings.vibrate && canVibrate());
+  /** Why someone does not notice a throw that they choose here. */
+  const lengthHint = lessMotion
+    ? 'Your device asks for less motion, so every throw is short.'
+    : isSilent && 'There is no sound or vibration, so you only see this in a game.';
   const skin = skinOf(settings);
   const follows = settings.dice === 'theme';
   const look = `${capital(skin.colour)} and ${skin.material}`;
@@ -118,13 +152,36 @@ export function SettingsPage(props: Props) {
               class="sound"
               label={SOUND_NAMES[sound]}
               checked={sound === settings.sound}
-              onTap={() => speaker.hear(sound, fiveDice())}
+              onTap={() => play({ sound })}
               onChoose={() => change({ sound })}
             >
               {SOUND_NAMES[sound]}
             </Choice>
           ))}
         </div>
+      </fieldset>
+      <fieldset aria-describedby={lengthHint ? 'length-hint' : undefined}>
+        <legend>How long the dice roll</legend>
+        <div class="sounds">
+          {ROLL_LENGTHS.map((rollLength) => (
+            <Choice
+              key={rollLength}
+              group="roll"
+              class="sound"
+              label={capital(rollLength)}
+              checked={rollLength === settings.rollLength}
+              onTap={() => play({ rollLength, felt: settings.vibrate })}
+              onChoose={() => change({ rollLength })}
+            >
+              {capital(rollLength)}
+            </Choice>
+          ))}
+        </div>
+        {lengthHint && (
+          <p class="settings-hint" id="length-hint">
+            {lengthHint}
+          </p>
+        )}
       </fieldset>
       {(canVibrate() || shaking.can) && (
         <fieldset>
@@ -135,7 +192,8 @@ export function SettingsPage(props: Props) {
               hint="When you throw, not for bots"
               checked={settings.vibrate}
               onChange={(isOn) => {
-                if (isOn) vibrate(fiveDice());
+                if (isOn) play({ heard: false, felt: true });
+                else stop();
                 change({ vibrate: isOn });
               }}
             />

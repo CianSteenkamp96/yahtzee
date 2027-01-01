@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Die } from '../../game/index.ts';
 import { seeded } from '../testing.ts';
-import { FACES, hitsOf, middle, planMove, putDown, REACH, THROW_MS } from './throw.ts';
+import { FACES, middle, planMove, putDown, REACH, THROW_MS } from './throw.ts';
 
 const moves = Array.from({ length: 5000 }, (_, seed) =>
   planMove(seeded(seed * 7919), seed % 2 ? 1 : -1),
@@ -10,7 +10,7 @@ const ALWAYS_LOWEST = planMove(() => 0, -1);
 const ALWAYS_HIGHEST = planMove(() => 1 - Number.EPSILON, 1);
 const all = [...moves, ALWAYS_LOWEST, ALWAYS_HIGHEST];
 
-describe('a throw', () => {
+describe('a short throw', () => {
   test('ends at the resting place, flat on the table and without any turn left', () => {
     for (const { poses } of all) {
       expect(poses.at(-1)).toMatchObject({ at: 1, x: 0, y: 0, height: 0, turn: [0, 0, 0] });
@@ -59,7 +59,7 @@ describe('a throw', () => {
 describe('the hits of a throw', () => {
   test('are the moments at which the die touches the table, each softer than the one before', () => {
     for (const move of all) {
-      const hits = hitsOf(move);
+      const hits = move.hits;
       const touches = move.poses.filter(({ height }) => height === 0);
       expect(hits.map(({ at }) => at)).toEqual(touches.map(({ at }) => at * move.ms));
       const forces = hits.map(({ force }) => force);

@@ -10,6 +10,11 @@
   margin: 14px 0 0;
   font-weight: 600;
 }
+.menu-body .settings-hint {
+  margin: 10px 0 0;
+  color: var(--soft-ink);
+  font-size: 14px;
+}
 .themes {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

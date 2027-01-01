@@ -147,7 +147,7 @@ function useSlides(roll: string, held: string): boolean {
 }
 
 /** The tray and the rail, with the same five dice on both, so that each stays the same element. */
-function Dice({ table, skin, moves, celebrating, onDie, onHurry }: LookProps) {
+function Dice({ table, skin, moves, diceRef, celebrating, onDie, onHurry }: LookProps) {
   const { roll, dice, held, sign, line } = table;
   const lies = useMemo(() => lieOf(roll), [roll]);
   const slides = useSlides(roll, held.join());
@@ -168,6 +168,7 @@ function Dice({ table, skin, moves, celebrating, onDie, onHurry }: LookProps) {
         )}
         {/* Always there, because a die that appears during a throw lies still. */}
         <div
+          ref={diceRef}
           class={`lounge-dice ${slides ? 'lounge-dice-slide' : ''} ${dice ? '' : 'lounge-dice-away'}`}
         >
           {lies.map(({ x, y, angle }, place) => (

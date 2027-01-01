@@ -4,7 +4,7 @@ Two looks show the same game. We do not want to fix every mistake twice.
 
 - **`src/ui/game/` knows everything except where things go.** `tableOf` turns the view of a session into a `Table`: which card shows, what each row
   says and is worth, the sign, the line and what the big button does. It is a pure function, so most tests need no browser.
-- **A look gets that `Table`, how the dice look and fly, whether to celebrate, and six functions** (`LookProps`). It only places and draws, and never asks the
+- **A look gets that `Table`, how the dice look and fly, whether to celebrate, and six functions** (`LookProps`). It also says where its dice roll: see `Ground` in [0008](0008-drawing-dice.md). It only places and draws, and never asks the
   rules or the session what is allowed.
 - **Nothing gives a roll away.** While the session rolls or dice still move, rows have no worth, the line is empty and a screen reader hears nothing.
   The dice are on the page all the time, also out of sight, because a die that appears during a throw does not fly.

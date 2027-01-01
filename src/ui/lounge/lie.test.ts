@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { planMove } from '../dice/throw.ts';
 import { seeded } from '../testing.ts';
 import type { Lie } from './lie.ts';
-import { lieOf, TRAY } from './lie.ts';
+import { lieOf, loungeGround, TRAY } from './lie.ts';
 import { between, corners } from './testing.ts';
 
 /** Every run has the same games, or a test could fail by chance. */
@@ -80,6 +80,16 @@ describe('where the dice lie in the tray', () => {
     expect(orders.size).toBe(24);
     expect(Math.max(...orders.values()) / LAYOUTS.length).toBeLessThan(0.1);
   });
+});
+
+test('dice that roll longer turn back before they touch the rim', () => {
+  const { places, edge } = loungeGround({ roll: 'game 1' });
+  const radius = 'radius' in edge ? edge.radius : 0;
+  // To the corner of a die, with the little that it may go too far.
+  expect(radius + Math.SQRT1_2).toBeLessThan(TRAY);
+  expect(radius).toBeGreaterThan(1.5);
+  const far = places.map(({ x, y }) => Math.hypot(x, y));
+  expect(Math.max(...far)).toBeLessThanOrEqual(radius);
 });
 
 test('a die that hits the table is inside the rim, and not on another die', () => {
