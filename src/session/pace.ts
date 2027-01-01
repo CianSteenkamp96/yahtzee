@@ -10,8 +10,8 @@ export type Clock = {
 
 /** How long the dice roll. The screen shows a throw for as long as `rolling` is true. */
 const ROLL = 900;
-/** After a score, so that a double tap does not roll for the next player. */
-const SCORED = 400;
+/** After a score, to see it land, and so that a double tap does not roll for the next player. */
+const SCORED = 700;
 /** What a bot waits before its next action, after its previous one and the pause above. */
 const BOT_WAITS = { roll: 700, hold: 500, score: 600 };
 /** What is left of every wait when bots hurry. */
