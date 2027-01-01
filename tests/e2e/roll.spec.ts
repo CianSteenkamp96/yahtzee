@@ -9,20 +9,39 @@ const LOOKS = { studio: 'ember', lounge: 'wine' } as const;
 /** In die sizes, as the looks have it. */
 const TRAY_ROOM = 1.79;
 
-for (const roll of ROLL_LENGTHS) {
-  test(`dice, sound and the wait end together: ${roll}`, async ({ page }, { project }) => {
+const THROWS = [
+  ...ROLL_LENGTHS.map((roll) => ({ roll, slow: 0, name: roll })),
+  // So long that the session is ready before the dice lie still.
+  { roll: 'longer', slow: 150, name: 'longer, on a phone that is slow to start it' },
+] as const;
+for (const { roll, slow, name } of THROWS) {
+  test(`dice, sound and the wait end together: ${name}`, async ({ page }, { project }) => {
     test.skip(project.name !== 'phone', 'The same on a laptop');
-    await page.addInitScript((chosen) => {
-      localStorage.setItem('settings', JSON.stringify({ roll: chosen }));
-      Object.assign(window, { ends: [] });
-      const { start } = AudioBufferSourceNode.prototype;
-      AudioBufferSourceNode.prototype.start = function (when = 0, ...rest) {
-        const speed = this.playbackRate.value;
-        const at = performance.now() + (when - this.context.currentTime) * 1000;
-        (window as unknown as { ends: number[] }).ends.push(at + 90 / speed);
-        return start.call(this, when, ...rest);
-      };
-    }, roll);
+    await page.addInitScript(
+      ([chosen, slow]) => {
+        localStorage.setItem('settings', JSON.stringify({ roll: chosen }));
+        Object.assign(window, { ends: [] });
+        let wasAsked = false;
+        const { random } = Math;
+        // Only the throw is made up with this, never the dice.
+        Math.random = () => {
+          const until = performance.now() + (wasAsked ? 0 : slow);
+          wasAsked = true;
+          while (performance.now() < until);
+          return random();
+        };
+        // The speaker starts earlier for sound that comes out late, as it does on a busy computer.
+        Object.defineProperty(AudioContext.prototype, 'outputLatency', { value: 0 });
+        const { start } = AudioBufferSourceNode.prototype;
+        AudioBufferSourceNode.prototype.start = function (when = 0, ...rest) {
+          const speed = this.playbackRate.value;
+          const at = performance.now() + (when - this.context.currentTime) * 1000;
+          (window as unknown as { ends: number[] }).ends.push(at + 90 / speed);
+          return start.call(this, when, ...rest);
+        };
+      },
+      [roll, slow] as const,
+    );
     await page.goto('/');
     await startWith(page, {});
     await button(page, 'Roll').waitFor();
@@ -30,21 +49,34 @@ for (const roll of ROLL_LENGTHS) {
     const times = await page.evaluate(async () => {
       const isRoll = ({ textContent }: Element) => textContent?.startsWith('Roll');
       const find = () => [...document.querySelectorAll('button')].find(isRoll);
-      const frame = () => new Promise(requestAnimationFrame);
+      /** When the page changes, not at the next frame, which can be late. */
+      const when = (isSo: () => boolean) =>
+        new Promise<number>((then) => {
+          const look = () => {
+            if (!isSo()) return;
+            changes.disconnect();
+            then(performance.now());
+          };
+          const changes = new MutationObserver(look);
+          changes.observe(document.body, { attributes: true, childList: true, subtree: true });
+          look();
+        });
+      const isMoving = () => document.querySelector('.die-moving') !== null;
+      const isFree = () => find()?.ariaDisabled === 'false';
+      const moves = when(isMoving);
       find()?.click();
-      while (!document.querySelector('.die-moving')) await frame();
-      const start = performance.now();
-      while (document.querySelector('.die-moving')) await frame();
-      const still = performance.now() - start;
-      while (find()?.ariaDisabled !== 'false') await frame();
-      const free = performance.now() - start;
+      const start = await moves;
+      const early = when(() => isMoving() && isFree()).then(() => true);
+      const still = (await when(() => !isMoving())) - start;
+      const free = (await when(isFree)) - start;
+      const isEarly = await Promise.race([early, false]);
       const { ends } = window as unknown as { ends: number[] };
-      return { still, free, silent: Math.max(...ends) - start };
+      return { still, free, isEarly, silent: Math.max(...ends) - start };
     });
     const late = 150;
     expect(times.still).toBeGreaterThan(ROLL_MS[roll] - 60);
     expect(times.still).toBeLessThan(ROLL_MS[roll] + late);
-    expect(times.free).toBeGreaterThanOrEqual(times.still);
+    expect(times.isEarly).toBe(false);
     expect(times.free).toBeLessThan(ROLL_MS[roll] + late);
     expect(times.silent).toBeGreaterThan(ROLL_MS[roll] - 250);
     expect(times.silent).toBeLessThan(ROLL_MS[roll] + 30);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { canVibrate, stopVibrating, vibrate } from '../platform/vibration.ts';
 import { Choice, Switch } from './controls.tsx';
 import {
@@ -44,7 +44,8 @@ export function SettingsPage(props: Props) {
     speaker.stop();
     stopVibrating();
   };
-  useEffect(() => stop, []);
+  // A plain effect would stop only after the next page is drawn.
+  useLayoutEffect(() => stop, []);
   /** Lets someone hear and feel a throw of five dice as it is in a game with this choice. */
   function play({ roll = settings.roll, sound = settings.sound, heard = true, felt = false }) {
     stop();

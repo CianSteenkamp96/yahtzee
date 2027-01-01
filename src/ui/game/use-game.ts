@@ -83,7 +83,7 @@ export function useGame(session: Session, options: Options) {
     if (view.hurrying) feel.stop();
   }, [view.hurrying]);
   useLayoutEffect(() => {
-    if (throwing && (view.hurrying || !view.rolling)) finish();
+    if (throwing && view.hurrying) finish();
   });
   const settled = !view.rolling && !throwing;
   const table = tableOf(view, { selected, settled, lastScore: now.lastScore, note });

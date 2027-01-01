@@ -304,9 +304,16 @@ test('a new choice and leaving the settings stop what is still playing', async (
   const second = await felt(page);
   expect(second.stops).toBe(first.knocks);
   if (project.name === 'phone') expect(second.calms).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('button', { name: /^Go on|^Play/ }).first()).toBeVisible();
-  const last = await felt(page);
+  // At the moment that the page goes, before the next one is drawn.
+  const last = await page.getByRole('button', { name: 'Back' }).evaluate(
+    (back: HTMLElement) =>
+      new Promise<Window['felt']>((then) => {
+        new MutationObserver(() => {
+          if (!back.isConnected) then(structuredClone(window.felt));
+        }).observe(document.body, { childList: true, subtree: true });
+        back.click();
+      }),
+  );
   expect(last.stops).toBe(second.knocks);
   if (project.name === 'phone') expect(last.calms).toBeGreaterThan(0);
 });

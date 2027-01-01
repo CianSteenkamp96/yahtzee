@@ -106,9 +106,11 @@ export function playersOf(seats: View['seats'], state: GameState): readonly Play
 }
 
 export function tableOf(view: View, moment: Moment): Table {
-  const { seats, state, scoredBy, canAct } = view;
+  const { seats, state, scoredBy } = view;
   const { turn } = state;
   const settled = moment.settled && !view.rolling;
+  // A slow phone starts the dice late. Then the session is ready before they lie still.
+  const canAct = view.canAct && settled;
   const players = playersOf(seats, state);
   const shown = scoredBy ?? turn?.seat ?? 0;
   const player = players[shown] as Player;
@@ -130,7 +132,7 @@ export function tableOf(view: View, moment: Moment): Table {
     savedRolls: state.withSavedRolls ? (state.players[shown]?.savedRolls ?? 0) : null,
     sign: dice ? null : signOf(view, moment.lastScore, filled + 1),
     line: lineOf(view, moment.note, settled),
-    button: buttonOf(view, rows),
+    button: buttonOf({ ...view, canAct }, rows),
   };
 }
 
