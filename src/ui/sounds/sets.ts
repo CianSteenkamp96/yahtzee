@@ -22,7 +22,7 @@ export const RATE = 24_000;
 export const LOUDNESS: Readonly<Record<SoundSet, number>> = {
   wood: 0.327,
   felt: 0.332,
-  leather: 0.204,
-  glass: 0.18,
+  leather: 0.23,
+  glass: 0.22,
   arcade: 0.09,
 };

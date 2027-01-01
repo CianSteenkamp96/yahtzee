@@ -1,7 +1,7 @@
 /** A page for developers: hear every set of dice sounds, with few and many dice, and feel the throw. */
 import { render } from 'preact';
 import { canVibrate, vibrate } from '../src/platform/vibration.ts';
-import { hitsOf, planMove } from '../src/ui/dice/index.ts';
+import { hitsOfDice } from '../src/ui/dice/index.ts';
 import { SOUND_NAMES, SOUNDS, speakerOnThisDevice } from '../src/ui/sounds/index.ts';
 import './sounds.css';
 
@@ -9,7 +9,7 @@ const speaker = speakerOnThisDevice();
 const COUNTS = [1, 3, 5];
 
 function play(sound: (typeof SOUNDS)[number], dice: number) {
-  const hits = Array.from({ length: dice }, () => hitsOf(planMove(Math.random, 1))).flat();
+  const hits = hitsOfDice(dice);
   speaker.hear(sound, hits);
   vibrate(hits);
 }

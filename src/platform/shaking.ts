@@ -17,8 +17,8 @@ export type Movement = {
 const HARD = 14;
 const SWINGS = 3;
 const WITHIN_MS = 600;
-/** Only after this much rest can there be another shake, so a long one counts once. */
-const CALM = 5;
+/** Only after this much rest can there be another shake, so a long one counts once. Walking is rest too. */
+const CALM = 10;
 const REST_MS = 400;
 /** How quickly we believe that the phone is held in another way. */
 const GRAVITY_MS = 800;

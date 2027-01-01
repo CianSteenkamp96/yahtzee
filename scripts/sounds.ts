@@ -24,17 +24,21 @@ const ROOM = 4;
 
 const samplesIn = (ms: number) => Math.round((ms * RATE) / 1000);
 
+async function fetched(url: string): Promise<Uint8Array> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${url} gives ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
+
 async function download(folder: string, name: string, source: { file: string; sha256: string }) {
   const path = join(folder, `${name}${source.file.slice(-4)}`);
-  if (!existsSync(path)) {
-    const answer = await fetch(source.file);
-    if (!answer.ok) throw new Error(`${source.file} gives ${answer.status}`);
-    writeFileSync(path, new Uint8Array(await answer.arrayBuffer()));
-  }
-  const file = readFileSync(path);
+  const isHere = existsSync(path);
+  const file = isHere ? readFileSync(path) : await fetched(source.file);
   if (createHash('sha256').update(file).digest('hex') !== source.sha256) {
-    throw new Error(`${path} is another file than the one we chose from`);
+    const from = isHere ? path : source.file;
+    throw new Error(`${from} is another file than the one we chose from`);
   }
+  if (!isHere) writeFileSync(path, file);
   return file;
 }
 

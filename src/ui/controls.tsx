@@ -69,6 +69,12 @@ export const Choice = (props: {
       aria-label={props.label}
       checked={props.checked}
       onClick={props.onTap}
+      onKeyUp={(event) => {
+        // A browser may ignore Space on the one that is on. On another one it gives a click.
+        if (event.key !== ' ' || !event.currentTarget.checked) return;
+        event.preventDefault();
+        props.onTap?.();
+      }}
       onChange={props.onChoose}
     />
     {props.children}

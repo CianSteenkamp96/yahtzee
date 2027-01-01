@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { canVibrate, vibrate } from '../platform/vibration.ts';
 import { Choice, Switch } from './controls.tsx';
-import { DICE_COLOURS, DICE_MATERIALS, DiePicture, hitsOf, planMove } from './dice/index.ts';
+import { DICE_COLOURS, DICE_MATERIALS, DiePicture, hitsOfDice } from './dice/index.ts';
 import { Icon } from './icons.tsx';
 import { DiceRow, LinkLine, MenuPage, SOME_DICE } from './page.tsx';
 import type { Settings } from './settings.ts';
@@ -28,7 +28,7 @@ const LOOKS = Object.entries(LOOK_NAMES)
   .filter(({ themes }) => themes.length > 0);
 
 /** To hear and feel what was chosen. */
-const fiveDice = () => SOME_DICE.flatMap(() => hitsOf(planMove(Math.random, 1)));
+const fiveDice = () => hitsOfDice(SOME_DICE.length);
 
 /** Everything shows at once what it does: the whole page has the theme, and real dice on top. */
 export function SettingsPage(props: Props) {
@@ -153,8 +153,8 @@ export function SettingsPage(props: Props) {
           )}
           {shaking.can === 'no' && settings.shake && (
             <p class="settings-problem" role="alert">
-              Shaking does not work, because your phone did not allow it. Close this app, open it
-              again, and choose Allow.
+              Shaking does not work, because motion is not allowed. Close this app, open it again
+              and choose Allow, or allow motion sensors in the settings of your browser.
             </p>
           )}
         </fieldset>

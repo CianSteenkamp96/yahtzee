@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { stopVibrating, vibrate } from '../../platform/vibration.ts';
 import type { Session, Setup } from '../../session/index.ts';
 import { Dialog } from '../dialog.tsx';
+import type { Hit } from '../dice/index.ts';
 import { Lounge } from '../lounge/lounge.tsx';
 import { PageButtons } from '../page.tsx';
 import type { DialogId } from '../pages.ts';
@@ -103,7 +104,7 @@ export function GameScreen(props: Props) {
 function useFeel(speaker: Speaker, vibrates: boolean): Options['feel'] {
   const feel = useMemo(
     () => ({
-      start(hits: Parameters<Options['feel']['start']>[0], isByPerson: boolean) {
+      start(hits: readonly Hit[], isByPerson: boolean) {
         speaker.throw(hits);
         if (vibrates && isByPerson) vibrate(hits);
       },

@@ -104,6 +104,10 @@ export const hitsOf = ({ ms, poses }: Move): Hit[] =>
     return height === 0 && from > 0 ? [{ at: at * ms, force: Math.sqrt(from / HIGHEST) }] : [];
   });
 
+/** A whole throw, for where there are no dice to look at. */
+export const hitsOfDice = (dice: number, random: () => number = Math.random): Hit[] =>
+  Array.from({ length: dice }, () => hitsOf(planMove(random, 1))).flat();
+
 /** For someone who asks for less motion: dice that are put down, one just after the other. */
 export const putDown = (random: () => number, dice: number): Hit[] =>
   Array.from({ length: dice }, (_, die) => ({

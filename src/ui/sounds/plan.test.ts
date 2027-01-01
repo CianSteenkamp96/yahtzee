@@ -1,11 +1,11 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { hitsOf, planMove, putDown, THROW_MS } from '../dice/throw.ts';
+import { hitsOf, hitsOfDice, planMove, putDown, THROW_MS } from '../dice/throw.ts';
 import { arcade } from './arcade.ts';
 import { planKnocks, samplesOf } from './plan.ts';
 import { KNOCK_MS, KNOCKS, RATE, SOUNDS, type SoundSet } from './sets.ts';
-import { mix, seeded, throwOf } from './testing.ts';
+import { mix, seeded } from './testing.ts';
 
 const SETS = SOUNDS.filter((sound) => sound !== 'none');
 const RECORDED = SETS.filter((set) => set !== 'arcade');
@@ -17,15 +17,15 @@ const samples = (set: SoundSet) => {
 };
 function planned(set: SoundSet, count: number) {
   const random = seeded();
-  return Array.from({ length: 200 }, () => planKnocks(throwOf(count, random), set, random));
+  return Array.from({ length: 200 }, () => planKnocks(hitsOfDice(count, random), set, random));
 }
 
 describe.each(SETS)('a throw on %s', (set) => {
   test('has a knock at every hit, and with more dice more of them', () => {
-    const hits = throwOf(5);
+    const hits = hitsOfDice(5);
     const ats = planKnocks(hits, set, Math.random).map(({ at }) => at);
     for (const { at } of hits) expect(ats).toContain(at);
-    const count = (dice: number) => planKnocks(throwOf(dice), set, Math.random).length;
+    const count = (dice: number) => planKnocks(hitsOfDice(dice), set, Math.random).length;
     expect(count(1)).toBeLessThan(count(3));
     expect(count(3)).toBeLessThan(count(5));
   });
@@ -36,7 +36,7 @@ describe.each(SETS)('a throw on %s', (set) => {
       expect(recordings.every((each, index) => each !== recordings[index - 1])).toBe(true);
       for (const recording of recordings) expect(recording).toBeLessThan(KNOCKS);
     }
-    const hits = throwOf(5);
+    const hits = hitsOfDice(5);
     const all = Array.from({ length: 50 }, () =>
       JSON.stringify(planKnocks(hits, set, Math.random)),
     );
@@ -81,7 +81,7 @@ describe.each(SETS)('a throw on %s', (set) => {
 });
 
 test('only the leather cup rattles before the first landing, and not when dice are put down', () => {
-  const hits = throwOf(3);
+  const hits = hitsOfDice(3);
   const first = Math.min(...hits.map(({ at }) => at));
   for (const set of SETS) {
     const early = planKnocks(hits, set, Math.random).filter(({ at }) => at < first);

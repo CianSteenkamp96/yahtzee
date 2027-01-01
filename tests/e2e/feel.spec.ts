@@ -68,6 +68,11 @@ const shake = async (page: Page, seconds = 0.6) => {
 };
 const rolls = (page: Page) =>
   page.evaluate(() => window.asked.filter(({ type }) => type === 'roll').length);
+const hide = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
 const open = async (page: Page, query: string) => {
   await phone(page);
   await page.goto(`${DEV}?${query}`);
@@ -158,13 +163,29 @@ test('a hidden page is silent and still, also when a throw was on', async ({ pag
   await button(page, 'Roll').click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await hide(page);
   const { stops, calms } = await felt(page);
   expect(stops).toBe(15);
   expect(calms).toBe(project.name === 'phone' ? 1 : 0);
+});
+
+test('hiding the settings stops the sound that was chosen there', async ({ page }) => {
+  await open(page, 'case=turn&page=settings');
+  await page.getByRole('radio', { name: 'Arcade' }).click();
+  await expect.poll(() => knocks(page)).toBe(15);
+  await felt(page);
+  await hide(page);
+  expect((await felt(page)).stops).toBe(15);
+});
+
+test('leaving a game in the middle of a throw silences it', async ({ page }) => {
+  await open(page, 'case=your-turn&slow');
+  await button(page, 'Roll').click();
+  await expect.poll(() => knocks(page)).toBe(15);
+  await felt(page);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
+  expect((await felt(page)).stops).toBe(15);
 });
 
 test('choosing a sound plays it, also the one that is on, and it is kept', async ({ page }) => {
@@ -182,10 +203,21 @@ test('choosing a sound plays it, also the one that is on, and it is kept', async
   await page.getByRole('radio', { name: 'Wooden table' }).click();
   await expect.poll(() => knocks(page)).toBe(15);
 
+  await page.keyboard.press('Space');
+  await expect.poll(() => knocks(page)).toBe(30);
+  await felt(page);
   await page.keyboard.press('ArrowRight');
   const felted = page.getByRole('radio', { name: 'Felt', exact: true });
   await expect(felted.and(page.locator('[name=sound]'))).toBeChecked();
-  await expect.poll(() => knocks(page)).toBe(30);
+  await expect.poll(() => knocks(page)).toBe(15);
+  // Space on one that is not on yet chooses it, and plays it once.
+  await felt(page);
+  await page.getByRole('radio', { name: 'Arcade' }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('radio', { name: 'Arcade' })).toBeChecked();
+  await expect.poll(() => knocks(page)).toBe(15);
+  await page.waitForTimeout(200);
+  expect(await knocks(page)).toBe(15);
 
   await page.getByRole('radio', { name: 'None' }).click();
   await felt(page);
@@ -228,6 +260,32 @@ test.describe('shaking', () => {
     await shake(page);
     expect(await rolls(page)).toBe(1);
     await button(page, 'Roll').click();
+    expect(await rolls(page)).toBe(2);
+  });
+
+  test('in joy does not roll for the next player', async ({ page }) => {
+    await open(page, 'case=pass&shake');
+    await button(page, 'Roll').click();
+    await expect(button(page, 'Yahtzee, worth 50')).toBeVisible();
+    // All in the page, because the celebration is over before a busy computer comes back to us.
+    await page.evaluate(async () => {
+      const tap = async (label: RegExp) => {
+        const isIt = (each: Element) =>
+          label.test(each.getAttribute('aria-label') ?? each.textContent ?? '');
+        [...document.querySelectorAll('button')].find(isIt)?.click();
+        await new Promise((then) => setTimeout(then, 50));
+      };
+      await tap(/^Yahtzee, worth/);
+      await tap(/^Score 50/);
+      await window.swing(0.5);
+    });
+    expect(await page.evaluate(() => window.asked.map(({ type }) => type))).toEqual([
+      'roll',
+      'score',
+    ]);
+    await expect(button(page, 'Roll')).toBeVisible();
+    await page.waitForTimeout(1600);
+    await shake(page);
     expect(await rolls(page)).toBe(2);
   });
 
@@ -329,7 +387,7 @@ test.describe('the question of an iPhone', () => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Settings' }).click();
       await shakes(page).click();
-      await expect(page.getByRole('alert')).toContainText('did not allow it');
+      await expect(page.getByRole('alert')).toContainText('motion is not allowed');
       await expect(shakes(page)).toBeChecked();
       await shakes(page).click();
       await expect(page.getByRole('alert')).toHaveCount(0);

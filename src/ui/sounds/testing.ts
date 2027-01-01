@@ -1,5 +1,5 @@
 /** Throws and what they sound like, without a browser. */
-import { type Hit, hitsOf, planMove, THROW_MS } from '../dice/throw.ts';
+import { THROW_MS } from '../dice/throw.ts';
 import type { Knock } from './plan.ts';
 import { KNOCK_MS, RATE } from './sets.ts';
 
@@ -11,9 +11,6 @@ export function seeded(seed = 1) {
     return state / 2 ** 32;
   };
 }
-
-export const throwOf = (dice: number, random: () => number = Math.random): Hit[] =>
-  Array.from({ length: dice }, () => hitsOf(planMove(random, 1))).flat();
 
 /** What the speaker gets. */
 export function mix(knocks: readonly Knock[], samples: Float32Array): Float32Array {

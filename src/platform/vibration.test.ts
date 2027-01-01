@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { pulsesOf } from './vibration.ts';
+import { expect, test, vi } from 'vitest';
+import { pulsesOf, vibrate } from './vibration.ts';
 
 const sum = (numbers: readonly number[]) => numbers.reduce((total, each) => total + each, 0);
 /** Vibrating and waiting take turns, and it begins with vibrating. */
@@ -50,4 +50,18 @@ test('more dice vibrate longer, and all of it ends with the last hit', () => {
   expect(vibrating(pulsesOf(dice(5)))).toBeGreaterThan(vibrating(pulsesOf(dice(3))));
   expect(vibrating(pulsesOf(dice(3)))).toBeGreaterThan(vibrating(pulsesOf(dice(1))));
   expect(sum(pulsesOf(dice(5)))).toBeLessThan(820);
+});
+
+test('a page that nobody sees does not vibrate', () => {
+  const motor = vi.fn();
+  const page = { hidden: false };
+  vi.stubGlobal('navigator', { vibrate: motor });
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  vi.stubGlobal('document', page);
+  vibrate([{ at: 0, force: 1 }]);
+  expect(motor).toHaveBeenCalledWith([20]);
+  page.hidden = true;
+  vibrate([{ at: 0, force: 1 }]);
+  expect(motor).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });

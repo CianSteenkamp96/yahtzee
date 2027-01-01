@@ -16,7 +16,7 @@
 - **All recordings are CC0.** Their pages, authors, licences and the date that we read them are in `scripts/sounds/cuts.ts`, and `CREDITS.md` names them.
 - **`node scripts/sounds.ts <folder>` makes the files again** from the sources, which are not in the repo. A cut starts at one knock and ends before the next. Most of Freesound needs an account for the original, so
   we use the MP3 that it plays to everyone.
-- **Equally loud is one number for each set,** `LOUDNESS`. We measured throws of five dice with the filter of ITU-R BS.1770, and all came to -30 dB. The same number for arcade is a third of that for wood. An ear may
+- **Equally loud is one number for each set,** `LOUDNESS`. We played throws of five dice in Chromium and measured them by ITU-R BS.1770: all came to about -30 LUFS. Measure in a browser, because it softens high sounds when it changes the speed. The same number for arcade is a third of that for wood. An ear may
   want other numbers: change them there. A test checks that nothing is louder than a speaker can do.
 
 ## What a browser allows
@@ -25,19 +25,20 @@
 - **A hidden page is silent,** and nothing waits for it to be seen again. After a call or another app, the next tap brings the sound back.
 - **Silent mode and other people's music:** on an iPhone we ask for `ambient`, which follows the silent switch and mixes. On Android the media volume decides, because a web page cannot read silent mode.
   We expect that music plays on there, but have no proof yet.
-- **Vibration is for the throw of a person,** not of a bot. In silent mode Chrome on Android does not vibrate. An iPhone never does in the browser.
+- **Vibration is for the throw of a person,** not of a bot. Online it must be for the person on this device only, so step 2 has to change that. In silent mode Chrome on Android does not vibrate. An iPhone never does in the browser.
 - **A switch shows only with a finger as the main pointer.** Chrome on a laptop also has `navigator.vibrate`.
 
 ## Shaking
 
-- **Three swings of at least 14 m/s² within 600 ms, each against the one before.** Then there must be 400 ms of rest before the next shake. So a long shake is one roll.
+- **Three swings of at least 14 m/s² within 600 ms, each against the one before.** Then there must be 400 ms below 10 m/s² before the next shake. So a long shake is one roll, and you can shake again while you walk.
 - **Tested with made-up movement, and once with real movement:** 100 minutes of walking and stairs by 30 people gave no shake. That is the
   [data of UCI](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) (CC BY 4.0), from a phone on the waist. It is not in the repo. Running can give one.
 - **A shake only presses "Roll", never "Use saved roll",** because a saved roll cannot be given back. It does nothing with a row selected, under a menu, during a throw or on the turn of a bot.
 - **It never rolls five of a kind away.** People wave their phone in joy. The button still can.
 - **Movement is looked at and forgotten.** It is never saved, logged or sent.
 - **The question of an iPhone** comes with the switch. It can forget the answer, so it comes again at the first tap in a game. After a "no" the choice stays, and the settings say why nothing happens.
-  Chrome has that function too, so we first ask without a tap: then only a device with an open question refuses.
+  Chrome has that function too, so we first ask without a tap. A refusal or "prompt" means that the question is open. Then the switch shows, also on a phone without the sensor, because
+  nothing can tell before the answer.
 
 ## For the Android app
 

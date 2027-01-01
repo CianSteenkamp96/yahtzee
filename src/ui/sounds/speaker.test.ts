@@ -230,6 +230,17 @@ describe('a page that nobody sees', () => {
   });
 });
 
+test('a roll just after the page is hidden is silent, also when the speaker is slow to stop', async () => {
+  await ready();
+  world.context.suspend = () => new Promise(() => {});
+  world.hidden = true;
+  speaker.visible();
+  speaker.throw(HITS);
+  await settle();
+  expect(world.context.state).toBe('running');
+  expect(world.played).toEqual([]);
+});
+
 describe('after an interruption', () => {
   test('such as a call, sound comes back with the next tap', async () => {
     await ready();

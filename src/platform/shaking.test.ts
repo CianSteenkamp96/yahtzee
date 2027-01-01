@@ -1,5 +1,12 @@
-import { describe, expect, test } from 'vitest';
-import { type Movement, readingsOf, shakes } from './shaking.ts';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  type CanShake,
+  findShaking,
+  type Movement,
+  onShake,
+  readingsOf,
+  shakes,
+} from './shaking.ts';
 
 /** Movement without gravity at a moment in seconds, in m/s². */
 type Motion = (seconds: number) => [number, number, number];
@@ -80,6 +87,11 @@ describe.each(SPEEDS)('with %i readings in a second', (often) => {
     expect(count(both(shaking(4, 20, 1), shaking(4, 20, 3)), 10, often)).toBe(2);
   });
 
+  test('two shakes while walking are two', () => {
+    const twice = both(shaking(4, 22, 1), shaking(4, 22, 4));
+    expect(count(both(walking(2, 6), twice), 10, often)).toBe(2);
+  });
+
   test('a short stop in a shake does not make it two', () => {
     expect(count(both(shaking(4, 20, 1, 0.75), shaking(4, 20, 2, 0.75)), 10, often)).toBe(1);
   });
@@ -102,5 +114,80 @@ describe('a reading without numbers is none:', () => {
     { timeStamp: 0, acceleration: { x: 1, y: 1, z: null } },
   ])('%j', (event) => {
     expect(readingsOf()(event)).toBeNull();
+  });
+});
+
+describe('on a device', () => {
+  const device = { page: new EventTarget(), isPhone: true, hidden: false };
+  beforeEach(() => {
+    Object.assign(device, { page: new EventTarget(), isPhone: true, hidden: false });
+    const { page } = device;
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    vi.stubGlobal('removeEventListener', page.removeEventListener.bind(page));
+    vi.stubGlobal('matchMedia', () => ({ matches: device.isPhone }));
+    vi.stubGlobal('document', {
+      get hidden() {
+        return device.hidden;
+      },
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  const move = (ms: number, x: number | null) => {
+    const event = new Event('devicemotion');
+    Object.defineProperty(event, 'timeStamp', { value: ms });
+    device.page.dispatchEvent(Object.assign(event, { acceleration: { x, y: 0, z: 0 } }));
+  };
+  const shakeAt = (ms: number) => {
+    for (let swing = 0; swing < 6; swing++) move(ms + swing * 100, swing % 2 ? 22 : -22);
+  };
+
+  test('a shake is told until nobody listens any more', () => {
+    const then = vi.fn();
+    const stop = onShake(then);
+    shakeAt(1000);
+    shakeAt(3000);
+    expect(then).toHaveBeenCalledTimes(2);
+    stop();
+    shakeAt(5000);
+    expect(then).toHaveBeenCalledTimes(2);
+  });
+
+  test('a shake of a page that nobody sees is not told', () => {
+    const then = vi.fn();
+    onShake(then);
+    device.hidden = true;
+    shakeAt(1000);
+    expect(then).not.toHaveBeenCalled();
+  });
+
+  /** What it tells before and after a real reading, when the browser answers this without a tap. */
+  async function found(answer?: () => Promise<string>) {
+    vi.stubGlobal('DeviceMotionEvent', answer && { requestPermission: answer });
+    const told: CanShake[] = [];
+    findShaking((can) => told.push(can));
+    move(1000, null);
+    for (let turn = 0; turn < 10; turn++) await null;
+    const before = [...told];
+    move(2000, 0.1);
+    move(3000, 0.1);
+    return { before, after: told.slice(before.length) };
+  }
+
+  test('without a question, a reading with numbers shows that it can be shaken', async () => {
+    expect(await found()).toEqual({ before: [], after: ['yes'] });
+    expect(await found(async () => 'granted')).toEqual({ before: [], after: ['yes'] });
+  });
+
+  test('an open question shows the switch, because nothing else tells if there is a sensor', async () => {
+    const refuses = () => Promise.reject(new Error('This needs a tap'));
+    expect((await found(refuses)).before).toEqual(['ask']);
+    expect((await found(async () => 'prompt')).before).toEqual(['ask']);
+    expect((await found(async () => 'denied')).before).toEqual(['no']);
+  });
+
+  test('a laptop is never one, whatever it answers', async () => {
+    device.isPhone = false;
+    expect(await found(async () => 'prompt')).toEqual({ before: [], after: [] });
   });
 });
