@@ -5,7 +5,7 @@
 ## Only games are kept
 
 - **Nothing that was counted is saved.** So a number can never differ from the games, and a mistake in counting is repaired by an update. Putting the
-  games of two devices together (step 3) is only keeping each `id` once: no finished game ever changes. The second copy on Android already works like that ([0017](0017-second-copy.md)).
+  games of two devices together (step 3) is only keeping each `id` once: no finished game ever changes. An online game can be there from two seats. Then it counts once, by the first 32 characters of the `id` ([0018](0018-online-games.md)). The second copy on Android already works like that ([0017](0017-second-copy.md)).
 - **Quick enough without a summary.** 5,200 games of 2.3 KB took 0.3 to 0.5 s from tap to page in Chromium on a computer, once 0.8 s. With the processor 6
   times slower it took 0.8 to 1.1 s, and another filter at most 0.3 s. About half of it is reading. We did not measure on a real phone yet (#13).
 - **`src/stats/` says itself what it needs of a game,** because it may not import the session. The page gives it saved games, so the compiler fails when they no longer
@@ -16,7 +16,7 @@
 
 ## What counts
 
-Only games with a "you", and only what that person did. All of this is within the filter, as if there were no other games. So "now" in a streak is the last game that the
+Only games with a "you", and only what that person did. What a stand-in did online is not yours: [0018](0018-online-games.md) says how those games count. All of this is within the filter, as if there were no other games. So "now" in a streak is the last game that the
 filter leaves.
 
 | | |
