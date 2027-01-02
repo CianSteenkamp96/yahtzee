@@ -161,9 +161,7 @@ function hasRoom(
   // Some lie a little over the edge already.
   const over = (at: { x: number; y: number }) =>
     outside(edge, at.x, at.y).reduce((sum, { by }) => sum + by, 0);
-  const isFree = (other: Place) =>
-    distance(before, other) >= Math.min(apart, distance(place, other));
-  return others.every(isFree) && over(before) <= over(place);
+  return others.every((other) => distance(before, other) >= apart) && over(before) <= over(place);
 }
 
 /**

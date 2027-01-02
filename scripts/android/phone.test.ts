@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { type Part, partsIn, tapAway, visibleIn } from './phone.ts';
 
 const node = (text: string, bounds: string) =>
@@ -47,11 +47,14 @@ test('a tap that worked is never done again, also when the next page comes late'
   }
 });
 
-test('a tap that did nothing is done again, after the same page was there for a while', async () => {
+test('a tap that did nothing is done again, after the same page was there for a while, and it says so', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const { at, phone } = phoneWith(...times(12, START), GAME);
   await tapAway(/^Play\b/, phone);
   expect(at).toHaveLength(2);
   expect(at[1]).toBeGreaterThan(5);
+  expect(log.mock.calls.join()).toMatch(/taps again/);
+  log.mockRestore();
 });
 
 test('a screen that cannot be read says nothing: no second tap, and not that the page is gone', async () => {

@@ -224,6 +224,20 @@ describe.each(Object.entries(LENGTHS))('in one row, a throw that rolls %s', (_, 
     }
   });
 
+  test('still has dice that roll along the row, next to those that leave it', () => {
+    let without = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const moves = planLongThrow(IN_A_ROW, thrownWith([]), ms, seeded(seed * 7919));
+      const isAlong = moves.some((move) => {
+        // The last pose in which it is not in its place yet.
+        const last = move?.poses.findLast(({ x, y }) => Math.hypot(x, y) > 1e-6);
+        return last && Math.abs(last.x) > Math.abs(last.y);
+      });
+      if (!isAlong) without++;
+    }
+    expect(without).toBeLessThan(30);
+  });
+
   test('is felt for as long as the dice roll', () => {
     for (let seed = 1; seed <= 300; seed++) {
       const moves = planLongThrow(IN_A_ROW, thrownWith([]), ms, seeded(seed * 7919));

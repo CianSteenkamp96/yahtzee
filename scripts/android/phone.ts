@@ -172,7 +172,10 @@ export async function tapAway(
     const still = parts.find(isWanted);
     if (still) {
       same++;
-      if (same === SAME || same === 2 * SAME) phone.tapOn(still);
+      if (same === SAME || same === 2 * SAME) {
+        console.log(`  a tap on ${text} did nothing, so it taps again`);
+        phone.tapOn(still);
+      }
       // Without any text Android could not read the screen, so that says nothing.
     } else if (parts.some((part) => part.text.trim())) return;
   }
