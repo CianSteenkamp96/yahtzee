@@ -27,18 +27,19 @@ One Worker serves the web app and the rooms. Each room is one Durable Object wit
 | From the app | |
 |---|---|
 | `hello` | protocol number, the seat's secret, a name, and why: to play, or only to get results |
-| `setup`, `remove` | only from the host, and refused after the start |
+| `setup`, `remove` | only from the host, and refused after the start. `remove` names a person by a number that never changes in that room |
 | `start` | only from the host, with the id of the game before, or none. So an old tap never starts a second game |
 | `hold`, `roll`, `score` | with the id of the game and the number of the turn and the roll. `hold` and `roll` say which dice are held, and never "the other way round" |
 | `again` | with the id of the game that ended |
-| `stand-in` | asks for a bot for someone who is away, when there is no time limit |
+| `stand-in` | with the id of the game and the seat. Asks for a bot for someone who is away, when there is no time limit |
 | `saved` | the id of a finished game that is now safe on this device |
-| `hurry`, `leave` | |
+| `leave` | with the id of the game, when one is on |
+| `hurry` | |
 
 | From the server | |
 |---|---|
 | `room` | everything: seats, who is host, who is away, the game, when this turn ends, the time of the server, and the step that was just done |
-| `result` | the whole record of a finished game that this seat has not confirmed |
+| `result` | the whole record of a finished game that this seat has not confirmed, with the id of the game and your seat |
 | `no` | why something was refused |
 
 - Every change sends the whole `room` (about 3 KB). Sending costs nothing ([source](https://developers.cloudflare.com/durable-objects/platform/pricing/)), and a client that missed something is right again with one message.
@@ -55,7 +56,9 @@ One Worker serves the web app and the rooms. Each room is one Durable Object wit
 - **Away** is a closed connection, or no ping for 45 s. Cloudflare answers pings without waking the room ([source](https://developers.cloudflare.com/durable-objects/api/state/)). Who only gets results never counts as being there. A connection that only gets results replaces no connection, and the server closes it when it is done.
 - **`leave` in a running game:** the seat stays, a stand-in plays at once, and the next person is host if needed. The start no longer offers the game, but the device gets its result later. The link brings you back to your seat.
 - **When the last person who had not left taps leave,** the server plays the game to its end at once. So it counts.
-- **When someone left and the others lost the connection,** the game stands still, so they can still come back. After 12 hours without a move the server plays it to its end. So leaving is never a way out, whoever else disappears.
+- **When someone left and the others lost the connection,** the game stands still, so they can still come back. After 12 hours without a move the server plays it to its end. So leaving is never a way out, whoever else disappears. This is our own choice. It follows from what the owner decided: a game that you leave still counts.
+- **Someone has left until they come back to their seat.**
+- **Once the server has begun to play a game to its end, every action is refused,** also while it does it in pieces (see [Not tried yet](#not-tried-yet)).
 - **Someone who was removed** cannot come back with their secret. A program could make a new one. Against that only a new room helps.
 
 ## Time and stand-ins
@@ -67,7 +70,7 @@ One Worker serves the web app and the rooms. Each room is one Durable Object wit
 - A stand-in never uses a saved roll. It is asked as if there were none.
 - Who is away, and whose last score was chosen by a stand-in, gets one after 10 s, so the others do not wait every round. This is only for games with a time limit. Who is there always gets the full time.
 - **Without a time limit** there is no end after taking over either. When someone is away for a minute, the others can tap "Let a bot play", also again in the same turn. `stand-in` is refused when there is a time limit, or when that person was not away for a minute.
-- **When nobody is connected, everything stands still,** also bots. What is left of the time is saved, and goes on when someone is back. It never starts again in full.
+- **When nobody is connected, everything stands still,** also bots. What is left of the time is saved, and goes on when someone is back. It never starts again in full. Playing a game to its end is the exception.
 - Bots wait as long as on the device. The tap to hurry counts for everybody.
 - The roll of someone else always takes 900 ms on your screen. Your own takes as long as you chose.
 
@@ -126,7 +129,7 @@ So the rows end first, after roughly 95 to 130 games. Issue #68 counts them for 
 
 ## The first version with rooms
 
-Cloudflare cannot go back past it ([source](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)). The owner knows that, and that it goes on the address of the live web app. So it contains nothing but an empty `Room`:
+Cloudflare cannot go back past it ([source](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)). The owner knows that, and that it goes on the address of the live web app. So it contains nothing but an empty `Room`. Later versions can go back to that one, and older code sets the alarm an hour later. So the empty `Room` already does that, or the names in later rooms would stay there for good.
 
 1. Publish `main` as it is, and compare it. Then any trouble after it comes from the next step.
 2. Merge only the empty room server, and publish only that. Nothing else is merged in between.
