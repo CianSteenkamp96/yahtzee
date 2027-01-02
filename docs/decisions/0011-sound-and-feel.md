@@ -32,7 +32,7 @@
 - **A hidden page is silent,** and nothing waits for it to be seen again. After a call or another app, the next tap brings the sound back.
 - **Silent mode and other people's music:** on an iPhone we ask for `ambient`, which follows the silent switch and mixes. On Android the media volume decides, because a web page cannot read silent mode.
   We expect that music plays on there, but have no proof yet.
-- **Vibration is for the throw of a person,** not of a bot. Online it must be for the person on this device only, so step 2 has to change that. In silent mode Chrome on Android does not vibrate. An iPhone never does in the browser.
+- **Vibration is for the throw of a person,** not of a bot. Online it must be for the person on this device only, so step 2 has to change that ([0018](0018-online-games.md)). In silent mode Chrome on Android does not vibrate. An iPhone never does in the browser.
 - **A switch shows only with a finger as the main pointer.** Chrome on a laptop also has `navigator.vibrate`.
 
 ## Shaking

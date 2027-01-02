@@ -32,8 +32,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${wrangler} dev --ip 127.0.0.1 --port ${port}`,
+      // Always with rooms, also when `wrangler.jsonc` turns them off. Else nobody could publish that.
+      command: `${wrangler} dev --ip 127.0.0.1 --port ${port} --var ROOMS:on`,
       url: address,
+      env: { HOME: home, XDG_CONFIG_HOME: home, CI: 'true' },
+    },
+    {
+      // The same without rooms, for `rooms.spec.ts`. Two servers cannot keep their rooms in one folder.
+      command: `${wrangler} dev --ip 127.0.0.1 --port ${port + 3000} --var ROOMS:off --persist-to .wrangler/off`,
+      url: `http://127.0.0.1:${port + 3000}`,
       env: { HOME: home, XDG_CONFIG_HOME: home, CI: 'true' },
     },
     {

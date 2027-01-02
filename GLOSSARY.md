@@ -40,7 +40,8 @@ Use these words in code, tests and on screen.
 | Set aside | Kept, but not used: a saved game that this version cannot read. `setAside`. |
 | Blocked | An empty row that the joker rules do not allow now. `blocked`. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
-| Stand-in | A bot that plays for someone who is away, online. |
+| Stand-in | A medium bot that plays for someone online who is away, left, or ran out of time. `stand-in`. |
+| Take over | Playing your own turn again after a stand-in began it. |
 | Outlook | The points that the rest of the game still gives on average. Hard reads it from a table. `outlook`. |
 | Sign | The big words on the floor or tray between two turns, such as "Pass the phone to". `sign`. |
 | Shared phone | A game in which people pass one device around. |
@@ -73,6 +74,15 @@ Use these words in code, tests and on screen.
 | Release | A version of the Android app that the owner signs and puts online. |
 | Rehearsal | Before a release, a real old app takes the new version in an emulator, with a game that has to stay. `rehearse`. |
 | Practice | Making releases with throwaway keys and nothing online. `practise`. |
-| Room | An online game with its players and settings. From step 2. |
-| Host | Who made the room and sets its rules. |
+| Room | Where people play online together, one game after the other. From step 2. `Room`. |
+| Code | The 6 letters that let you into a room. The link has them too. `code`. |
+| Waiting room | The room before a game starts. The host chooses the seats, and people can still join. |
+| Host | Who made the room and sets its rules. When the host leaves, the next person is host. `host`. |
+| Secret | What proves that a seat in a room is yours. The app makes it, and never shows it. `secret`. |
+| Away | Someone in a room without a connection. `away`. |
+| Leave | Going out of a room on purpose. The seat stays, and a stand-in plays on. `leave`. |
+| Record | Everything about one online game, from the server: every roll, who threw it and who chose each row. `record`. |
+| Result | The record of a finished game, on its way to the devices of its players. `result`. |
+| Confirm a result | Telling the server that a result is safe on this device. `saved`. |
+| Protocol | What the app and the server can say to each other. It has a number. `protocol`. |
 | Backup | The copy of your data in your own Google Drive. From step 3. |

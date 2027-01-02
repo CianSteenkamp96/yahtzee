@@ -2,10 +2,18 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   // The first part of the address. Another name is another address, and leaves everybody's games behind.
   "name": "yahtzee",
+  "main": "./src/server/index.ts",
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "preview_urls": false,
   "send_metrics": false,
-  // Only files. Step 2 adds "main" for its rooms, and says here which paths go there.
-  "assets": { "directory": "./dist" }
+  // No logs of who plays.
+  "observability": { "enabled": false },
+  // A file always comes first, and never starts our code. So the app is there, whatever goes wrong in it.
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  // "off" serves only the files. That is the way forward when a version with rooms is wrong: see docs/releasing.md.
+  "vars": { "ROOMS": "on" },
+  // Never take the class away: that deletes every room. Cloudflare does not go back past a change here. See decision 0018.
+  "exports": { "Room": { "type": "durable-object", "storage": "sqlite" } },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] }
 }

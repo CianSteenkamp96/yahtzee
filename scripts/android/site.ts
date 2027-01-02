@@ -1,7 +1,7 @@
 /** The site with the Android app: what is on it, what Cloudflare has to know, and if it is right online. */
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { waitFor } from '../online.ts';
+import { waitFor } from '../wait.ts';
 import { hashOf, type List } from './latest.ts';
 import { NEWEST_APK } from './values.ts';
 

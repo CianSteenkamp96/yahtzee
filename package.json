@@ -13,7 +13,7 @@
     "build": "vite build",
     "format": "biome check --write",
     "check": "biome ci && npm run types && npm run test && npm run build",
-    "types": "tsc",
+    "types": "tsc && mkdir -p .wrangler && wrangler types .wrangler/server.d.ts --strict-vars=false && tsc -p src/server",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "android": "npm run build && node scripts/android/trials.ts && node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk",

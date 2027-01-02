@@ -21,3 +21,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0015](0015-android-updates.md) | How the Android app updates itself, and goes back |
 | [0016](0016-android-releases.md) | How a version of the Android app goes online, and the page to get it |
 | [0017](0017-second-copy.md) | A second copy of finished games on Android |
+| [0018](0018-online-games.md) | Online games in rooms: who decides what, coming back, stand-ins, and what is kept |

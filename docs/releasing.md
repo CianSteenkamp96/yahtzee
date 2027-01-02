@@ -15,11 +15,14 @@ The owner said yes to the first time on 2027-01-02. Later versions of the web ap
 
 1. Raise `version` in `package.json` in a pull request, if people should see another number in "About". A new version reaches them without that too.
 2. Run `npm run publish:web`. It needs the [GitHub CLI](https://cli.github.com) and the right to write here.
-3. Follow it with `gh run watch`, or under "Actions" on GitHub. It runs all checks of the web app again, publishes, and compares what is online with what was tested.
+3. Follow it with `gh run watch`, or under "Actions" on GitHub. It runs all checks of the web app again, publishes, and compares what is online with what was tested. It also asks the server for its protocol, and for a file that is not there.
 
 Everyone gets the new version by itself, at a quiet moment. See [0013](decisions/0013-offline-and-online.md).
 
 **To compare it again yourself:** check out the commit that is online, and run `npm ci`, `npm run build` and `node scripts/online.ts`. This only reads.
+
+**To go back one version yourself:** `npm run publish:web -- -f back=true`. It goes back at once, without the checks, and compares nothing. So compare it yourself afterwards, with the commit that should be online now.
+**Use `back` only once, and never after a run that already went back by itself.** It takes the version that was online before this one. A second time that is the wrong version again. Then publish a fix. So never press "Re-run" on GitHub for a run with `back` either: that goes back a second time.
 
 ### When the web app is wrong
 
@@ -28,10 +31,34 @@ Everyone gets the new version by itself, at a quiet moment. See [0013](decisions
 | The run is red before "Put it online" | Nothing changed online. Fix it on `main` and run it again |
 | The run is red at "Put it online" | It may be online or not. It does not go back by itself then. Compare it yourself with the commit of this run and with the one before, as above. If it is half of each or you do not want it, do the line "A mistake is online" |
 | The run is red at "Compare what is online with it" | It went back to the version before by itself. Look at the step after it. If that failed too, do the next line |
-| A mistake is online | Undo the change in a pull request, and publish `main` again. That takes some minutes. Saved games stay, also those of the newer version |
+| Only `/rooms/hello` is wrong, and the files are right | Maybe the free requests of this day are used up, also by something else in the account. Then a good version went back. Wait until after midnight UTC, and publish again |
+| A mistake is online | Undo the change in a pull request, and publish `main` again. That takes some minutes. Saved games stay, also those of the newer version. If it cannot wait, first go back one version, as above |
+| The server with the rooms is wrong, and going back does not help | Set `ROOMS` to `"off"` in `wrangler.jsonc`, in a pull request, and publish. Then only the files are there, and rooms stay saved. This helps only when `/rooms/` is wrong: files and the answer for a file that is not there are served in the same way with it off, and need a fix of their own. Never take the class `Room` or its line in `exports` away: that deletes every room, and Cloudflare cannot go back past it |
 | The step says "Cloudflare gives code 10000" or "9109" | The key is wrong, was removed or has expired. The owner makes a new one |
 | The service worker itself is wrong, and keeps phones on a bad version | Publish a `sw.js` that removes itself: in `install` call `skipWaiting()`, and in `activate` delete the stores that start with `app-`, then call `registration.unregister()`. Browsers always fetch `sw.js` again, whatever is stored. Never delete anything else. `tests/e2e/offline.spec.ts` fails with such a worker, and then nothing can be published: take that file out in the same pull request, and bring it back with the repaired worker |
 | The key may have leaked | The owner deletes it in Cloudflare at once. Then compare what is online, as above |
+
+### Once: the first version with rooms
+
+Cloudflare never goes back to a version from before the class `Room`. So this one goes online alone (#64):
+
+1. Publish `main` as it is, and compare it. Merge nothing else from here.
+2. Merge only the empty room server. When the checks of `main` passed, publish it.
+3. If the step "Put it online" fails with code 10000, the key may not do this. Nothing changed online. Ask the owner for a key with "Admin" instead of "Editor", still for only this Worker.
+4. **If the comparison is wrong, the step "Go back to the version before" fails too.** That is expected for this one version, and the new version is still online then. A new class can be slow to appear. So wait some minutes, run `node scripts/online.ts` from that commit again, and read what differs:
+   - Nothing: it is right after all. Go on with step 5.
+   - Only `/rooms/hello`: look at the free requests in the table. If it is not that, set `ROOMS` to `"off"` and publish.
+   - A file, or `/nothing`, the answer for a file that is not there: `"off"` does not help. Publish a fix for it.
+5. When it is right, do this in this order:
+   1. Write down the "Current Version ID" from the log of the step "Put it online".
+   2. Compare it yourself, as above.
+   3. Open the start page and `/get` in a private window.
+   4. Open `/rooms/hello`, which gives `{"protocol":1}`, and `/nothing`, which gives a 404.
+   5. Take a device that had the app before, and open the app there without a connection.
+   6. Run `node scripts/android/release.ts --check`.
+   7. Publish the same commit once more. Then go back one version with `back`, once. The "Current Version ID" in its log has to be the one you wrote down. The files are the same in both, so only this shows that it went back.
+   8. Compare again.
+6. Only then merge something else, and take this part out.
 
 ## The Android app
 

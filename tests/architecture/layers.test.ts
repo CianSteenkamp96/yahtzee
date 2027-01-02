@@ -32,7 +32,7 @@ const importsOf = (text: string) =>
   );
 
 /** These have one way in. Tests may also use their made-up cards, dice and games. */
-const ONE_WAY_IN = ['game', 'bots', 'session', 'stats'];
+const ONE_WAY_IN = ['game', 'bots', 'protocol', 'session', 'stats'];
 const isOpen = (target: string, isTest: boolean) => {
   const folder = target.split('/')[0] ?? '';
   const open = [`${folder}/index.ts`, ...(isTest ? [`${folder}/testing.ts`] : [])];
