@@ -85,7 +85,7 @@ for (const { roll, slow, name } of THROWS) {
   });
 }
 
-/** Where the dice are while they roll over the table, in die sizes from the middle of `around`. */
+/** Where the dice are on the table while they roll, in die sizes from the middle of `around`. */
 const rolling = (page: Page, around: string, moments: number[]) =>
   page.evaluate(
     ({ around, moments }) => {
@@ -98,18 +98,23 @@ const rolling = (page: Page, around: string, moments: number[]) =>
         return [...document.querySelectorAll('.die-body')].map((body) => {
           const { x, y, width, height } = body.getBoundingClientRect();
           const size = (body as HTMLElement).offsetWidth;
+          const isHeld = !body.closest('.die-moving');
+          // A die that goes up is drawn higher and larger, also when it only climbs over its edge.
+          const { m11 } = new DOMMatrix(getComputedStyle(body).transform);
+          const up = isHeld ? 0 : (m11 - 1) / 0.14;
           return {
             x: (x + width / 2 - box.x - box.width / 2) / size,
-            y: (y + height / 2 - box.y - box.height / 2) / size,
+            y: (y + height / 2 - box.y - box.height / 2) / size + up * 0.95,
+            up,
             aside: box.width / 2 / size,
-            isHeld: !body.closest('.die-moving'),
+            isHeld,
           };
         });
       });
     },
     { around, moments },
   );
-/** From here on all dice of a long throw roll, so their middles are where you see them. */
+/** From here on all dice of a long throw roll. */
 const MOMENTS = Array.from({ length: 12 }, (_, index) => 1500 + index * 70);
 
 for (const [look, theme] of Object.entries(LOOKS)) {
@@ -203,9 +208,14 @@ test('a die between held ones is tossed: it stays above its place, and ends on i
   await button(page, /^Roll/).click();
   await expect(page.locator('.die-moving')).toHaveCount(1);
   const all = await rolling(page, '.studio-floor', MOMENTS);
-  const heights = all.map((five) => (five[0]?.y ?? 0) - (five[1]?.y ?? 0));
-  for (const five of all) expect(Math.abs(five[1]?.x ?? 9)).toBeLessThan(0.05);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.1);
+  const heights = all.map((five) => five[1]?.up ?? 0);
+  for (const five of all) {
+    expect(Math.abs(five[1]?.x ?? 9)).toBeLessThan(0.05);
+    // A held one beside it is drawn a tenth of a die higher.
+    expect(Math.abs((five[0]?.y ?? 9) - (five[1]?.y ?? 0))).toBeLessThan(0.15);
+  }
+  // One that lies still has 0.
+  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.05);
   await page.evaluate(() => document.getAnimations().map((each) => each.play()));
   // On this page every die falls on 5.
   await expect(page.getByRole('button', { name: 'Die 2: 5' })).toBeVisible();

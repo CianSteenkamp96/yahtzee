@@ -17,8 +17,13 @@ const GROUNDS = {
 const LENGTHS = { longer: ROLL_MS.longer, long: ROLL_MS.long };
 
 type Throw = { ground: Ground; thrown: readonly boolean[]; moves: (Move | null)[] };
-const throwsOn = (name: keyof typeof GROUNDS, held: keyof typeof HELD, ms: number): Throw[] =>
-  Array.from({ length: 60 }, (_, roll) => {
+const throwsOn = (
+  name: keyof typeof GROUNDS,
+  held: keyof typeof HELD,
+  ms: number,
+  count = 60,
+): Throw[] =>
+  Array.from({ length: count }, (_, roll) => {
     const thrown = thrownWith(HELD[held]);
     const ground = GROUNDS[name](roll);
     return { ground, thrown, moves: planLongThrow(ground, thrown, ms, seeded(roll * 7919)) };
@@ -85,7 +90,8 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
 
       test('no die rolls over another, over a held one or over the edge', () => {
         let tight = 0;
-        for (const { ground, moves } of all) {
+        const many = throwsOn(name, held, ms, 200);
+        for (const { ground, moves } of many) {
           const { places, keepsHeld, edge } = ground;
           const lying = places.flatMap((a, index) =>
             places.slice(index + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
@@ -119,7 +125,8 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
           expect(closest).toBeGreaterThan(1.03);
           if (closest < wanted) tight++;
         }
-        expect(tight).toBeLessThanOrEqual(all.length / 4);
+        // Over many throws the most is 0.12, in two rows with none held. Twice as often would be too much.
+        expect(tight / many.length).toBeLessThan(0.18);
       });
 
       test('is heard when it is seen: each landing is a hit, the first ones the hardest', () => {
@@ -256,7 +263,8 @@ describe.each(Object.entries(LENGTHS))('with room or without, a throw that rolls
             const fronts = moves.map(({ ms: time, poses }) => {
               return poses.findLast(({ at }) => at * time <= time - before)?.turn[8] ?? 0;
             });
-            // Over many throws the most is 0.45, and 0.35 for the back. The rest is for the spread of a hundred.
+            // By chance each would be 1 in 6. Over many throws the most is 0.45, and 0.35 for the back. So these
+            // limits only guard against a fixed relation that comes back. The other four faces are not checked.
             const share = (is: (front: number) => boolean) =>
               fronts.filter(is).length / moves.length;
             expect(share((front) => front > 0.9)).toBeLessThan(0.6);
