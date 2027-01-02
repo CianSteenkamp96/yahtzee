@@ -117,6 +117,7 @@ for (const [look, theme] of Object.entries(LOOKS)) {
     [360, 640],
     [390, 844],
     [412, 915],
+    [430, 932],
     [1280, 800],
   ] as const) {
     test(`dice roll where the dice of this roll lie: ${look}, ${width} x ${height}`, async ({

@@ -27,11 +27,13 @@ const APART = 1.35;
 /** A throw in which dice come this much closer, or this far over the edge, is tried again, so often. */
 const SLACK = 0.12;
 const TRIES = 8;
-/** The same when a die turns back so many times a second. It has no room, so it shakes and does not roll. */
-const SHAKES = 12;
+/** The same when a die turns back so many times in so many milliseconds: it has no room, so it shakes. */
+const SHAKES = { turns: 8, ms: 500 };
 /** A die that no try gives room jumps above its place. A jump takes about so many milliseconds, and it goes
  * this much as high as others do in that time, or Studio cuts off its top on a phone. */
 const TOSS = { ms: 240, height: 0.6 };
+/** A die twists a quarter in so many milliseconds, before it bounces back. */
+const TWIST = 200;
 /** After a die fell flat it still rattles a moment. */
 const RATTLE = { ms: 45, height: 0.03 };
 /** Before the end of a throw the last die lies still, so that its last knock can be heard. */
@@ -86,6 +88,14 @@ const spin = (angle: number): Rotation => {
   return [cos, -sin, 0, sin, cos, 0, 0, 0, 1];
 };
 
+/** From 0 to 1, slow at both ends. */
+const smooth = (part: number) => {
+  const inside = Math.min(1, Math.max(0, part));
+  return inside ** 2 * (3 - 2 * inside);
+};
+/** Of the quarters that a die can twist, by chance: to the left, to the right or not at all. */
+const anyTwist = (random: () => number) => Math.floor(random() * 3) - 1;
+
 /** How much higher than flat the middle of a die is that touches the table, on an edge or a corner. */
 const lift = (turn: Rotation) =>
   (Math.abs(turn[6]) + Math.abs(turn[7]) + Math.abs(turn[8]) - 1) / 2;
@@ -124,8 +134,9 @@ type Rolling = {
   bumpedAt: number;
   moments: Moment[];
   bumps: Hit[];
-  /** How often it turned back on the table. */
-  turnedBack: number;
+  /** The quarters it twists, and when that is done. */
+  twist: number;
+  twistedAt: number;
   /** It stays above its place once it came down, so for the others it lies there. */
   isTossed: boolean;
   /** How many quarters a tossed die twists in each jump, the last jump first: -1, 0 or 1. */
@@ -180,7 +191,8 @@ function hasRoom(
  * fly in from one side. So where they end is given, and what the dice show is not even known here. On
  * the table, dice that meet and dice that reach the edge bounce back, so none lands on another one.
  * They may cross only while they fly in. `random` only makes throws look different.
- * A die that shakes in every try is tossed: it jumps above its place. The others are then worked out again.
+ * A die that still shakes in the best try is tossed: it jumps above its place. The others are then
+ * worked out again.
  */
 export function planLongThrow(
   ground: Ground,
@@ -197,10 +209,9 @@ export function planLongThrow(
       const calmer = best.shaking.length - next.shaking.length;
       if (calmer > 0 || (calmer === 0 && next.clearance > best.clearance)) best = next;
     }
-    const [worst] = best.shaking;
     // At the latest this ends when all are tossed.
-    if (worst === undefined) return best.dice.map((die) => die && moveOf(die));
-    tossed.add(worst);
+    if (best.shaking.length === 0) return best.dice.map((die) => die && moveOf(die));
+    for (const die of best.shaking) tossed.add(die);
   }
 }
 
@@ -246,7 +257,7 @@ function attempt(
     const best = ways.reduce((a, b) => (b.fits > a.fits ? b : a));
     // Turned this way, a tossed die never comes over the dice beside it.
     const way = isTossed ? ((place.angle + (random() < 0.5 ? 90 : 270)) * Math.PI) / 180 : best.way;
-    if (!isTossed) chosen.push({ place, way });
+    chosen.push({ place, way });
     return {
       place,
       x: place.x,
@@ -264,9 +275,10 @@ function attempt(
       bumpedAt: 0,
       moments: [],
       bumps: [],
-      turnedBack: 0,
+      twist: 0,
+      twistedAt: Number.POSITIVE_INFINITY,
       isTossed,
-      twists: isTossed ? bounces.map(() => Math.floor(random() * 3) - 1) : [],
+      twists: isTossed ? bounces.map(() => anyTwist(random)) : [],
     };
   });
 
@@ -280,10 +292,14 @@ function attempt(
     if (force > 0.1 && Math.abs(die.bumpedAt - at) > ONE_BUMP) die.bumps.push({ at, force });
     die.bumpedAt = at;
   }
-  function turnBy(die: Rolling, x: number, y: number) {
+  function turnBy(die: Rolling, at: number, x: number, y: number) {
     const [toX, toY] = [die.toX + x, die.toY + y];
     const size = Math.hypot(toX, toY) || 1;
-    if (toX * die.toX + toY * die.toY < 0) die.turnedBack++;
+    // A die that turns back comes over the same spots again. Without this it would show the same there.
+    if (toX * die.toX + toY * die.toY < 0 && die.twistedAt - at > TWIST) {
+      die.twist = anyTwist(random);
+      die.twistedAt = at - TICK;
+    }
     die.toX = toX / size;
     die.toY = toY / size;
   }
@@ -298,10 +314,10 @@ function attempt(
     const theirs = isOther ? (other as Rolling).toX * x + (other as Rolling).toY * y : -mine;
     const speed = mine - theirs;
     if (speed <= 0) return;
-    turnBy(die, -speed * x, -speed * y);
+    turnBy(die, at, -speed * x, -speed * y);
     bump(die, at, Math.min(0.5, 0.35 * speed));
     if (isOther) {
-      turnBy(other as Rolling, speed * x, speed * y);
+      turnBy(other as Rolling, at, speed * x, speed * y);
       bump(other as Rolling, at, 0);
     }
   }
@@ -316,7 +332,7 @@ function attempt(
         farthest = Math.max(farthest, side.by);
         // Time goes backwards, so a die that goes inwards came from further outside.
         if (speed <= 0) continue;
-        turnBy(die, -2 * speed * side.x, -2 * speed * side.y);
+        turnBy(die, at, -2 * speed * side.x, -2 * speed * side.y);
         bump(die, at, speed / 2);
       }
       places.forEach((place, second) => {
@@ -330,17 +346,23 @@ function attempt(
       });
     });
   }
-  const often = (index: number) => {
-    const die = dice[index];
-    return die ? (die.turnedBack / (die.end - die.first)) * 1000 : 0;
-  };
-  const shaking = [...dice.keys()].filter((index) => often(index) >= SHAKES);
+  const shakes = (index: number) => turnsBack(dice[index]?.moments ?? []) >= SHAKES.turns;
   return {
     dice,
-    /** The one that shakes most is first. */
-    shaking: shaking.sort((a, b) => often(b) - often(a)),
+    shaking: [...dice.keys()].filter(shakes),
     clearance: closest - farthest,
   };
+}
+
+/** How often a die turns back in `SHAKES.ms`, when it does that most. Later it may roll on. */
+function turnsBack(moments: readonly Moment[]): number {
+  const times = moments.flatMap(({ at, x, y }, index) => {
+    const [next, last] = [moments[index - 1], moments[index + 1]];
+    const isBack = next && last && (next.x - x) * (x - last.x) + (next.y - y) * (y - last.y) < 0;
+    return isBack ? [at] : [];
+  });
+  const from = (late: number) => times.filter((at) => at <= late && at > late - SHAKES.ms);
+  return Math.max(0, ...times.map((late) => from(late).length));
 }
 
 /** Jumps that fill this time together, each a little shorter than the one before. */
@@ -367,7 +389,7 @@ function turnOfTossed({ place, toX, toY, landings, twists }: Rolling, at: number
   let turn = FLAT;
   for (let jump = 0; jump < jumps; jump++) turn = after(over(1), after(twist(jump, 1), turn));
   // Slow near the table, where it stands on an edge.
-  const twisted = after(twist(jumps, left ** 2 * (3 - 2 * left)), turn);
+  const twisted = after(twist(jumps, smooth(left)), turn);
   // The last time it turns on as fast as before, and then slower until it is flat.
   return after(over(jumps === 0 ? left ** 2 / 2 : left - 0.5), twisted);
 }
@@ -407,7 +429,9 @@ function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading
   const [axisX, axisY] = inside(die.place, -die.toY, die.toX);
   const back = tip(axisX, axisY, (-way * Math.PI) / 2 / die.quarter);
   const spun = (die.spin * 3 * Math.max(0, left - 0.35) * TICK) / 1000;
-  die.turn = after(spin(-spun), after(back, turn));
+  const since = die.twistedAt - at;
+  const twisted = smooth((since + TICK) / TWIST) - smooth(since / TWIST);
+  die.turn = after(spin((die.twist * twisted * Math.PI) / 2 - spun), after(back, turn));
 }
 
 function moveOf(die: Rolling): Move {
