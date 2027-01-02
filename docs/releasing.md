@@ -2,7 +2,7 @@
 
 ## The web app
 
-The first time needs the owner's yes: see the issue "Put the web app online for the first time".
+The owner said yes to the first time on 2027-01-02. Later versions go online without asking again, when all checks pass: see the issue "Put the web app online for the first time". Every release of the Android app still needs the owner's yes.
 
 **Before the key goes in,** set this up on GitHub. No file here can do it, and nothing warns when it is missing:
 
