@@ -96,9 +96,9 @@ test('a whole game against a bot works without a connection', async () => {
 
 test('a throw is heard and felt, and shaking the phone rolls', async () => {
   const page = await open();
-  // The image of Android 14 says that it has a mouse, and then the app offers no shaking.
-  const canShake = phone.android() > 34;
-  if (canShake) {
+  // The image of Android 14 says that it has a mouse. Then the app does not vibrate, and offers no shaking.
+  const hasFinger = phone.android() > 34;
+  if (hasFinger) {
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('checkbox', { name: /^Shake/ }).check();
     await page.getByRole('button', { name: 'Back' }).click();
@@ -111,9 +111,9 @@ test('a throw is heard and felt, and shaking the phone rolls', async () => {
   await expect.poll(() => page.evaluate(() => window.knocks)).toBeGreaterThan(4);
   await expect.poll(() => phone.isPlaying(id)).toBe(true);
   await expect(button(page, /^Roll/)).toBeVisible();
-  await expect.poll(() => phone.lastVibration(id)).not.toBe(atFirst);
   expect(await page.evaluate(() => window.refused)).toEqual([]);
-  if (!canShake) return;
+  if (!hasFinger) return;
+  await expect.poll(() => phone.lastVibration(id)).not.toBe(atFirst);
   const before = phone.lastVibration(id);
 
   await nextDice(page, 6, 6, 6, 6, 6);

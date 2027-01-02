@@ -18,7 +18,10 @@ export const shell = (command: string) => adb('shell', command).trim();
 export function install(apk: string): string {
   inside(['sh', '-c', 'cat > /tmp/app.apk'], readFileSync(apk));
   const packages = () => shell('pm list packages -3').split('\n');
-  for (const line of packages().filter(Boolean)) adb('uninstall', line.replace('package:', ''));
+  const before = packages().filter(Boolean);
+  for (const line of before) adb('uninstall', line.replace('package:', ''));
+  // A second later Android 14 ends what is left of it, and then also an app that has just started.
+  if (before.length > 0) shell('sleep 2');
   adb('install', '/tmp/app.apk');
   return (packages()[0] ?? '').replace('package:', '');
 }
@@ -156,7 +159,7 @@ export function shakePhone() {
 
 /** When and how long the motor of the phone last ran for the app, or nothing. Remembers earlier tests too. */
 export const lastVibration = (id: string) =>
-  shell(`dumpsys vibrator_manager | grep 'finished' | grep ' ${id} ' | tail -1`);
+  shell(`dumpsys vibrator_manager | grep 'finished' | grep '${id}' | tail -1`);
 
 /** If Android is playing sound of the app now. */
 export const isPlaying = (id: string) =>
