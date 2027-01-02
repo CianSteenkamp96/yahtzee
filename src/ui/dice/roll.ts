@@ -27,6 +27,10 @@ const APART = 1.35;
 /** A throw in which dice come this much closer, or this far over the edge, is tried again, so often. */
 const SLACK = 0.12;
 const TRIES = 8;
+/** The same when a die turns back so many times a second. It has no room, so it shakes and does not roll. */
+const SHAKES = 12;
+/** A die that no try gives room jumps above its place. A jump takes about so many milliseconds. */
+const TOSS = 240;
 /** After a die fell flat it still rattles a moment. */
 const RATTLE = { ms: 45, height: 0.03 };
 /** Before the end of a throw the last die lies still, so that its last knock can be heard. */
@@ -119,6 +123,10 @@ type Rolling = {
   bumpedAt: number;
   moments: Moment[];
   bumps: Hit[];
+  /** How often it turned back on the table. */
+  turnedBack: number;
+  /** It stays above its place once it came down, so for the others it lies there. */
+  isTossed: boolean;
 };
 
 /** Each side on which this is over the edge: how far, and the way back in. In a corner that is two. */
@@ -169,6 +177,7 @@ function hasRoom(
  * fly in from one side. So where they end is given, and what the dice show is not even known here. On
  * the table, dice that meet and dice that reach the edge bounce back, so none lands on another one.
  * They may cross only while they fly in. `random` only makes throws look different.
+ * A die that shakes in every try is tossed: it jumps above its place. The others are then worked out again.
  */
 export function planLongThrow(
   ground: Ground,
@@ -177,13 +186,23 @@ export function planLongThrow(
   random: () => number,
 ): (Move | null)[] {
   const apart = apartOn(ground);
-  let best = attempt(ground, thrown, ms, apart, random);
-  for (let tries = 1; tries < TRIES && best.clearance < apart - SLACK; tries++) {
-    const next = attempt(ground, thrown, ms, apart, random);
-    if (next.clearance > best.clearance) best = next;
+  const tossed = new Set<number>();
+  for (;;) {
+    let best = attempt(ground, thrown, ms, apart, random, tossed);
+    for (let tries = 1; tries < TRIES && !isFine(best, apart); tries++) {
+      const next = attempt(ground, thrown, ms, apart, random, tossed);
+      const calmer = best.shaking.length - next.shaking.length;
+      if (calmer > 0 || (calmer === 0 && next.clearance > best.clearance)) best = next;
+    }
+    const [worst] = best.shaking;
+    // At the latest this ends when all are tossed.
+    if (worst === undefined) return best.dice.map((die) => die && moveOf(die));
+    tossed.add(worst);
   }
-  return best.dice.map((die) => die && moveOf(die));
 }
+
+const isFine = ({ shaking, clearance }: ReturnType<typeof attempt>, apart: number) =>
+  shaking.length === 0 && clearance >= apart - SLACK;
 
 function attempt(
   { places, keepsHeld, edge }: Ground,
@@ -191,6 +210,7 @@ function attempt(
   ms: number,
   apart: number,
   random: () => number,
+  tossed: ReadonlySet<number>,
 ) {
   const between = (low: number, high: number) => low + (high - low) * random();
   const shape = ms < LONG_FROM ? LONGER : LONG;
@@ -201,8 +221,11 @@ function attempt(
   const chosen: { place: Place; way: number }[] = [];
   const dice = places.map((place, index): Rolling | null => {
     if (!thrown[index]) return null;
+    const isTossed = tossed.has(index);
+    const end = latest * between(0.93, 1);
     let time = 0;
-    const jumps = [shape.fall, ...shape.bounces].map((jump) => jump * between(0.9, 1.1));
+    const bounces = isTossed ? jumpsIn(end - shape.fall) : shape.bounces;
+    const jumps = [shape.fall, ...bounces].map((jump) => jump * (isTossed ? 1 : between(0.9, 1.1)));
     const landings = jumps.map((jump) => {
       time += jump;
       return time;
@@ -217,8 +240,10 @@ function attempt(
       // More than any two differ. Without room on all four, the one that fits best is still taken.
       return { way, fits: hasRoom(place, way, others, edge, apart) ? fits : fits - 4 };
     });
-    const { way } = ways.reduce((a, b) => (b.fits > a.fits ? b : a));
-    chosen.push({ place, way });
+    const best = ways.reduce((a, b) => (b.fits > a.fits ? b : a));
+    // Turned this way, a tossed die never comes over the dice beside it.
+    const way = isTossed ? ((place.angle + (random() < 0.5 ? 90 : 270)) * Math.PI) / 180 : best.way;
+    if (!isTossed) chosen.push({ place, way });
     return {
       place,
       x: place.x,
@@ -232,10 +257,12 @@ function attempt(
       landings,
       first: landings[0] as number,
       last: time,
-      end: latest * between(0.93, 1),
+      end,
       bumpedAt: 0,
       moments: [],
       bumps: [],
+      turnedBack: 0,
+      isTossed,
     };
   });
 
@@ -243,7 +270,7 @@ function attempt(
   let closest = Number.POSITIVE_INFINITY;
   let farthest = 0;
   const isDown = (die: Rolling, at: number) => at >= die.first;
-  const moves = (die: Rolling, at: number) => isDown(die, at) && at <= die.end;
+  const moves = (die: Rolling, at: number) => !die.isTossed && isDown(die, at) && at <= die.end;
 
   function bump(die: Rolling, at: number, force: number) {
     if (force > 0.1 && Math.abs(die.bumpedAt - at) > ONE_BUMP) die.bumps.push({ at, force });
@@ -252,6 +279,7 @@ function attempt(
   function turnBy(die: Rolling, x: number, y: number) {
     const [toX, toY] = [die.toX + x, die.toY + y];
     const size = Math.hypot(toX, toY) || 1;
+    if (toX * die.toX + toY * die.toY < 0) die.turnedBack++;
     die.toX = toX / size;
     die.toY = toY / size;
   }
@@ -298,7 +326,44 @@ function attempt(
       });
     });
   }
-  return { dice, clearance: closest - farthest };
+  const often = (index: number) => {
+    const die = dice[index];
+    return die ? (die.turnedBack / (die.end - die.first)) * 1000 : 0;
+  };
+  const shaking = [...dice.keys()].filter((index) => often(index) >= SHAKES);
+  return {
+    dice,
+    /** The one that shakes most is first. */
+    shaking: shaking.sort((a, b) => often(b) - often(a)),
+    clearance: closest - farthest,
+  };
+}
+
+/** Jumps that fill this time together, each a little shorter than the one before. */
+function jumpsIn(ms: number): number[] {
+  const count = Math.ceil(ms / TOSS);
+  const shrinks = (jump: number) => 1.08 - (0.16 * jump) / (count - 1);
+  return Array.from({ length: count }, (_, jump) => (ms / count) * shrinks(jump));
+}
+
+/**
+ * How a tossed die stands. Each time it lands on an edge and goes on over it, and only the last time flat.
+ * So it is flat at the top of a jump, and there it needs the least room above it.
+ */
+function turnOfTossed({ place, toX, toY, landings }: Rolling, at: number): Rotation {
+  const next = landings.findIndex((landing) => landing > at);
+  if (next < 0) return FLAT;
+  const [from, to] = [landings[next - 1] as number, landings[next] as number];
+  const left = (to - at) / (to - from);
+  const jumps = landings.length - 1 - next;
+  const [x, y] = inside(place, -toY, toX);
+  return tip(x, y, (-Math.PI / 2) * (jumps === 0 ? left / 2 : jumps - 0.5 + left));
+}
+
+/** A direction on the table, for a die that lies at an angle and is turned inside that. */
+function inside({ angle }: Place, x: number, y: number): [number, number] {
+  const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+  return [cos * x + sin * y, cos * y - sin * x];
 }
 
 /** Writes down where a die is, and goes one tick back in time. */
@@ -316,25 +381,19 @@ function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading
     const part = (at - from) / (to - from);
     height = topOf(to - from) * 4 * part * (1 - part);
   }
+  if (die.isTossed && !isFalling) die.turn = turnOfTossed(die, at);
   const { x, y, turn } = die;
   die.moments.push({ at, x, y, height: height + lift(turn), turn, isRolling });
 
   const left = (die.end - at) / (die.end - die.first);
   const speed = isFalling ? FLIGHT : slowest + (fastest - slowest) * left;
   const way = (speed * TICK) / 1000;
-  die.x -= die.toX * way;
-  die.y -= die.toY * way;
-  // The die lies at an angle, and is turned inside that.
-  const [cos, sin] = [
-    Math.cos((die.place.angle * Math.PI) / 180),
-    Math.sin((die.place.angle * Math.PI) / 180),
-  ];
-  const [axisX, axisY] = [-die.toY, die.toX];
-  const back = tip(
-    cos * axisX + sin * axisY,
-    cos * axisY - sin * axisX,
-    (-way * Math.PI) / 2 / die.quarter,
-  );
+  if (isFalling || !die.isTossed) {
+    die.x -= die.toX * way;
+    die.y -= die.toY * way;
+  }
+  const [axisX, axisY] = inside(die.place, -die.toY, die.toX);
+  const back = tip(axisX, axisY, (-way * Math.PI) / 2 / die.quarter);
   const spun = (die.spin * 3 * Math.max(0, left - 0.35) * TICK) / 1000;
   die.turn = after(spin(-spun), after(back, turn));
 }
@@ -369,7 +428,8 @@ function moveOf(die: Rolling): Move {
   const hits = [
     ...jumps,
     ...tumbles(moments.filter(({ isRolling }) => isRolling)),
-    { at: end, force: 0.26 },
+    // A tossed die ends with a landing.
+    ...(die.isTossed ? [] : [{ at: end, force: 0.26 }]),
     { at: ms, force: 0.1 },
     ...die.bumps,
   ];

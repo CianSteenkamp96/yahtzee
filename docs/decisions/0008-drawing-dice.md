@@ -20,9 +20,14 @@ Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or 
 - **A longer throw is worked out backwards,** in `roll.ts`: from dice that lie still to dice that fly in. So they end exactly where they have to. A die turns as far as it rolls,
   and its height follows from how it stands on the table. It gets no numbers, so it cannot know or decide a roll.
 - **On the way, dice that meet and dice that reach the edge bounce apart.** They cross only while they fly in. Going through each other on the table, which nobody minds in 0.9 seconds, would
-  show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and the one with the most room wins. That takes a few milliseconds.
-- **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. Where Studio
-  has two rows on a phone, this is not enough: any die of the top row can still shake. At 412 x 915 about 4 of 10 throws have such a die with nothing held, and 6 of 10 with two held. That is #50.
+  show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and of those that are as calm the one with the most room wins. That takes a few milliseconds, and about a tenth of a second on a phone that is 20 times slower.
+- **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. Of the eight tries, the one in which
+  the fewest dice shake wins.
+- **A die that no try gives room is tossed.** It falls on its own place and jumps there until the others lie still too, with a knock each time. It lands on an edge and goes on over it, and only the last time flat, so at the top of a jump it needs the least
+  room. It turns over one line, from left to right, so it stays off the dice beside it. Jumps last at most a quarter of a second, or Studio cuts off its top on a phone. In practice it is the middle one of three, with held dice on both sides and below.
+  With none held, every die rolls.
+- **In Studio a die may come closer to the sides than half its diagonal.** Without that, a phone of 412 wide has no room for three dice in a row. So the middle of a die in the air can come to about 0.38 die from the side, and of one at an angle up to
+  0.3 die is cut off there for a moment. That is fine in a throw.
 - **Each look says what its dice land on,** as a `Ground`: where they lie for this new roll, and the edge. Lounge asks `lieOf` and has held dice on the rail, out of the way. Studio measures the
   dice on the screen, because the style sheet chooses between one row and two. Held dice there are in the way, and the others bounce off them.
 - **With less motion it is always the short time,** because nobody should wait for dice that do not roll.

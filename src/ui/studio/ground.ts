@@ -2,6 +2,8 @@ import type { Ground } from '../dice/index.ts';
 
 /** From the middle of a die to its corner, in die sizes. */
 const CORNER = Math.SQRT1_2;
+/** To the sides there is less room, so there the corner of a die at an angle can be cut off for a moment. */
+const HALF = 0.5;
 /**
  * On a low phone there is less room than dice need to pass each other. Then they roll over the button
  * for a moment, which does nothing during a throw, and not behind the card, where nobody sees them.
@@ -28,7 +30,7 @@ export function studioGround({ dice }: { dice: HTMLElement }): Ground {
   const floor = (dice.closest('.studio-floor') ?? dice).getBoundingClientRect();
   const area = (dice.parentElement ?? dice).getBoundingClientRect();
   const farthest = Math.max(...places.map(({ x }) => Math.abs(x)));
-  const aside = Math.max(farthest, floor.width / 2 / size - CORNER);
+  const aside = Math.max(farthest, floor.width / 2 / size - HALF);
   const up = (middle.y - area.top) / size - CORNER;
   const down = (area.bottom - middle.y) / size - CORNER;
   return {

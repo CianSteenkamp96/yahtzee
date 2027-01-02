@@ -1,29 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import { pulsesOf } from '../../platform/vibration.ts';
 import { lieOf, loungeGround } from '../lounge/lie.ts';
+import { STUDIO_GROUNDS } from '../studio/testing.ts';
 import { seeded } from '../testing.ts';
 import { type Ground, planLongThrow } from './roll.ts';
 import type { Move, Pose } from './throw.ts';
 import { IN_A_ROW, pulseGap, ROLL_MS } from './use-throw.ts';
 
 const HELD = { none: [], some: [1, 3] };
-/** As Studio has it when there is room: three above two. */
-const TWO_ROWS: Ground = {
-  places: [
-    [-1.25, -0.66],
-    [0, -0.66],
-    [1.25, -0.66],
-    [-0.62, 0.66],
-    [0.62, 0.66],
-  ].map(([x = 0, y = 0]) => ({ x, y, angle: 0 })),
-  keepsHeld: true,
-  edge: { left: -1.9, right: 1.9, top: -1.1, bottom: 1.1 },
-};
 const thrownWith = (held: readonly number[]) => [0, 1, 2, 3, 4].map((die) => !held.includes(die));
 const GROUNDS = {
   'the tray': (roll: number) => loungeGround({ roll: `game ${roll}` }),
   'one row': () => IN_A_ROW,
-  'two rows': () => TWO_ROWS,
+  'two rows': () => STUDIO_GROUNDS['412 x 915'],
 };
 const LENGTHS = { longer: ROLL_MS.longer, long: ROLL_MS.long };
 
@@ -188,12 +177,6 @@ test.each(Object.values(LENGTHS))('in %i ms a die between held ones does not rat
   expect(hits / moves.length).toBeLessThan(ms / 100);
 });
 
-/** As on a phone of 360 x 640, where Studio has one row and hardly any room around it. */
-const LOW_PHONE: Ground = {
-  places: [-2, -1, 0, 1, 2].map((place) => ({ x: place * 1.214, y: 0, angle: 0 })),
-  keepsHeld: true,
-  edge: { left: -2.51, right: 2.51, top: -0.6, bottom: 1.1 },
-};
 /** How often a die turns back on the table, in a second. */
 function turnsBack({ ms, poses, hits }: Move): number {
   const down = poses.filter(({ at }) => at * ms > (hits[0]?.at ?? 0));
@@ -208,22 +191,110 @@ function turnsBack({ ms, poses, hits }: Move): number {
   return back.length / ((ms - (hits[0]?.at ?? 0)) / 1000);
 }
 
-describe.each(Object.entries(LENGTHS))('in one row, a throw that rolls %s', (_, ms) => {
-  test.each([
-    ['in the settings', IN_A_ROW],
-    ['on a low phone', LOW_PHONE],
-  ])('does not shake in place between two others: %s', (_, ground) => {
+/** A die that is tossed stays above its place once it came down. */
+const isTossed = (move: Move) =>
+  move.poses.every(({ at, x, y }) => at * move.ms < firstHit(move) || Math.hypot(x, y) < 1e-6);
+const PLACES: Record<string, (roll: number) => Ground> = {
+  ...Object.fromEntries(
+    Object.entries(STUDIO_GROUNDS).map(([size, ground]) => [`Studio, ${size}`, () => ground]),
+  ),
+  'the settings': GROUNDS['one row'],
+  Lounge: GROUNDS['the tray'],
+};
+
+describe.each(Object.entries(LENGTHS))('with room or without, a throw that rolls %s', (_, ms) => {
+  test.each(Object.entries(PLACES))('does not shake in place: %s', (_, groundOf) => {
     // Every choice of held dice, except all five.
     for (let choice = 0; choice < 31; choice++) {
       const thrown = [0, 1, 2, 3, 4].map((die) => !((choice >> die) & 1));
       for (let seed = 1; seed <= 20; seed++) {
-        for (const move of planLongThrow(ground, thrown, ms, seeded(seed * 7919 + choice))) {
+        for (const move of planLongThrow(groundOf(seed), thrown, ms, seeded(seed * 7919 + choice)))
           if (move) expect(turnsBack(move)).toBeLessThan(15);
-        }
       }
     }
   });
 
+  test.each(Object.entries(PLACES))('tosses no die when none is held: %s', (_, groundOf) => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const moves = planLongThrow(groundOf(seed), thrownWith([]), ms, seeded(seed * 7919));
+      expect(moves.filter((move) => move && isTossed(move))).toEqual([]);
+    }
+  });
+
+  describe.each(['390 x 844', '412 x 915'] as const)('and a die has none, at %s', (size) => {
+    const all = Array.from({ length: 60 }, (_, seed) =>
+      // Die 5 rolls around it in half of them.
+      planLongThrow(
+        STUDIO_GROUNDS[size],
+        thrownWith(seed % 2 ? [0, 2, 3] : [0, 2, 3, 4]),
+        ms,
+        seeded(seed * 7919),
+      ),
+    ).map((moves) => moves[1] as Move);
+    const tossed = all.filter(isTossed);
+
+    test('it is tossed: it comes down on its place, and lands there again and again', () => {
+      expect(tossed.length).toBeGreaterThan(all.length / 4);
+      for (const { ms: time, poses, hits } of tossed) {
+        expect(Math.hypot(poses[0]?.x ?? 0, poses[0]?.y ?? 0)).toBeGreaterThan(1);
+        const down = hits.filter(({ force }) => force > 0.1).map(({ at }) => at);
+        expect(down.length).toBeGreaterThanOrEqual(ms / 400);
+        for (const at of down.slice(0, -1))
+          expect(poseAt({ ms: time, poses, hits }, at).height).toBeLessThan(0.3);
+      }
+    });
+
+    test('it stays as long in the air as others roll, and is felt until its end', () => {
+      for (const { ms: time, hits } of tossed) {
+        expect(time).toBeGreaterThan(ms * 0.85);
+        expect(time).toBeLessThan(ms - 90);
+        const felt = hits.filter(({ force }) => force >= 0.25).map(({ at }) => at);
+        for (const [index, at] of felt.slice(1).entries()) {
+          expect(at - (felt[index] as number)).toBeLessThan(400);
+        }
+        expect(time - (felt.at(-1) ?? 0)).toBeLessThan(60);
+      }
+    });
+
+    test('it lands on an edge each time, and only the last time flat, with one knock', () => {
+      for (const { ms: time, poses, hits } of tossed) {
+        for (const [index, { at }] of hits.slice(0, -2).entries()) {
+          const next = poses.find((pose) => pose.at * time >= at);
+          // In a quarter turn this goes from 1 to 0.
+          expect(Math.abs(next?.turn[4] ?? 9)).toBeGreaterThan(0.55);
+          expect(Math.abs(next?.turn[4] ?? 9)).toBeLessThan(0.85);
+          expect((hits[index + 1]?.at ?? 0) - at).toBeGreaterThan(150);
+        }
+      }
+    });
+
+    test('it stays off the dice beside it: on the table it only turns over the line between them', () => {
+      for (const { ms: time, poses, hits } of tossed) {
+        for (const { at, turn } of poses) {
+          if (at * time < (hits[0]?.at ?? 0)) continue;
+          // What is left and right of it stays there.
+          expect(Math.abs(turn[0])).toBeCloseTo(1);
+        }
+        expect(poses.at(-1)?.turn).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      }
+    });
+
+    test('it does not jump so high that it goes out of sight, each time a little lower', () => {
+      for (const { ms: time, poses, hits } of tossed) {
+        const down = [...hits.filter(({ force }) => force > 0.1).map(({ at }) => at)];
+        const tops = down.slice(1).map((end, index) => {
+          const from = down[index] as number;
+          const inAir = poses.filter(({ at }) => at * time > from && at * time < end);
+          return Math.max(...inAir.map(({ height }) => height));
+        });
+        expect(Math.max(...tops)).toBeLessThan(0.65);
+        expect(tops.at(-1)).toBeLessThan(tops[0] as number);
+      }
+    });
+  });
+});
+
+describe.each(Object.entries(LENGTHS))('in one row, a throw that rolls %s', (_, ms) => {
   test('still has dice that roll along the row, next to those that leave it', () => {
     let without = 0;
     for (let seed = 1; seed <= 300; seed++) {
