@@ -28,11 +28,29 @@ else
 fi
 docker run --detach --name "$name" --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /dev/kvm)" \
   --device /dev/kvm --publish "127.0.0.1:${ANDROID_PORT:-5470}:9222" "$image" start-emulator >/dev/null
-for _ in $(seq 150); do
-  sleep 2
-  if [ "$(docker exec "$name" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then exit 0; fi
-  if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != true ]; then break; fi
-done
-echo 'The phone did not start:' >&2
-docker logs --tail 40 "$name" >&2 || true
-exit 1
+is_on() {
+  for _ in $(seq 150); do
+    sleep 2
+    if [ "$(docker exec "$name" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then return 0; fi
+    if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != true ]; then break; fi
+  done
+  echo 'The phone did not start:' >&2
+  docker logs --tail 40 "$name" >&2 || true
+  exit 1
+}
+is_on
+if [ -n "$older" ]; then exit 0; fi
+
+# It has no graphics card. On a busy computer drawing can take longer than the 5 seconds after which Android closes an app that does
+# not answer. With this it waits 4 times as long: Android has it for emulated phones. It only reads it when it starts.
+docker exec "$name" sh -ec '
+  for _ in $(seq 30); do
+    adb root >/dev/null 2>&1 || true
+    sleep 2
+    if [ "$(timeout 10 adb shell id -u 2>/dev/null)" = 0 ]; then break; fi
+  done
+  adb shell "setprop ro.hw_timeout_multiplier 4; stop; setprop sys.boot_completed 0; start"
+'
+is_on
+# As it was: no test may do more than the shell of a real phone.
+docker exec "$name" sh -ec 'adb unroot >/dev/null; sleep 2; timeout 60 adb wait-for-device'
