@@ -141,6 +141,8 @@ export async function tap(text?: string | RegExp) {
   tapOn(await until(() => visible().find(isWanted), `${text ?? 'a switch'}`, 30));
 }
 
-/** The version code that Android knows. */
+/** The version code that Android knows. While it changes the app there can be none for a moment. */
 export const versionCode = (id: string) =>
-  Number(shell(`dumpsys package ${id} | grep -m1 versionCode`).match(/versionCode=(\d+)/)?.[1]);
+  Number(
+    shell(`dumpsys package ${id} | grep -m1 versionCode || true`).match(/versionCode=(\d+)/)?.[1],
+  );

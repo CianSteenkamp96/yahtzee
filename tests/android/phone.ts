@@ -67,15 +67,16 @@ export async function pageOf(id: string): Promise<Page> {
 /** Lets go of the page. It stays as it is. */
 export const lookAway = (page: Page) => page.context().browser()?.close();
 
-/** Between two screens there is nothing in front for a moment. Then it looks again. */
+/** What `grep` finds. While one screen takes over from another that can be nothing for a moment, so it looks again. */
+const found = (command: string) =>
+  shell(`for _ in $(seq 50); do ${command} && break; sleep 0.1; done`);
+
 export const isInFront = (id: string) =>
-  shell(
-    'for _ in $(seq 50); do dumpsys activity activities | grep topResumedActivity && break; sleep 0.1; done',
-  ).includes(id);
+  found('dumpsys activity activities | grep topResumedActivity').includes(id);
 
 /** If the app keeps the screen on now. */
 export const keepsScreenOn = (id: string) =>
-  shell('dumpsys window | grep mHoldScreenWindow').includes(` ${id}/`);
+  found('dumpsys window | grep mHoldScreenWindow').includes(` ${id}/`);
 
 /** Touches the middle of the screen. */
 export const touch = () => shell('input tap 540 1200');
@@ -104,7 +105,7 @@ export const isPlaying = (id: string) =>
 export const setOffline = (isOffline: boolean) =>
   shell(`cmd connectivity airplane-mode ${isOffline ? 'enable' : 'disable'}`);
 export const isOffline = () =>
-  shell('dumpsys connectivity | grep "Active default network"').endsWith('none');
+  found('dumpsys connectivity | grep "Active default network"').endsWith('none');
 
 /** Kills only the page in the app, as Android does when it has too little memory. */
 export const crashPage = () =>
@@ -145,7 +146,7 @@ export const setCamera = (isThere: boolean) =>
 export const setNight = (isNight: boolean) => shell(`cmd uimode night ${isNight ? 'yes' : 'no'}`);
 
 /** If the time and the buttons of Android are light, for a dark page. */
-export const hasLightIcons = (id: string) =>
-  !/LIGHT_STATUS_BARS|LIGHT_NAVIGATION_BARS/.test(
-    shell(`dumpsys window windows | grep -A10 ' ${id}/'`),
-  );
+export const hasLightIcons = (id: string) => {
+  const window = found(`dumpsys window windows | grep -A10 ' ${id}/'`);
+  return window !== '' && !/LIGHT_STATUS_BARS|LIGHT_NAVIGATION_BARS/.test(window);
+};
