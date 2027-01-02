@@ -121,6 +121,7 @@ It does not see the Android SDK, so look at that yourself each time. If nothing 
 | AndroidX and JUnit | `android/app/build.gradle` | The same | Step 3 makes it from the first download. There is no second source |
 | Gradle's plugin for Android | `android/build.gradle` | Only to the version in `node_modules/@capacitor/android/capacitor/build.gradle`, with a new Capacitor | The same |
 | The Android SDK | `ADD` in `scripts/android/Dockerfile`, with the names of the files below it. The revision of the platform is also in `platform.xml` | Platform and phone: another revision of 37.0. Another Android is an issue of its own. Build tools: only to what the plugin asks for. The others: any | Step 2 |
+| The images of Android 8.1, 9, 10 and 14 | `scripts/android/phone.sh` | Leave them, unless there is a reason: they stand for old phones | As for the SDK. They are in the second list |
 
 1. **Run `npm ci` and `npm run android` before you change anything.** Step 3 needs what that makes.
 2. **Change the versions and hashes.**

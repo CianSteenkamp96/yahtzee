@@ -61,14 +61,17 @@ docker exec "$name" sh -ec '
   good=0
   for _ in $(seq 60); do
     sleep 1
-    if [ "$(timeout 10 adb shell id -u 2>/dev/null)" = 2000 ]; then
-      good=$((good + 1))
-      if [ "$good" = 5 ]; then break; fi
-    else
-      good=0
-      timeout 10 adb unroot >/dev/null 2>&1 || true
-    fi
+    now=$(timeout 10 adb shell "echo \$(id -u) \$(getprop ro.hw_timeout_multiplier)" 2>/dev/null) || now=
+    case "$now" in
+      "2000 4") good=$((good + 1)); if [ "$good" = 5 ]; then exit 0; fi ;;
+      2000*) good=0 ;;
+      *) good=0; timeout 10 adb unroot >/dev/null 2>&1 || true ;;
+    esac
   done
-  [ "$good" = 5 ] || { echo "The phone still has root, or adb does not stay connected" >&2; exit 1; }
-  [ "$(timeout 10 adb shell getprop ro.hw_timeout_multiplier)" = 4 ] || { echo "The phone does not wait longer" >&2; exit 1; }
+  case "$now" in
+    "2000 4" | "") echo "adb does not stay connected to the phone" >&2 ;;
+    2000*) echo "The phone does not wait longer" >&2 ;;
+    *) echo "The phone still has root" >&2 ;;
+  esac
+  exit 1
 '

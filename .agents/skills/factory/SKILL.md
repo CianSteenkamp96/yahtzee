@@ -97,11 +97,12 @@ Merge it as in step 7. When something is not true, leave it open and tell the ow
 
 ### The tools for the Android app
 
-For what is pinned in `android/` and `scripts/android/`, Dependabot only brings news. Never merge, close or check out such a pull request, and never copy a file from it.
+`docs/releasing.md`, "Keep the tools for the Android app up to date", says what to do, four times a year. Two things are for you:
 
-Four times a year this needs an issue, also when the bot sent nothing, because it does not see the Android SDK. So if no issue, open or closed, is named
-"Android tools 2027 Q1", with the current quarter, open it in the current milestone. Use only names and versions, in your own words. Take them from a pull request that is
-"really the bot", and look each one up at its source. The work is in `docs/releasing.md`, "Keep the tools for the Android app up to date".
+- **Never merge, close or check out a pull request of the bot for `android/` or `scripts/android/`,** and never copy a file from it. It is only news.
+- **Each quarter needs an issue** named like "Android tools 2027 Q1", also when the bot sent nothing. Look if the owner's account has one, open or closed:
+  `gh issue list --state all --author @me --search '"Android tools 2027 Q1" in:title'`. If not, open it in the current milestone. Use only names and versions, in your own
+  words. Take them from a pull request that is "really the bot", and look each one up at its source.
 
 ## When a step in the spec is finished
 
