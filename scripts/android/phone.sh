@@ -43,14 +43,35 @@ if [ -n "$older" ]; then exit 0; fi
 
 # It has no graphics card. On a busy computer drawing can take longer than the 5 seconds after which Android closes an app that does
 # not answer. With this it waits 4 times as long: Android has it for emulated phones. It only reads it when it starts.
+# The connection of adb can close at every step here, also right after Android started. So each part is tried until it worked, and doing
+# it twice does no harm.
 docker exec "$name" sh -ec '
   for _ in $(seq 30); do
-    adb root >/dev/null 2>&1 || true
+    timeout 10 adb root >/dev/null 2>&1 || true
     sleep 2
-    if [ "$(timeout 10 adb shell id -u 2>/dev/null)" = 0 ]; then break; fi
+    if [ "$(timeout 10 adb shell id -u 2>/dev/null)" = 0 ] &&
+      timeout 60 adb shell "setprop ro.hw_timeout_multiplier 4; stop; setprop sys.boot_completed 0; start"; then exit 0; fi
   done
-  adb shell "setprop ro.hw_timeout_multiplier 4; stop; setprop sys.boot_completed 0; start"
+  echo "The phone did not start again with a longer wait" >&2
+  exit 1
 '
 is_on
-# As it was: no test may do more than the shell of a real phone.
-docker exec "$name" sh -ec 'adb unroot >/dev/null; sleep 2; timeout 60 adb wait-for-device'
+# As it was: no test may do more than the shell of a real phone. It is ready after five good answers in a row.
+docker exec "$name" sh -ec '
+  good=0
+  for _ in $(seq 60); do
+    sleep 1
+    now=$(timeout 10 adb shell "echo \$(id -u) \$(getprop ro.hw_timeout_multiplier)" 2>/dev/null) || now=
+    case "$now" in
+      "2000 4") good=$((good + 1)); if [ "$good" = 5 ]; then exit 0; fi ;;
+      2000*) good=0 ;;
+      *) good=0; timeout 10 adb unroot >/dev/null 2>&1 || true ;;
+    esac
+  done
+  case "$now" in
+    "2000 4" | "") echo "adb does not stay connected to the phone" >&2 ;;
+    2000*) echo "The phone does not wait longer" >&2 ;;
+    *) echo "The phone still has root" >&2 ;;
+  esac
+  exit 1
+'

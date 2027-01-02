@@ -101,13 +101,18 @@ export const memoryOf = (id: string) =>
 export const pressBack = () => shell('input keyevent KEYCODE_BACK');
 
 /** Everything that is on the screen now, also of Android itself: its text and where its middle is. */
-function parts(): Part[] {
-  const xml = inside([
-    'adb',
-    'exec-out',
-    ': > /data/local/tmp/screen.xml; uiautomator dump /data/local/tmp/screen.xml >/dev/null 2>&1; cat /data/local/tmp/screen.xml',
-  ]);
-  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+const parts = () =>
+  partsIn(
+    inside([
+      'adb',
+      'exec-out',
+      ': > /data/local/tmp/screen.xml; uiautomator dump /data/local/tmp/screen.xml >/dev/null 2>&1; cat /data/local/tmp/screen.xml',
+    ]),
+  );
+
+/** The same, in what Android says about the screen. */
+export const partsIn = (xml: string): Part[] =>
+  [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const of = (name: string) => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '';
     const [left = 0, top = 0, right = 0, bottom = 0] =
       of('bounds').match(/\d+/g)?.map(Number) ?? [];
@@ -118,7 +123,6 @@ function parts(): Part[] {
       y: (top + bottom) / 2,
     };
   });
-}
 
 /** All text on the screen, as a screen reader finds it. */
 export const text = () =>
@@ -129,8 +133,13 @@ export const text = () =>
 const isIt = (wanted: string | RegExp) => (found: string) =>
   wanted instanceof RegExp ? wanted.test(found) : found.toLowerCase() === wanted.toLowerCase();
 
-/** What is on the screen now. The page also tells what is further down, without a place. */
-export const visible = () => parts().filter(({ x, y }) => x > 0 && y > 0);
+/** The phone of `start-emulator.sh` is 2400 high, and Back, Home and Recents take the last 126. The page goes on behind them. */
+const BUTTONS = 2400 - 126;
+/** What a finger can reach. The page also tells what is further down, without a place. */
+export const visibleIn = (all: readonly Part[]) =>
+  all.filter(({ x, y }) => x > 0 && y > 0 && y < BUTTONS);
+/** What is on the screen now. */
+export const visible = () => visibleIn(parts());
 export const tapOn = ({ x, y }: Part) => void shell(`input tap ${x} ${y}`);
 /** Shows what is further down. */
 export const swipeUp = () => void shell('input swipe 540 1800 540 600 200; sleep 1');

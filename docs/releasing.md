@@ -106,3 +106,48 @@ How such keys are made, for whoever starts again with another app. `app.p12` is 
 | The app key is stolen | Delete the Cloudflare key first. Android has no way to take a key back. Open an issue before the next release |
 | The address for updates is lost | Make a new place and its key, as in steps 2 and 3 of "Once, before the first release". In one pull request put the address in `android/gradle.properties`, run `node scripts/android/side.ts` and raise `version` by one step. Release it with `--first`, because nothing is online there. Then `npm run publish:web`, or `/get` keeps the old link. Everyone has to put that APK on top by hand, from `/get`. Their games stay |
 | The address of the web app is lost | Change `homepage`. The Android app does not notice. Games in the browser belong to the old address |
+
+## Keep the tools for the Android app up to date
+
+They are pinned with hashes, so they stay old until somebody moves them. **The moment to look is the start of January, April, July and October.** Then there is an issue named like "Android tools 2027 Q1", and Dependabot says what it found.
+It does not see the Android SDK, so look at that yourself each time. If nothing is new, close the issue.
+
+**Never merge Dependabot's pull request for these, check out its branch or copy a file from it,** also when its checks pass. Nobody compared its hashes. Make one of our own with everything in it. Leave the other open: it should close itself after that.
+
+| What | Pinned in | What may move | Where the hash comes from |
+|---|---|---|---|
+| Node and Java | `FROM` in `scripts/android/Dockerfile` | The hash of the same tag. Another Node goes with `.nvmrc`, another Java with Capacitor | The `Digest` at the top of `docker buildx imagetools inspect node:24-slim`, and the same for `eclipse-temurin:21-jdk-noble`. There is no second source |
+| Gradle | `android/gradle/wrapper/`, and its version and the hash of its jar in `scripts/android/one-place.test.ts` | Any stable version | Both from [Gradle's list](https://gradle.org/release-checksums/), "binary-only ZIP" and "wrapper JAR". Never from what you downloaded |
+| AndroidX and JUnit | `android/app/build.gradle` | The same | Step 3 makes it from the first download. There is no second source |
+| Gradle's plugin for Android | `android/build.gradle` | Only to the version in `node_modules/@capacitor/android/capacitor/build.gradle`, with a new Capacitor | The same |
+| The Android SDK | `ADD` in `scripts/android/Dockerfile`, with the names of the files below it. The revision of the platform is also in `platform.xml` | Platform and phone: another revision of 37.0. Another Android is an issue of its own. Build tools: only to what the plugin asks for. The others: any | Step 2 |
+| The images of Android 8.1, 9, 10 and 14 | `scripts/android/phone.sh` | Leave them, unless there is a reason: they stand for old phones | As for the SDK. They are in the second list |
+
+1. **Run `npm ci` and `npm run android` before you change anything.** Step 3 needs what that makes.
+2. **Change the versions and hashes.**
+   - Gradle: run this twice, because the first time the old version does it. Then delete `android/gradlew.bat`.
+     `scripts/android/gradle.sh wrapper --gradle-version <version> --gradle-distribution-sha256-sum <hash of the zip>`
+   - Android SDK: this shows the size, SHA-1 and name of the newest stable files in Google's lists.
+
+     ```sh
+     for list in repository2-3 sys-img/android/sys-img2-3; do
+       curl -sSf "https://dl.google.com/android/repository/$list.xml" | tr -d '\n ' | sed 's/<remotePackage/\n&/g' | grep channel-0 |
+         grep -oE '<size>[0-9]+</size><checksumtype="sha1">[0-9a-f]+</checksum><url>(platform-37\.0_|build-tools_r36_linux|platform-tools_[^<]*linux|emulator-linux|x86_64-37\.0_)[^<]*' |
+         sed 's/<[^>]*>/ /g'
+     done
+     ```
+
+     Download a new one from the address in the Dockerfile, and compare `stat -c %s` and `sha1sum` with the list. Stop if one differs. Only then pin its `sha256sum`. The list is on the same server as the file, so this only proves that it arrived whole.
+   - The licence of the SDK: this has to say `ddbc2ce695a1f9b16b4f4665f1e3a60149cf3c04`. Anything else is a new text. Only the owner can accept that, so ask first.
+     `curl -sSf https://dl.google.com/android/repository/repository2-3.xml | sed -n '/<license id="android-sdk-license"/,/<\/license>/p' | sha1sum`
+3. **Make the new hashes and the lock file,** if Gradle, a library or the plugin moved. Without an empty store some are left out.
+
+   ```sh
+   docker volume rm --force yahtzee-android-gradle
+   scripts/android/gradle.sh --write-locks --write-verification-metadata sha256 testTrialUnitTest assembleTrial assembleRelease assembleDebug
+   ```
+
+   Read the difference in `android/gradle/verification-metadata.xml` and `android/app/gradle.lockfile`. **Stop if a version that was there before got another or a second hash.** Only what you expect may be new, with a licence that rule 7 in `AGENTS.md` allows, and `CREDITS.md` stays true.
+4. **If something in `android/` changed,** run `node scripts/android/side.ts`. Add `--same` if `gradle.lockfile` is as it was: then no phone needs a new APK for it.
+5. **Try it:** `npm run check` and `npm run android`. Then `scripts/android/phone.sh` with `npm run test:android`, `phone.sh 34` with the same, and `phone.sh 27` with `npm run test:android -- older.spec`. GitHub runs only Android 17.
+6. **On GitHub "Android app", "Android updates" and "Android release" must pass,** like the other three.
