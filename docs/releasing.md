@@ -110,7 +110,7 @@ How such keys are made, for whoever starts again with another app. `app.p12` is 
 ## Keep the tools for the Android app up to date
 
 They are pinned with hashes, so they stay old until somebody moves them. **The moment to look is the start of January, April, July and October.** Then there is an issue named like "Android tools 2027 Q1", and Dependabot says what it found.
-It does not see the Android SDK, so look at that yourself each time. If nothing is new, close the issue.
+It does not see the Android SDK, and it can miss a new AndroidX: Google's list has no dates, and Dependabot then skips a version. So look at both yourself each time. If nothing is new, close the issue.
 
 **Never merge Dependabot's pull request for these, check out its branch or copy a file from it,** also when its checks pass. Nobody compared its hashes. Make one of our own with everything in it. Leave the other open: it should close itself after that.
 
@@ -127,6 +127,8 @@ It does not see the Android SDK, so look at that yourself each time. If nothing 
 2. **Change the versions and hashes.**
    - Gradle: run this twice, because the first time the old version does it. Then delete `android/gradlew.bat`.
      `scripts/android/gradle.sh wrapper --gradle-version <version> --gradle-distribution-sha256-sum <hash of the zip>`
+   - AndroidX: this shows the newest stable version of each.
+     `for name in activity appcompat; do curl -sSf "https://dl.google.com/android/maven2/androidx/$name/$name/maven-metadata.xml" | grep -oE '<version>[0-9.]+<' | tail -1; done`
    - Android SDK: this shows the size, SHA-1 and name of the newest stable files in Google's lists.
 
      ```sh
