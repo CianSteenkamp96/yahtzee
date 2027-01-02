@@ -8,6 +8,7 @@ import {
   canRemove,
   changedSetup,
   changePlayer,
+  chooseYou,
   cleanName,
   draftOf,
   isFull,
@@ -115,6 +116,22 @@ describe('"you"', () => {
   test('is nobody after that person is removed, also when one person is left', () => {
     const draft = removePlayer(people('Anna', 'Ben'), 0);
     expect(setupOf(draft)).toMatchObject({ seats: [{ name: 'Ben' }], you: null });
+  });
+  test('is the last person when they have no name, because the page calls them "You"', () => {
+    const two = addPlayer(FIRST, 'person');
+    const one = removePlayer(two, 0);
+    expect(shownNames(one)).toEqual(['Dot', 'You']);
+    expect(setupOf(one).you).toBe(1);
+    // Also when more people left after "you".
+    const three = removePlayer(addPlayer(two, 'person'), 0);
+    expect(setupOf(three).you).toBeNull();
+    expect(setupOf(removePlayer(three, 2)).you).toBe(1);
+  });
+  test('stays nobody when someone chose that, also with one person without a name', () => {
+    const nobody = chooseYou(addPlayer(FIRST, 'person'), null);
+    expect(setupOf(removePlayer(nobody, 0)).you).toBeNull();
+    const again = chooseYou(removePlayer(addPlayer(addPlayer(FIRST, 'person'), 'person'), 0), null);
+    expect(setupOf(removePlayer(again, 2)).you).toBeNull();
   });
   test('stays nobody, whoever comes or goes', () => {
     const nobody = { ...people('Anna', 'Ben'), you: null };

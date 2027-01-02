@@ -347,8 +347,9 @@ describe('choosing', () => {
     const answers: ((samples: Float32Array<ArrayBuffer>) => void)[] = [];
     world.load = () => new Promise((resolve) => answers.push(resolve));
     speaker.tap();
+    speaker.hear('leather', HITS);
     speaker.hear('felt', HITS);
-    speaker.hear('felt', HITS);
+    expect(answers).toHaveLength(2);
     answers[1]?.(new Float32Array(10));
     answers[0]?.(new Float32Array(10));
     await settle();

@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { Fragment } from 'preact';
 import { ROWS } from '../game/index.ts';
 import type { Setup, View } from '../session/index.ts';
 import { APP_NAME } from './app-name.ts';
@@ -64,6 +65,7 @@ export function Start(props: Props) {
               Add or change <Icon name="next" size={18} />
             </span>{' '}
             <small>
+              {gameOn && 'Next game: '}
               <WhoPlays setup={next} />
             </small>
           </button>
@@ -97,7 +99,7 @@ function WhoPlays({ setup }: { setup: Setup }) {
   return (
     <>
       {seats.map((seat, place) => (
-        <span key={names[place]}>
+        <Fragment key={names[place]}>
           <span class="start-name">
             {seat.kind === 'bot' && (
               <>
@@ -109,7 +111,7 @@ function WhoPlays({ setup }: { setup: Setup }) {
             {seat.kind === 'bot' && ` (${LEVEL_NAMES[seat.level].toLowerCase()})`}
           </span>
           {place < seats.length - 1 && ', '}
-        </span>
+        </Fragment>
       ))}
       {!(isAlone && you !== null) && (
         <span class="start-you"> Statistics for {you === null ? 'nobody' : names[you]}</span>

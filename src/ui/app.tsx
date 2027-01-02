@@ -98,8 +98,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     setHalt({ at, trouble: null });
     const result = await games.open();
     setAnswer({ status: result.status });
-    // Another tab may have changed these too.
-    setSettings({ ...store.read(), ...unkept.current });
+    readSettings();
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
     if (result.status === 'no-storage') {
@@ -123,6 +122,8 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     const stays = () => pages.place === from;
     if (result.ok) {
       have(result.session);
+      // It no longer counts, and this way it also does not when this game cannot be read later.
+      if (settings.nextGame) change({ nextGame: null });
       if (stays()) pages.enter('game');
       return;
     }
@@ -163,6 +164,14 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     unkept.current = isKept ? {} : all;
     return isKept;
   }
+
+  /** Again, because another tab may have changed them. */
+  const readSettings = () => setSettings({ ...store.read(), ...unkept.current });
+  useEffect(() => {
+    const again = () => document.hidden || readSettings();
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, []);
 
   const isIdle = useRef((): boolean => false);
   isIdle.current = () =>

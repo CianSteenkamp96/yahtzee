@@ -29,11 +29,12 @@
 - **The start, "New game" and the part "Game" in the settings show and change that one setup.** The last two with the same code, `game-choices.tsx`. Every change is kept at once, so going back
   loses nothing.
 - **A change never touches the game that is on.** Every page with the choices says so. At the end, "Same game again" is then "Play next game".
-- **`nextGame` has the `id` of the game that it comes `after`.** As soon as another game starts it no longer counts. So nobody has to remove it, also not another tab or an older
-  version that does not know it, and an old choice never comes back.
+- **`nextGame` has the `id` of the game that it comes `after`.** As soon as another game starts it no longer counts, also when that was in another tab or in an older
+  version that does not know it. The app that starts a game also removes it.
+- **A tab reads the settings again when it is shown, and when a game opens.** So it does not put back what was chosen in another tab.
 - **The start has lines, no list of controls.** We tried everyone as a button with their level. With six players and a game that is on, that was a wall, and the switch fell off a small screen.
 - **"Statistics for" is always on the page,** with "Nobody". It changes only when someone chooses, or removes that person: then it becomes nobody, also with one
-  person left, because that can be a guest. The start tells it too, unless you play alone and it is you.
+  person left, because that can be a guest. Only when that one has no name it is them, because the page calls them "You". The start tells it too, unless you play alone and it is you.
 - **Names never stop you.** An empty one becomes "Player 2", and the second Anna "Anna 2". A name has 12 letters at most, and 5 where there is little room.
 - **A bot can have any name, so every sentence says "Bot Anna",** also for a screen reader, and elsewhere the robot stands next to it. Otherwise it could pass for a person.
 

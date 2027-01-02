@@ -30,7 +30,7 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
   - Colours: ivory, white, black, red, orange, yellow, green, blue, purple, pink.
   - Materials: matte, shiny, wooden, marble, carbon, glass.
 - **Dice sounds:** wooden table, felt, leather cup, or none. Real recordings. You hear one when you choose it.
-- **How long the dice roll:** short (0.9 seconds), medium (1.6) or long (2.5). Medium is the standard, for the throws of people. Bots keep the short one. Dice, sound and vibration
+- **How long the dice roll:** short (0.9 seconds), medium (1.6, the standard) or long (2.5), for the throws of people. Bots keep the short one. Dice, sound and vibration
   last equally long.
 - **Vibration** on a throw of a person, not of a bot, on by default. **Shake to roll**, off by default. It never uses a saved roll, and never rolls
   five of a kind away.  Each has its own switch, which shows only where the device can do it.

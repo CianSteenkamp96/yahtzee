@@ -13,6 +13,7 @@ import {
   calledNames,
   canRemove,
   changePlayer,
+  chooseYou,
   cleanName,
   draftOf,
   isFull,
@@ -66,6 +67,11 @@ export function GameChoices({ next, isGameOn, onChange }: Props) {
     const target = row?.querySelector(`[data-does=${focus.on}]`) ?? row?.querySelector('input');
     (target as HTMLElement | null | undefined)?.focus();
   }, [focus]);
+
+  useLayoutEffect(() => {
+    // Our own changes come back here as they went out. Another one is from another tab.
+    if (JSON.stringify(next) !== JSON.stringify(setupOf(draft))) setDraft(draftOf(next));
+  }, [JSON.stringify(next)]);
 
   function change(changed: Draft) {
     setDraft(changed);
@@ -135,7 +141,7 @@ export function GameChoices({ next, isGameOn, onChange }: Props) {
             ),
             [NOBODY, 'Nobody'],
           ]}
-          onChange={(value) => change({ ...draft, you: value === NOBODY ? null : Number(value) })}
+          onChange={(value) => change(chooseYou(draft, value === NOBODY ? null : Number(value)))}
         />
       </div>
       <SaveUnusedRolls

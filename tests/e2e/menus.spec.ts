@@ -99,7 +99,9 @@ test('a change during a game is for the next one, and says so', async ({ page })
   await expect(page.getByText('Round 1 of 13')).toBeVisible();
   expect((await saved(page)).game).toMatchObject({ id: before.id, seats: before.seats });
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText('Bot Dot');
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'Next game: You, Bot Dot',
+  );
   await tap(page, 'New game');
   await tap(page, 'End it and start new');
   await expect(page.getByText('Round 1 of 13')).toBeVisible();
@@ -142,6 +144,42 @@ test('what another tab chose for the next game shows after opening the game agai
   await expect(page.getByText('Round 1 of 13')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('checkbox', { name: 'Save unused rolls' })).toBeChecked();
+});
+
+test('a tab that is shown again does not put back what another tab chose', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await tap(page, 'Players and bots');
+  const other = await context.newPage();
+  await other.goto('/');
+  await tap(other, 'Settings');
+  await other.getByRole('combobox', { name: 'Level of Bot Dot' }).selectOption('Hard');
+  await tap(other, 'Add a bot');
+  // Two tabs of a test are never hidden, so this is what the first one gets when someone goes back to it.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('combobox', { name: 'Level of Bot Pip' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
+  await tap(page, 'Back');
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'You, Bot Dot (hard), Bot Pip (hard)',
+  );
+  await tap(page, /^Play\b/);
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  // So it cannot come back, whatever happens to this game.
+  expect(await nextGame(page)).toBeNull();
+});
+
+test('who stays alone without a name is "you", also for the statistics', async ({ page }) => {
+  await page.goto('/');
+  await tap(page, 'Players and bots');
+  await tap(page, 'Add a person');
+  await tap(page, 'Remove Player 1');
+  await expect(page.getByRole('combobox', { name: 'Statistics for' })).toContainText('You');
+  await tap(page, 'Start');
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  expect((await saved(page)).game).toMatchObject({ you: 1 });
 });
 
 test('a name can be emptied and typed again, with a space in it', async ({ page }) => {
