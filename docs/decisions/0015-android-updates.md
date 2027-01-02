@@ -21,6 +21,8 @@ tested in `android/app/src/test/`. `tests/android/updates.spec.ts` does the whol
 - **Never an older one.** What is not higher than the version of the APK and of every folder is left on the site. That needs no memory, and it is the same for both keys: an old list that someone sends again brings nothing back.
 - **After a stolen update key there is `reset=yes`.** A false version 999 would block every real one. So a list with that line takes away every version from its own number up that came with the update key. Only the app key can sign it, and only for an APK with a higher Android side, which has
   another update key in it. Once that APK is installed, the same list does nothing any more.
+- **Two rules for whoever makes that reset.** Its version is the number right after our last real one: a false version in between would stay. And from then on, sign every `latest` with the app key: a phone that did not
+  install the reset yet does not know the new update key, and would never get a version again.
 
 ## Which version runs
 
