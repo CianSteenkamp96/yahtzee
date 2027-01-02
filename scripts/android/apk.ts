@@ -5,8 +5,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { APP_NAME } from '../../src/ui/app-name.ts';
+import { codeOf } from './latest.ts';
+import { valuesIn } from './values.ts';
 
 /** All it may ask. The last one is for messages inside the app, and only the app itself can have it. */
 const PERMISSIONS = (id: string) => [
@@ -36,6 +38,15 @@ export type Apk = {
   readonly versionCode: number;
   /** The SHA-256 of each certificate that signed it. None before signing. */
   readonly signers: readonly string[];
+  /** Such as `RSA`. */
+  readonly signerKind?: string;
+  /** Where it looks for a new version, and the public half of the key for those. */
+  readonly updateAddress: string;
+  readonly updateKey: string;
+  /** Of its Android side, see `android/side.json`. */
+  readonly side: number;
+  /** The lowest Android that can have it. */
+  readonly lowestAndroid: number;
   readonly manifest: readonly Part[];
   /** What Android may copy, from `dataExtractionRules`. */
   readonly copies: readonly Part[];
@@ -65,6 +76,9 @@ export type Wanted = {
   readonly version: string;
   /** The SHA-256 of our certificate, or `null` for an app that still has to be signed. */
   readonly signer: string | null;
+  readonly updateAddress: string;
+  readonly updateKey: string;
+  readonly side: number;
 };
 
 /** Every part of a manifest with what it says, from `aapt2 dump xmltree`. */
@@ -79,10 +93,6 @@ export function readManifest(tree: string): Part[] {
   }
   return parts as Part[];
 }
-
-/** `2.1.3` is 2001003, as in `android/app/build.gradle`. */
-const codeOf = (version: string) =>
-  version.split('.').reduce((code, part) => code * 1000 + Number(part), 0);
 
 /** Every sentence is something that must not be so. */
 export function problemsOf(apk: Apk, wanted: Wanted): string[] {
@@ -102,6 +112,15 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
 
   const signers = apk.signers.join(' and ') || 'nobody';
   check(signers === (wanted.signer ?? 'nobody'), `It is signed by ${signers}`);
+  const kind = apk.signerKind;
+  const isKnown = apk.signers.length === 0 || kind === 'RSA' || kind === 'EC';
+  check(isKnown, `It is signed with a ${kind} key, and the app knows only RSA and EC`);
+
+  const { updateAddress } = apk;
+  const isAddress = updateAddress === wanted.updateAddress;
+  check(isAddress, `It looks for updates at ${updateAddress}, not ${wanted.updateAddress}`);
+  check(apk.updateKey === wanted.updateKey, 'It has another update key');
+  check(apk.side === wanted.side, `Its side is number ${apk.side}, not ${wanted.side}`);
 
   const asked = manifest.filter(({ kind }) => kind.startsWith('uses-permission'));
   same(
@@ -158,10 +177,13 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   for (const file of ['sw.js', '_headers']) {
     check(!apk.files.includes(`assets/public/${file}`), `${file} is only for the web`);
   }
+  const hasGet = apk.files.some((file) => /^assets\/public\/(get\.html|assets\/get-)/.test(file));
+  check(!hasGet, 'The page to get the app is only for the web');
   return problems;
 }
 
-export function readApk(path: string): Apk {
+/** `image` is the one of the container with the tools of Android. */
+export function readApk(path: string, image = 'yahtzee-android-build'): Apk {
   const tool = (...words: string[]) =>
     execFileSync(
       'docker',
@@ -171,7 +193,7 @@ export function readApk(path: string): Apk {
         '--network=none',
         '--volume',
         `${dirname(resolve(path))}:/apk:ro`,
-        'yahtzee-android-build',
+        image,
         ...words,
       ],
       { encoding: 'utf8' },
@@ -182,14 +204,21 @@ export function readApk(path: string): Apk {
   );
   const rules = manifest.find(({ kind }) => kind === 'application')?.dataExtractionRules;
   // Such as `@0x7f100001`. The file has another name in the finished app.
-  const rulesFile = tool('aapt2', 'dump', 'resources', file)
+  const resources = tool('aapt2', 'dump', 'resources', file);
+  const resource = (name: string) =>
+    resources.match(new RegExp(` ${name}\\n\\s+\\(\\) "?([^"\\n]*)"?\\n`))?.[1] ?? '';
+  const rulesFile = resources
     .split(`resource ${rules?.slice(1)} `)[1]
     ?.match(/\(file\) (\S+)/)?.[1];
   const badging = tool('aapt2', 'dump', 'badging', file);
   const [, id = '', code] = badging.match(/^package: name='([^']*)' versionCode='(\d+)'/) ?? [];
   return {
     id,
-    signers: signersIn(tool, file),
+    ...signersIn(tool, file),
+    updateAddress: resource('string/update_address'),
+    updateKey: resource('string/update_key'),
+    side: Number(resource('integer/side')),
+    lowestAndroid: Number(badging.match(/^minSdkVersion:'(\d+)'/m)?.[1]),
     name: badging.match(/^application-label:'(.*)'$/m)?.[1] ?? '',
     versionCode: Number(code),
     manifest,
@@ -203,26 +232,36 @@ export function readApk(path: string): Apk {
 }
 
 /** An APK without a good signature has no signers. */
-function signersIn(tool: (...words: string[]) => string, file: string): string[] {
+function signersIn(
+  tool: (...words: string[]) => string,
+  file: string,
+): Pick<Apk, 'signers' | 'signerKind'> {
   try {
-    const certificates = tool('apksigner', 'verify', '--print-certs', file);
-    return [...certificates.matchAll(/certificate SHA-256 digest: (\w+)/g)].map(
-      ([, hash]) => `${hash}`,
-    );
+    const said = tool('apksigner', 'verify', '--print-certs', '-v', file);
+    const certificates = [...said.matchAll(/certificate SHA-256 digest: (\w+)/g)];
+    return {
+      signers: certificates.map(([, hash]) => `${hash}`),
+      signerKind: said.match(/key algorithm: (\w+)/)?.[1] ?? '',
+    };
   } catch {
-    return [];
+    return { signers: [] };
   }
 }
 
-const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+/** What an app of ours has to be, by the files in `root`. */
+export function wantedIn(root: string): Wanted {
+  const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+  const { id, updateAddress, updateKey } = valuesIn(root);
+  return {
+    ...{ id, updateAddress, updateKey, name: APP_NAME, signer: null },
+    version: json('package.json').version,
+    side: json('android/side.json').side,
+  };
+}
 
 if (import.meta.main) {
-  const problems = problemsOf(readApk(process.argv[2] ?? ''), {
-    id: read('android/gradle.properties').match(/^appId=(.*)$/m)?.[1] ?? '',
-    name: APP_NAME,
-    version: JSON.parse(read('package.json')).version,
-    signer: process.argv[3] ?? null,
-  });
+  const wanted = { ...wantedIn('.'), signer: process.argv[3] ?? null };
+  const problems = problemsOf(readApk(process.argv[2] ?? ''), wanted);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   console.log('This APK is as it should be.');

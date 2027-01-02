@@ -71,8 +71,15 @@ const good: Apk = {
   },
   page: `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'" />`,
   files: ['assets/public/index.html', 'assets/public/old-webview.html'],
+  updateAddress: 'https://two.example.com/',
+  updateKey: 'key',
+  side: 4,
+  lowestAndroid: 27,
 };
-const wanted = { id: ID, name: 'Dice', version: '2.1.3', signer: null };
+const wanted = {
+  ...{ id: ID, name: 'Dice', version: '2.1.3', signer: null },
+  ...{ updateAddress: 'https://two.example.com/', updateKey: 'key', side: 4 },
+};
 
 /** The same app with another setting. */
 const withSetting = (part: 'server' | 'android' | 'plugins', changed: object): Apk => ({
@@ -130,6 +137,10 @@ test.each<[string, Apk]>([
   ['2001002', { ...good, versionCode: 2001002 }],
   ['http://localhost', withSetting('server', { androidScheme: 'http' })],
   ['https://elsewhere', withSetting('server', { hostname: 'elsewhere' })],
+  ['https://three.example.com/', { ...good, updateAddress: 'https://three.example.com/' }],
+  ['another update key', { ...good, updateKey: 'other' }],
+  ['side is number 3, not 4', { ...good, side: 3 }],
+  ['page to get the app', { ...good, files: [...good.files, 'assets/public/get.html'] }],
   ['look inside', withSetting('android', { webContentsDebuggingEnabled: true })],
 ])('it says what is wrong: %s', (word, apk) => {
   expect(problemsOf(apk, wanted).join('\n')).toContain(word);
@@ -137,12 +148,19 @@ test.each<[string, Apk]>([
 
 test('it is signed by us and by nobody else, or not yet', () => {
   const by = (signer: string | null, ...signers: string[]) =>
-    problemsOf({ ...good, signers }, { ...wanted, signer });
+    problemsOf({ ...good, signers, signerKind: 'RSA' }, { ...wanted, signer });
   expect(by('abc', 'abc')).toEqual([]);
   expect(by('abc', 'def')).toEqual(['It is signed by def']);
   expect(by('abc', 'abc', 'def')).toEqual(['It is signed by abc and def']);
   expect(by('abc')).toEqual(['It is signed by nobody']);
   expect(by(null, 'def')).toEqual(['It is signed by def']);
+});
+
+test('the key that signed it is of a kind that the app can use for updates', () => {
+  const by = (signerKind: string) =>
+    problemsOf({ ...good, signers: ['abc'], signerKind }, { ...wanted, signer: 'abc' });
+  for (const kind of ['RSA', 'EC']) expect(by(kind)).toEqual([]);
+  expect(by('DSA')).toEqual(['It is signed with a DSA key, and the app knows only RSA and EC']);
 });
 
 test('a permission that the app needs and does not ask is a problem too', () => {

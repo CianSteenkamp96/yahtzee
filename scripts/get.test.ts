@@ -31,6 +31,8 @@ test('on an iPhone the app goes on the home screen, and not this page', () => {
   expect(steps.indexOf('open the game')).toBeGreaterThan(0);
   expect(steps.indexOf('open the game')).toBeLessThan(steps.indexOf('Add to Home Screen'));
   expect(steps.indexOf('Add to Home Screen')).toBeLessThan(steps.indexOf('the new icon'));
+  // Friends get the link in a chat, and the browser in there has no home screen.
+  expect(steps).toContain('Open this page in Safari first');
 });
 
 test('the code leads to this page, with room around it', () => {

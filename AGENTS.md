@@ -51,11 +51,11 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 | `src/server/` | The Cloudflare Worker and its rooms. From step 2. | `game`, `bots`, `protocol` |
 | `src/platform/` | The only place that imports Capacitor: vibration, shaking, updates, keeping the storage, sharing, the screen staying on. Each has a browser version. Also the service worker, which the build turns into `sw.js`. | nothing |
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
-| `src/ui/` | Screens and their parts, in Preact. | everything but `server` |
+| `src/ui/` | Screens and their parts, in Preact. `get/` belongs to `get.html`, the page to get the app. | everything but `server` |
 | `public/` | Files that go online as they are: the icons, the manifest and the security headers. | |
 | `android/` | The Capacitor Android project, with the parts in Java. | |
 | `dev/` | Pages for developers, such as all dice on `/dev/dice.html` with `npm run dev`. Never in the built app. | everything but `server` |
-| `scripts/` | Building, signing and putting a release online. Making the icon. Making the table for the hard bot, and the sounds of the dice. `android/` has the containers for the Android app. | |
+| `scripts/` | Building, signing and putting a release online. Making the icon, and filling the page to get the app. Making the table for the hard bot, and the sounds of the dice. `android/` has the containers and the releases of the Android app. | |
 | `tests/` | `architecture/` checks this table, `factory/` the factory's script (needs `gh`), `e2e/` uses a real browser, `android/` an Android phone. Unit tests sit next to the code. | |
 
 `npm test` fails when code breaks this table, so fix the code, not the test.
@@ -76,10 +76,16 @@ node scripts/android/side.ts  # after a change in `android/`, when `npm run chec
 scripts/android/phone.sh   # starts an Android phone without a window. The first time it downloads 3 GB. `phone.sh 34` is an older one
 npm run test:android       # tests the app on that phone
 scripts/android/phone.sh stop
+node scripts/android/release.ts --practice  # makes releases with throwaway keys, and puts nothing online. Takes half an hour
+node scripts/android/release.ts --check     # looks if the Android version that is online is right. Changes nothing
 ```
 
-**Never publish from a computer.** No `wrangler deploy` or `wrangler login`, and no key for Cloudflare outside GitHub. Only the
-workflow publishes, after the checks. The first time online needs the owner's yes.
+**Never publish the web app from a computer.** Only the workflow does, after the checks, and its key for Cloudflare is only on GitHub. The first time online needs the owner's yes.
+
+**Only the owner puts the Android app online,** from their computer, with `node scripts/android/release.ts`: its keys may never be on GitHub. An agent runs that only with `--practice` or `--check`, and never opens the folder with the keys. See
+[releasing](docs/releasing.md).
+
+Nobody runs `wrangler deploy` or `wrangler login` by hand, for neither of them.
 
 The Android commands need Docker, and the phone needs `/dev/kvm`. GitHub runs them for every pull request. Run them yourself after a change in
 `android/`, `src/platform/` or what depends on the height of the screen.

@@ -2,19 +2,24 @@ import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { problemsOf, readApk } from '../../scripts/android/apk.ts';
+import { problemsOf, readApk, wantedIn } from '../../scripts/android/apk.ts';
 import { later, TRIALS } from '../../scripts/android/trials.ts';
-import { APP_NAME } from '../../src/ui/app-name.ts';
 
 /** The check before a release, with real apps that must never go out. */
 
 const BUILT = 'android/app/build/outputs/apk';
-const id = readFileSync('android/gradle.properties', 'utf8').match(/^appId=(.*)$/m)?.[1] ?? '';
+const ours = wantedIn('.');
+const { id } = ours;
 const keyOf = (name: string) =>
   new X509Certificate(readFileSync(join(TRIALS, `${name}.pem`))).fingerprint256
     .replaceAll(':', '')
     .toLowerCase();
-const wanted = { id: `${id}.trial`, name: APP_NAME, version: later(5), signer: keyOf('app') };
+const wanted = {
+  ...ours,
+  ...{ id: `${id}.trial`, version: later(5), signer: keyOf('app') },
+  updateAddress: 'https://127.0.0.1:8443/',
+  updateKey: readFileSync(join(TRIALS, 'update.pub'), 'utf8'),
+};
 /** All that is wrong with an app for the tests is that a test can look inside. */
 const LOOK_INSIDE = 'Others can look inside the page';
 

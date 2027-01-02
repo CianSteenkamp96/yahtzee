@@ -8,7 +8,7 @@
 - **When the device is full,** it removes what it just added and nothing else. The games need the room more, and the rest can be in use. The app then plays with a connection, and "About" says so.
 - **The network is always the way out.** A file that is missing in the store, or a store that fails, is asked from the network. Each opening of the app fills what is missing.
 - **It touches nothing else:** only stores that start with `app-`, and only files on its list. Games and settings are not its business, and the rooms of step 2 pass by it.
-- **The page to get the app, `get.html`, is not on the list,** and neither are its own script and styles. It is no part of the app.
+- **The page to get the app, `get.html`, is not on the list,** and neither are its own script and styles. It is no part of the app ([0016](0016-android-releases.md)).
 
 ## A new version
 
@@ -20,7 +20,7 @@
 - **The web app does not go back by itself.** If it does not start, text in `index.html` says after 5 seconds that the games are still there, and to close and open the app. The browser looks for a repaired version without
   our code. Going back means publishing an older state again.
 - **An older version keeps what a newer one saved,** and says so. See [0007](0007-session.md).
-- **The Android app has none of this.** It has its own updates (#12), so nothing is registered when Capacitor says that it is the app. It leaves `sw.js` and `_headers` out ([0014](0014-android-app.md)).
+- **The Android app has none of this.** It has its own updates ([0015](0015-android-updates.md)), so nothing is registered when Capacitor says that it is the app. It leaves `sw.js` and `_headers` out ([0014](0014-android-app.md)).
 
 ## Keeping the games
 
@@ -41,6 +41,8 @@
 - **The browser tests run on Cloudflare's own server, on the computer itself,** so they get these headers.
 
 ## Publishing
+
+This is about the web app. The Android app goes online in another way: see [0016](0016-android-releases.md).
 
 - **GitHub publishes, from `main`, after all checks, and exactly the files that the browser tests used.** On a computer every program and agent could reach the key. In GitHub only the last job gets it, in two steps, and a
   pull request never does. That only `main` may use it is a setting on GitHub: see [releasing](../releasing.md). What still could reach it: a harmful version of `wrangler` itself. So its updates are read

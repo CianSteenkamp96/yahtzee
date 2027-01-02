@@ -6,7 +6,7 @@ import { isRealAddress, NEWEST_APK, type Values } from './android/values.ts';
 /** Only what fits: `release` once the Android app can be online, and `no-release` before. */
 const PART = /<!-- (release|no-release) -->([\s\S]*?)<!-- end -->/g;
 
-export function fillGet(html: string, values: Values): string {
+export function fillGet(html: string, values: Pick<Values, 'page' | 'updateAddress'>): string {
   const { page, updateAddress } = values;
   const app = isRealAddress(updateAddress) ? updateAddress + NEWEST_APK : null;
   const wanted = app ? 'release' : 'no-release';

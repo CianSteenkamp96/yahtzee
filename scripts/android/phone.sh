@@ -20,11 +20,11 @@ case "${1:-}" in
   *) echo 'Use 27, 28, 29, 34, or nothing for Android 17' >&2; exit 1 ;;
 esac
 if [ -z "$older" ]; then
-  docker build --quiet --tag "$image" --target emulator "$here" >/dev/null
+  image=$(docker build --quiet --tag "$image" --target emulator "$here")
 else
   image=$image-$1
-  docker build --quiet --tag "$image" --target older --build-arg "API=$1" --build-arg "FILE=${older% *}" \
-    --build-arg "SUM=${older#* }" "$here" >/dev/null
+  image=$(docker build --quiet --tag "$image" --target older --build-arg "API=$1" --build-arg "FILE=${older% *}" \
+    --build-arg "SUM=${older#* }" "$here")
 fi
 docker run --detach --name "$name" --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /dev/kvm)" \
   --device /dev/kvm --publish "127.0.0.1:${ANDROID_PORT:-5470}:9222" "$image" start-emulator >/dev/null

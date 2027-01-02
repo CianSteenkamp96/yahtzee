@@ -21,7 +21,9 @@ test('the id of the app is in one place, and says nothing about its name', () =>
 });
 
 test('the id is one that may go away, until the first real release', () => {
-  expect(ID).toMatch(/^[a-z]+(\.[a-z]+)+\.test$/);
+  const say =
+    'With the real id of issue 12, take this test out. After that the id never changes again';
+  expect(ID, say).toMatch(/^[a-z]+(\.[a-z]+)+\.test$/);
 });
 
 test('the program that fetches Gradle is the one that Gradle published for this version', () => {
