@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
+  "homepage": "https://yahtzee.burnpile.workers.dev",
   "engines": {
     "node": ">=24"
   },
@@ -31,6 +32,7 @@
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "typescript": "7.1.2",
+    "uqr": "0.1.3",
     "vite": "8.4.6",
     "vitest": "5.1.2",
     "wrangler": "4.177.0"

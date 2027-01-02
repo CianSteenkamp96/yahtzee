@@ -62,11 +62,10 @@ test('another worker is another version, also with the same files', async () => 
   expect(after.VERSION).not.toBe(before.VERSION);
 });
 
-test('downloads and the page for them are not stored on every phone, and change no version', async () => {
+test('the page to get the app is not stored, and changes no version', async () => {
   const { VERSION } = await known();
-  mkdirSync(join(folder, 'downloads'));
-  write('downloads/app.apk', 'big');
   write('get.html', 'get');
+  write('assets/get-1.js', 'get');
   const after = await known();
   expect(Object.keys(after.FILES)).toEqual(['/assets/a-1.js', '/']);
   expect(after.VERSION).toBe(VERSION);

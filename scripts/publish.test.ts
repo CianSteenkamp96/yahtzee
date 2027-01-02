@@ -92,7 +92,7 @@ test('what is online is compared, and goes back only after a failure behind publ
   expect(steps.flatMap((step) => /run: (.*)/.exec(step)?.[1] ?? [])).toEqual([
     'npm ci --ignore-scripts --no-audit --no-fund',
     'node scripts/publish.ts deploy',
-    'node scripts/online.ts https://yahtzee.burnpile.workers.dev',
+    'node scripts/online.ts',
     'node scripts/publish.ts back',
   ]);
   const [deploy, compare, back] = steps.slice(-3);
@@ -153,6 +153,9 @@ test('the wrangler settings put only the built app online', () => {
     preview_urls: false,
     send_metrics: false,
   });
+  // The address in package.json, where the check after publishing looks.
+  const { homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
+  expect(new URL(homepage).hostname.split('.')[0]).toBe(settings.name);
   expect(settings.account_id).toBeUndefined();
   expect(existsSync(COMMANDS.deploy[0])).toBe(true);
 });
