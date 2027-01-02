@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { canVibrate, stopVibrating, vibrate } from '../platform/vibration.ts';
+import type { Setup } from '../session/index.ts';
 import { Choice, Switch } from './controls.tsx';
 import {
   DICE_COLOURS,
@@ -7,9 +8,11 @@ import {
   DiePicture,
   pulseGap,
   ROLL_LENGTHS,
+  type RollLength,
   rollMsOf,
   throwDice,
 } from './dice/index.ts';
+import { GameChoices } from './game-choices.tsx';
 import { Icon } from './icons.tsx';
 import { DiceRow, LinkLine, MenuPage, SOME_DICE } from './page.tsx';
 import type { Settings } from './settings.ts';
@@ -23,14 +26,23 @@ import type { Shaking } from './use-shaking.ts';
 
 type Props = {
   settings: Settings;
+  next: Setup;
+  isGameOn: boolean;
   speaker: Speaker;
   shaking: Shaking;
   /** `false` if it cannot be kept. */
   onChange: (change: Partial<Settings>) => boolean;
+  onNext: (next: Setup) => boolean;
   onBack: () => void;
   onAbout: () => void;
 };
 
+/** `longer` is the name under which Medium is kept. */
+const LENGTH_NAMES: Readonly<Record<RollLength, string>> = {
+  short: 'Short',
+  longer: 'Medium',
+  long: 'Long',
+};
 const capital = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
 const LOOKS = Object.entries(LOOK_NAMES)
   .map(([look, name]) => ({ name, themes: THEME_IDS.filter((id) => THEMES[id].look === look) }))
@@ -38,7 +50,7 @@ const LOOKS = Object.entries(LOOK_NAMES)
 
 /** Everything shows at once what it does: the whole page has the theme, and real dice on top. */
 export function SettingsPage(props: Props) {
-  const { settings, speaker, shaking, onChange, onBack, onAbout } = props;
+  const { settings, next, isGameOn, speaker, shaking, onChange, onBack, onAbout } = props;
   const [isKept, setIsKept] = useState(true);
   const change = (next: Partial<Settings>) => setIsKept(onChange(next));
   const lessMotion = useMedia('(prefers-reduced-motion: reduce)');
@@ -84,6 +96,14 @@ export function SettingsPage(props: Props) {
           This cannot be saved. It stays until you close the app.
         </p>
       )}
+      <fieldset>
+        <legend>Game</legend>
+        <GameChoices
+          next={next}
+          isGameOn={isGameOn}
+          onChange={(setup) => setIsKept(props.onNext(setup))}
+        />
+      </fieldset>
       {LOOKS.map(({ name, themes }) => (
         <fieldset key={name}>
           <legend>{name}</legend>
@@ -144,7 +164,7 @@ export function SettingsPage(props: Props) {
       </fieldset>
       <fieldset>
         <legend>Sound of the dice</legend>
-        <div class="sounds">
+        <div class="sounds sounds-pairs">
           {SOUNDS.map((sound) => (
             <Choice
               key={sound}
@@ -168,12 +188,12 @@ export function SettingsPage(props: Props) {
               key={rollLength}
               group="roll"
               class="sound"
-              label={capital(rollLength)}
+              label={LENGTH_NAMES[rollLength]}
               checked={rollLength === settings.rollLength}
               onTap={() => play({ rollLength, felt: settings.vibrate })}
               onChoose={() => change({ rollLength })}
             >
-              {capital(rollLength)}
+              {LENGTH_NAMES[rollLength]}
             </Choice>
           ))}
         </div>

@@ -50,11 +50,13 @@ const HELD = '-';
 /** A longer silence between two actions does not count as playing. */
 const LONGEST_GAP = 5 * 60_000;
 
-export const isSetup = ({ seats, you, withSavedRolls }: Setup): boolean =>
-  areSeats(seats) &&
-  seats.some(({ kind }) => kind === 'person') &&
-  isYou(you, seats) &&
-  typeof withSavedRolls === 'boolean';
+/** Of anything, because the setup of the next game also comes out of a storage. */
+export const isSetup = (data: unknown): data is Setup =>
+  isObject(data) &&
+  areSeats(data.seats) &&
+  data.seats.some(({ kind }) => kind === 'person') &&
+  isYou(data.you, data.seats) &&
+  typeof data.withSavedRolls === 'boolean';
 
 export function newGame(setup: Setup, id: string, now: number): SavedGame {
   const { seats, you, withSavedRolls } = setup;

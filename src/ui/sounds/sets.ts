@@ -1,5 +1,5 @@
 /** What a throw can sound like. Saved with the settings, so a name never changes its meaning. */
-export const SOUNDS = ['wood', 'felt', 'leather', 'glass', 'arcade', 'none'] as const;
+export const SOUNDS = ['wood', 'felt', 'leather', 'none'] as const;
 export type Sound = (typeof SOUNDS)[number];
 export type SoundSet = Exclude<Sound, 'none'>;
 
@@ -7,8 +7,6 @@ export const SOUND_NAMES: Readonly<Record<Sound, string>> = {
   wood: 'Wooden table',
   felt: 'Felt',
   leather: 'Leather cup',
-  glass: 'Glass',
-  arcade: 'Arcade',
   none: 'None',
 };
 
@@ -23,6 +21,4 @@ export const LOUDNESS: Readonly<Record<SoundSet, number>> = {
   wood: 0.327,
   felt: 0.332,
   leather: 0.23,
-  glass: 0.22,
-  arcade: 0.09,
 };

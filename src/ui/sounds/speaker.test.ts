@@ -336,7 +336,7 @@ describe('choosing', () => {
         answer = resolve;
       });
     speaker.tap();
-    speaker.hear('glass', HITS);
+    speaker.hear('felt', HITS);
     world.ms = 3000;
     answer(new Float32Array(10));
     await settle();
@@ -347,7 +347,7 @@ describe('choosing', () => {
     const answers: ((samples: Float32Array<ArrayBuffer>) => void)[] = [];
     world.load = () => new Promise((resolve) => answers.push(resolve));
     speaker.tap();
-    speaker.hear('glass', HITS);
+    speaker.hear('felt', HITS);
     speaker.hear('felt', HITS);
     answers[1]?.(new Float32Array(10));
     answers[0]?.(new Float32Array(10));

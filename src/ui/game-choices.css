@@ -40,7 +40,12 @@
 .seats-add {
   display: flex;
   gap: 10px;
-  padding: 12px 0 6px;
+  padding-top: 12px;
+}
+.menu-body .choices-hint {
+  margin: 10px 0;
+  color: var(--soft-ink);
+  font-size: 15px;
 }
 .seats-add button {
   display: flex;

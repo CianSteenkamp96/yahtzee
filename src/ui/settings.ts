@@ -1,7 +1,15 @@
+import type { Setup } from '../session/index.ts';
 import type { DiceSkin, RollLength } from './dice/index.ts';
 import type { Sound } from './sounds/sets.ts';
 import type { LoungeTheme, ThemeId } from './themes.ts';
 import { THEMES } from './themes.ts';
+
+/** What was changed for the next game. `changedSetup` tells if it still counts. See decision 0010. */
+export type NextGame = {
+  /** The `id` of the game that was the last one then, or `null` before the first. */
+  readonly after: string | null;
+  readonly setup: Setup;
+};
 
 /** What someone likes. `settings-store.ts` keeps it. */
 export type Settings = {
@@ -18,6 +26,8 @@ export type Settings = {
   readonly vibrate: boolean;
   /** Shaking the phone rolls. */
   readonly shake: boolean;
+  /** `null` if nobody changed anything. */
+  readonly nextGame: NextGame | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rollLength: 'longer',
   vibrate: true,
   shake: false,
+  nextGame: null,
 };
 
 export const skinOf = ({ theme, dice }: Pick<Settings, 'theme' | 'dice'>): DiceSkin =>

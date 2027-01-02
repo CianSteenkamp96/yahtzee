@@ -79,7 +79,9 @@ export function Guide({ skin, onBack }: { skin: DiceSkin; onBack: () => void }) 
       </ol>
 
       <h2>Saved rolls</h2>
-      <p>You can switch this on before a game, for everyone in it.</p>
+      <p>
+        Switch on <b>Save unused rolls</b> before a game, and it counts for everyone in it.
+      </p>
       <ul class="points-list">
         <li>Rolls that you do not use in a turn are saved for you.</li>
         <li>

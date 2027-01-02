@@ -7,14 +7,14 @@ Use these words in code, tests and on screen.
 | Roll | Throwing the dice that are not held. The result is five dice. |
 | Throw | The dice tumbling on the screen. It shows a roll that is already known. |
 | Hit | A die that touches the table during a throw: when, and how hard. In code: `hits`. |
-| Roll length | How long the dice of a person roll: short, longer or long. `rollLength` in the settings, `rollMs` in milliseconds. |
+| Roll length | How long the dice of a person roll: short, medium or long. `rollLength` in the settings, where medium is `longer`, `rollMs` in milliseconds. |
 | Ground | What the dice of a throw land on: where each of them lies, and the edge. `Ground`. |
 | Toss | What a die without room does in a longer throw: it jumps above its place and does not roll. `isTossed`. |
 | Put down | What dice do instead of a throw when the device asks for less motion. `putDown`. |
 | Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
 | Turn | From the first roll until a score is chosen. |
 | Regular rolls | The 3 rolls of every turn. `rollsLeft`. |
-| Saved rolls | Regular rolls that someone did not use in earlier turns, when that option is on. `savedRolls`. |
+| Saved rolls | Regular rolls that someone did not use in earlier turns, when that option is on. On the screen the option is "Save unused rolls". `savedRolls`. |
 | Round | One turn for every player. A game has 13. |
 | Seat | A player's place in the order of play. In code the first is 0. `seat`. |
 | Scorecard | The 13 score rows of one player, and their extra Yahtzees. `card`. |
@@ -26,6 +26,7 @@ Use these words in code, tests and on screen.
 | Worth | The points a row would give for the dice on the table. |
 | Select, confirm | The first tap on a row, and the button that makes it final. |
 | Setup | What is chosen before a game: the seats, who is "you", and saved rolls on or off. `setup`. |
+| Next game | The setup that "Play" starts: as someone changed it, or the same as the last one. `nextGame`. |
 | Start | The first page, with "Play" or "Go on". `start`. |
 | Go on | Playing the game that was on. Only "End it and start new" ends it. |
 | Menu | What you can do in a game besides playing. `menu`. |
@@ -50,7 +51,7 @@ Use these words in code, tests and on screen.
 | Theme | The colours of a look, such as Ember or Felt. `theme`. |
 | Dice colour, dice material | What the dice look like. They follow the theme unless someone chooses. `diceColour`, `diceMaterial`. |
 | Skin | A dice colour and a dice material together. In code: `skin`. |
-| Sound set | What a throw sounds like, such as Felt or Arcade. It has ten knocks. `sound`. |
+| Sound set | What a throw sounds like, such as Felt or Leather cup. It has ten knocks. `sound`. |
 | Knock | One short sound of one die. |
 | Speaker | What plays the sound of a throw. Not a player of the game. `speaker`. |
 | Shake | Moving the phone back and forth to roll. |

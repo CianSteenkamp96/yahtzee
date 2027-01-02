@@ -469,7 +469,7 @@ test('the start opens when there is no game, and says so when one cannot be open
   page,
 }) => {
   await show(page, 'open=none');
-  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Play\b/ })).toBeVisible();
   await show(page, 'open=broken');
   await expect(line(page, 'There is an older game that cannot be opened.')).toBeVisible();
   await show(page, 'open=newer');
@@ -481,7 +481,7 @@ test('the start opens when there is no game, and says so when one cannot be open
 });
 
 test('a game that cannot start says why, and nobody loses what they chose', async ({ page }) => {
-  const play = () => page.getByRole('button', { name: /^Play/ }).click();
+  const play = () => page.getByRole('button', { name: /^Play\b/ }).click();
   await show(page, 'open=none&start=no-storage');
   await play();
   await expect(page.getByRole('heading', { name: 'Cannot save' })).toBeVisible();
@@ -528,7 +528,7 @@ test('what cannot be saved stands only where it was asked, and going back is pos
 
 test('without a game, its page is the start', async ({ page }) => {
   await show(page, 'page=game&open=none');
-  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Play\b/ })).toBeVisible();
 });
 
 test('after the end you can choose who plays next', async ({ page }) => {
@@ -536,6 +536,31 @@ test('after the end you can choose who plays next', async ({ page }) => {
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('New game');
   await expect(page.getByRole('listitem')).toHaveCount(6);
+});
+
+test('after the end the same game comes again, unless someone changed the next one', async ({
+  page,
+}) => {
+  await show(page, 'case=end-alone');
+  await expect(page.getByRole('button', { name: 'Same game again' })).toBeVisible();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Add a bot' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText('Bot Dot');
+  await show(page, 'case=end-alone&next');
+  await page.getByRole('button', { name: 'Play next game' }).click();
+  await expect(line(page, 'Round 1 of 13')).toBeVisible();
+  expect(await asked(page)).toMatchObject([
+    { replaces: null, setup: { seats: { length: 2 }, withSavedRolls: true } },
+  ]);
+});
+
+test('a next game that cannot be kept is still played', async ({ page }) => {
+  await show(page, 'case=end-alone&page=start&full');
+  await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(line(page, 'Round 1 of 13')).toBeVisible();
+  expect(await asked(page)).toMatchObject([{ setup: { withSavedRolls: true } }]);
 });
 
 const answer = (page: Page) =>

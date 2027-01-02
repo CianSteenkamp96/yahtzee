@@ -15,7 +15,7 @@
 
 ## Dice that roll longer
 
-Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or long (2.5). `ROLL_MS` has the times. A bot always takes the short one.
+Someone can choose how long the dice roll: short (0.9 seconds), medium (1.6, in code `longer`) or long (2.5). `ROLL_MS` has the times. A bot always takes the short one.
 
 - **A longer throw is worked out backwards,** in `roll.ts`: from dice that lie still to dice that fly in. So they end exactly where they have to. A die turns as far as it rolls,
   and its height follows from how it stands on the table. It gets no numbers, so it cannot know or decide a roll.

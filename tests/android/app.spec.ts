@@ -93,7 +93,7 @@ test('a whole game against a bot works without a connection', async () => {
     );
     expect((await saved(page)).finished).toBe(1);
     phone.pressBack();
-    await expect(page.getByRole('button', { name: 'Change players' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Players and bots' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
   } finally {
     phone.setOffline(false);
@@ -131,7 +131,7 @@ test('a throw is heard and felt, and shaking the phone rolls', async () => {
 test('the back button goes where decision 0010 says, and ends nothing', async () => {
   const page = await open();
   const back = phone.pressBack;
-  const start = page.getByRole('button', { name: 'Change players' });
+  const start = page.getByRole('button', { name: 'Players and bots' });
   for (const name of ['Settings', 'How to play', 'Statistics']) {
     await page.getByRole('button', { name }).click();
     await expect(start).toBeHidden();
@@ -443,13 +443,13 @@ test('with the largest text of Android everything can be read on a narrow phone'
     });
     expect(size).toBeCloseTo(200);
     await expect(page.locator('.large-text')).toHaveCount(1);
-    for (const name of ['Settings', 'How to play', 'Statistics', 'Change players']) {
+    for (const name of ['Settings', 'How to play', 'Statistics', 'Players and bots']) {
       expect.soft(await unreadable(page), 'the start').toEqual([]);
       await page.getByRole('button', { name }).click();
       await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
       expect.soft(await unreadable(page), name).toEqual([]);
       phone.pressBack();
-      await expect(page.getByRole('button', { name: 'Change players' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Players and bots' })).toBeVisible();
     }
     await startWith(page, { people: 2 });
     for (const [theme, dice, row] of [

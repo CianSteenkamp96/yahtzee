@@ -1,6 +1,7 @@
 import type { BotLevel } from '../bots/index.ts';
 import { MAX_PLAYERS } from '../game/index.ts';
 import type { Seat, Setup, View } from '../session/index.ts';
+import type { NextGame } from './settings.ts';
 
 const BOT_NAMES = ['Dot', 'Pip', 'Bolt', 'Robin', 'Otto'];
 const LONGEST_NAME = 12;
@@ -60,9 +61,8 @@ export const setupIn = ({ seats, you, state }: View): Setup => ({
   withSavedRolls: state.withSavedRolls,
 });
 
-/** The setup of the last game, to change or to play again. */
-export function draftOf(setup: Setup | null): Draft {
-  if (!setup) return FIRST;
+/** A setup, to change it. */
+export function draftOf(setup: Setup): Draft {
   const players = setup.seats.map((seat, key) => ({
     ...person(key, cleanName(seat.name)),
     ...(seat.kind === 'bot' && { kind: seat.kind, level: seat.level }),
@@ -117,6 +117,19 @@ export function setupOf(draft: Draft): Setup {
   });
   const you = draft.players.findIndex(({ key }) => key === draft.you);
   return { seats, you: you < 0 ? null : you, withSavedRolls: draft.withSavedRolls };
+}
+
+/**
+ * What was changed for the next game, or `null`. It only counts until another game starts, also one that started in
+ * another tab or in an older version, which do not know of it.
+ */
+export const changedSetup = (nextGame: NextGame | null, last: View | null): Setup | null =>
+  nextGame && nextGame.after === (last?.id ?? null) ? nextGame.setup : null;
+
+/** The next game: as it was changed, or the same as the last one. The first time it is you and a bot. */
+export function nextSetup(nextGame: NextGame | null, last: View | null): Setup {
+  const setup = changedSetup(nextGame, last) ?? (last && setupIn(last));
+  return setupOf(setup ? draftOf(setup) : FIRST);
 }
 
 export const isFull = ({ players }: Draft) => players.length >= MAX_PLAYERS;

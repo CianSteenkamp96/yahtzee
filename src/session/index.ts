@@ -8,6 +8,7 @@ import { indexedDbStore } from './store.ts';
 
 export type { FinishedResult, Games, OpenResult, StartResult } from './games.ts';
 export type { SavedGame, SavedTurn, Seat, Setup } from './saved-game.ts';
+export { isSetup } from './saved-game.ts';
 export type { GameCopy } from './second-copy.ts';
 export type { ActResult, Listener, Session, Step, View } from './session.ts';
 

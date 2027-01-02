@@ -133,6 +133,9 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
+.sounds-pairs {
+  grid-template-columns: repeat(2, 1fr);
+}
 .sound {
   display: grid;
   place-items: center;

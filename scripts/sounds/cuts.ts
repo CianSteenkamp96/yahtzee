@@ -84,26 +84,12 @@ export const SOURCES = {
     '151165_2732374',
     '8d0313a3a4bc5a13c85df987b7d895c73b56657cb2d8928df91f5492aded2e2d',
   ),
-  jar: freesound(
-    'Oldome',
-    853759,
-    'Games, misc, dice, plastic_dice, glass, container, shake, rattle',
-    '853759_12380230',
-    '5a60d7fec2e9a83c8468c5bf070f4f180bd0be22205136f955cb72ee84a3dd51',
-  ),
-  bowl: freesound(
-    'digital.arts.MA',
-    626203,
-    'dice in a glass bowl',
-    '626203_13854561',
-    '8bdccd04945103e047bfab772d7e421df00e6c50b71ea1127f77f1b09685b69f',
-  ),
 } as const;
 
 /** Starts at one knock and ends before the next. A knock that stands alone for 90 ms is rare. */
 export type Cut = readonly [source: keyof typeof SOURCES, atSeconds: number, ms: number];
 
-export const CUTS: Readonly<Record<Exclude<SoundSet, 'arcade'>, readonly Cut[]>> = {
+export const CUTS: Readonly<Record<SoundSet, readonly Cut[]>> = {
   wood: [
     ['two', 4.105, 78],
     ['two', 12.831, 58],
@@ -139,17 +125,5 @@ export const CUTS: Readonly<Record<Exclude<SoundSet, 'arcade'>, readonly Cut[]>>
     ['cup', 4.883, 74],
     ['cup', 6.875, 88],
     ['cup', 7.449, 88],
-  ],
-  glass: [
-    ['jar', 3.611, 46],
-    ['jar', 18.274, 36],
-    ['jar', 25.359, 38],
-    ['jar', 28.019, 36],
-    ['bowl', 3.145, 38],
-    ['bowl', 7.359, 56],
-    ['bowl', 7.467, 56],
-    ['bowl', 13.627, 88],
-    ['bowl', 14.321, 88],
-    ['bowl', 19.727, 48],
   ],
 };

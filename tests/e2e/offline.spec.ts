@@ -119,7 +119,7 @@ test('a new version waits outside the start page, also when the app is hidden', 
   page,
 }) => {
   await visit(page);
-  await page.getByRole('button', { name: 'Change players' }).click();
+  await page.getByRole('button', { name: 'Players and bots' }).click();
   site.online = await site.make('two');
   expect(await look(page)).toBe(true);
   const staysHidden = async () => {
@@ -528,7 +528,7 @@ test('a game that could not start holds back a new version', async ({ page }) =>
       throw new DOMException('Full', 'QuotaExceededError');
     };
   });
-  await page.getByRole('button', { name: /^Play/ }).click();
+  await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect(page.getByText('Cannot save')).toBeVisible();
   site.online = await site.make('two');
   expect(await look(page)).toBe(true);
@@ -602,7 +602,7 @@ test('after going back to an older version, a newer game is kept and never read 
   await isVersion(page, 'older');
   await expect(page.getByText('a game from a newer version')).toBeVisible();
   expect((await saved(page)).game).toEqual(newer);
-  await page.getByRole('button', { name: /^Play/ }).click();
+  await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect(button(page, 'Roll')).toBeVisible();
   const kept = await page.evaluate(
     () =>

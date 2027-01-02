@@ -194,6 +194,9 @@
 }
 
 .app.large-text {
+  .start-players {
+    grid-template-columns: 1fr;
+  }
   /* On a phone the top would take half of the screen. */
   .menu-page-tall {
     scroll-padding-top: 0;

@@ -1,19 +1,19 @@
 import type { ComponentChildren } from 'preact';
-import { Fragment } from 'preact';
 import { ROWS } from '../game/index.ts';
 import type { Setup, View } from '../session/index.ts';
 import { APP_NAME } from './app-name.ts';
 import type { DiceSkin } from './dice/index.ts';
-import { roundOf } from './game/words.ts';
-import { BotIcon } from './icons.tsx';
-import { DiceRow, LinkLine, PageTitle, SOME_DICE } from './page.tsx';
-import { draftOf, setupOf, shownNames } from './setup.ts';
+import { LEVEL_NAMES, roundOf } from './game/words.ts';
+import { SaveUnusedRolls } from './game-choices.tsx';
+import { BotIcon, Icon } from './icons.tsx';
+import { DiceRow, PageTitle, SOME_DICE } from './page.tsx';
+import { draftOf, shownNames } from './setup.ts';
 import './start.css';
 
 type Props = {
   skin: DiceSkin;
-  /** The setup of the last game, or `null` the first time. */
-  last: Setup | null;
+  /** The same as the last one, unless someone changed it. */
+  next: Setup;
   /** Only when a game is on. */
   gameOn: View | null;
   /** What to know first, such as about a game that cannot be opened. */
@@ -21,15 +21,16 @@ type Props = {
   /** About a new version. */
   news: ComponentChildren;
   onGoOn: () => void;
-  onPlay: (setup: Setup) => void;
+  /** Starts the next game. */
+  onPlay: () => void;
+  onChange: (next: Setup) => void;
   onSetup: () => void;
   onOpen: (page: 'statistics' | 'settings' | 'guide') => void;
 };
 
 /** The same as last time is one tap. */
 export function Start(props: Props) {
-  const { skin, last, gameOn, note, news, onGoOn, onPlay, onSetup, onOpen } = props;
-  const setup = setupOf(draftOf(last));
+  const { skin, next, gameOn, note, news, onGoOn, onPlay, onChange, onSetup, onOpen } = props;
   return (
     <main class="menu-page start">
       <header class="menu-head">
@@ -53,14 +54,24 @@ export function Start(props: Props) {
           <button
             type="button"
             class={`button start-button ${gameOn ? 'button-quiet' : ''}`}
-            onClick={() => onPlay(setup)}
+            onClick={onPlay}
           >
-            {gameOn ? 'New game' : 'Play'}{' '}
+            {gameOn ? 'New game' : 'Play'}
+          </button>
+          <button type="button" class="start-players" onClick={onSetup}>
+            <span>Players and bots</span>{' '}
+            <span class="start-change">
+              Add or change <Icon name="next" size={18} />
+            </span>{' '}
             <small>
-              <WhoPlays setup={setup} />
+              <WhoPlays setup={next} />
             </small>
           </button>
-          <LinkLine name="Change players" onClick={onSetup} />
+          <SaveUnusedRolls
+            isOn={next.withSavedRolls}
+            isLater={gameOn !== null}
+            onChange={(withSavedRolls) => onChange({ ...next, withSavedRolls })}
+          />
           <nav class="start-more">
             <button type="button" onClick={() => onOpen('statistics')}>
               Statistics
@@ -78,35 +89,31 @@ export function Start(props: Props) {
   );
 }
 
-/** Everything that was chosen, as far as it is not the usual. */
+/** Everyone in the order of play, each bot with its level, and whose statistics count if that is not the usual. */
 function WhoPlays({ setup }: { setup: Setup }) {
-  const { seats, you, withSavedRolls } = setup;
+  const { seats, you } = setup;
   const names = shownNames(draftOf(setup));
   const isAlone = seats.filter(({ kind }) => kind === 'person').length === 1;
-  const owner = you === null ? 'nobody' : names[you];
-  const more = [
-    withSavedRolls && 'Saved rolls',
-    !(isAlone && you !== null) && `Statistics for ${owner}`,
-  ].filter(Boolean);
   return (
     <>
-      <span>
-        {seats.map(({ kind }, seat) => (
-          <Fragment key={names[seat]}>
-            {seat > 0 && (seat === seats.length - 1 ? ' and ' : ', ')}
-            <span class="start-name">
-              {kind === 'bot' && (
-                <>
-                  <BotIcon />
-                  <span class="unseen">Bot </span>
-                </>
-              )}
-              {names[seat]}
-            </span>
-          </Fragment>
-        ))}
-      </span>
-      {more.length > 0 && <span> {more.join('. ')}</span>}
+      {seats.map((seat, place) => (
+        <span key={names[place]}>
+          <span class="start-name">
+            {seat.kind === 'bot' && (
+              <>
+                <BotIcon />
+                <span class="unseen">Bot </span>
+              </>
+            )}
+            {names[place]}
+            {seat.kind === 'bot' && ` (${LEVEL_NAMES[seat.level].toLowerCase()})`}
+          </span>
+          {place < seats.length - 1 && ', '}
+        </span>
+      ))}
+      {!(isAlone && you !== null) && (
+        <span class="start-you"> Statistics for {you === null ? 'nobody' : names[you]}</span>
+      )}
     </>
   );
 }

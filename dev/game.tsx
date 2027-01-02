@@ -2,7 +2,7 @@
  * A page for developers: the screens in states that are hard to reach. For example
  * `/dev/game.html?case=joker&theme=night&oneTap`. Without a case it lists them all. `page=settings`
  * shows that page instead of the game. `page=statistics&finished=both` has made-up finished games.
- * `roll=long` makes the dice roll long.
+ * `roll=long` makes the dice roll long. With `next` someone changed the next game: with a bot, and with saved rolls.
  */
 import '@fontsource-variable/geist';
 import '@fontsource-variable/outfit';
@@ -23,7 +23,7 @@ import { App } from '../src/ui/app.tsx';
 import { ROLL_LENGTHS } from '../src/ui/dice/index.ts';
 import { dot, type Filled, people, pip, player, viewOf } from '../src/ui/game/testing.ts';
 import '../src/ui/main.css';
-import { DEFAULT_SETTINGS } from '../src/ui/settings.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../src/ui/settings.ts';
 import { speakerOnThisDevice } from '../src/ui/sounds/index.ts';
 import { savedGames } from '../src/ui/stats/testing.ts';
 import { THEMES, type ThemeId } from '../src/ui/themes.ts';
@@ -206,7 +206,7 @@ const games: Games = {
     await waitFor('start');
     const reason = starts.shift() as 'game-on' | undefined;
     if (reason) return { ok: false, reason };
-    return { ok: true, session: simple(viewOf({ seats: setup.seats })) };
+    return { ok: true, session: simple({ ...viewOf({ seats: setup.seats }), id: 'new' }) };
   },
   async finished() {
     const name = wanted.get('finished') ?? 'none';
@@ -252,11 +252,14 @@ if (found && wanted.has('name')) {
   });
 }
 const theme = (wanted.get('theme') ?? 'ember') as ThemeId;
-const settings = {
+const settings: Settings = {
   ...DEFAULT_SETTINGS,
   theme,
   oneTap: wanted.has('oneTap'),
   shake: wanted.has('shake'),
+  nextGame: wanted.has('next')
+    ? { after: 'made-up', setup: { seats: [...you, dot], you: 0, withSavedRolls: true } }
+    : null,
   rollLength:
     ROLL_LENGTHS.find((name) => name === wanted.get('roll')) ?? DEFAULT_SETTINGS.rollLength,
 };
@@ -265,7 +268,15 @@ if (page !== 'start' && history.state === null) {
   history.replaceState({ page: 'start', dialog: null, depth: 0 }, '');
   history.pushState({ page, dialog: null, depth: 1 }, '');
 }
-const store = { read: () => settings, keep: () => !wanted.has('full') };
+let kept: Settings = settings;
+const store = {
+  read: () => kept,
+  keep(change: Partial<Settings>) {
+    if (wanted.has('full')) return false;
+    kept = { ...kept, ...change };
+    return true;
+  },
+};
 render(
   found || wanted.size > 0 ? (
     <App
