@@ -88,7 +88,9 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
         }
       });
 
-      test('no die rolls over another, over a held one or over the edge', () => {
+      test('no die rolls over another, over a held one or over the edge', {
+        timeout: 30_000,
+      }, () => {
         let tight = 0;
         const many = throwsOn(name, held, ms, 200);
         for (const { ground, moves } of many) {

@@ -89,6 +89,8 @@ async function practiseIn(temporary: string, commit: string): Promise<void> {
       change(copy) {
         edit(join(copy, 'android/gradle.properties'), (text) =>
           text
+            // An APK of the practice can never take the place of the real app.
+            .replace(/^appId=.*$/m, '$&.practice')
             .replace(/^updateAddress=.*$/m, `updateAddress=${ADDRESS}`)
             .replace(/^updateKey=.*$/m, `updateKey=${updateKey}`)
             .replace(/^appKey=.*$/m, `appKey=${fingerprint}`),
