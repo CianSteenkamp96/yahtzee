@@ -31,9 +31,11 @@ const TRIES = 8;
 const SHAKES = { turns: 8, ms: 500 };
 /** A die that no try gives room jumps above its place. A jump takes about so many milliseconds, and it goes
  * this much as high as others do in that time, or Studio cuts off its top on a phone. */
-const TOSS = { ms: 240, height: 0.6 };
-/** A die twists a quarter in so many milliseconds, before it bounces back. */
-const TWIST = 200;
+const TOSS = { ms: 240, height: 0.5 };
+/** A die twists a quarter in so many milliseconds: before it bounces back, at the top of a toss, and once
+ * at most so long before its end. Without these twists it would show the same number each time that it is
+ * as far from its end. */
+const TWIST = { ms: 150, beforeEnd: 200 };
 /** After a die fell flat it still rattles a moment. */
 const RATTLE = { ms: 45, height: 0.03 };
 /** Before the end of a throw the last die lies still, so that its last knock can be heard. */
@@ -275,8 +277,8 @@ function attempt(
       bumpedAt: 0,
       moments: [],
       bumps: [],
-      twist: 0,
-      twistedAt: Number.POSITIVE_INFINITY,
+      twist: anyTwist(random),
+      twistedAt: end - between(0, TWIST.beforeEnd),
       isTossed,
       twists: isTossed ? bounces.map(() => anyTwist(random)) : [],
     };
@@ -295,8 +297,8 @@ function attempt(
   function turnBy(die: Rolling, at: number, x: number, y: number) {
     const [toX, toY] = [die.toX + x, die.toY + y];
     const size = Math.hypot(toX, toY) || 1;
-    // A die that turns back comes over the same spots again. Without this it would show the same there.
-    if (toX * die.toX + toY * die.toY < 0 && die.twistedAt - at > TWIST) {
+    const isTwisting = die.twistedAt >= at && die.twistedAt - at <= TWIST.ms;
+    if (toX * die.toX + toY * die.toY < 0 && !isTwisting) {
       die.twist = anyTwist(random);
       die.twistedAt = at - TICK;
     }
@@ -388,10 +390,10 @@ function turnOfTossed({ place, toX, toY, landings, twists }: Rolling, at: number
   const twist = (jump: number, part: number) => spin((Math.PI / 2) * (twists[jump] ?? 0) * part);
   let turn = FLAT;
   for (let jump = 0; jump < jumps; jump++) turn = after(over(1), after(twist(jump, 1), turn));
-  // Slow near the table, where it stands on an edge.
-  const twisted = after(twist(jumps, smooth(left)), turn);
-  // The last time it turns on as fast as before, and then slower until it is flat.
-  return after(over(jumps === 0 ? left ** 2 / 2 : left - 0.5), twisted);
+  // Around the top, where it is flat, because on an edge that would bring a corner up.
+  const twisted = after(twist(jumps, smooth(((left - 0.5) * (to - from)) / TWIST.ms + 0.5)), turn);
+  // The last time it is nearly flat at the top already.
+  return after(over(jumps === 0 ? left ** 3 / 2 : left - 0.5), twisted);
 }
 
 /** A direction on the table, for a die that lies at an angle and is turned inside that. */
@@ -430,7 +432,7 @@ function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading
   const back = tip(axisX, axisY, (-way * Math.PI) / 2 / die.quarter);
   const spun = (die.spin * 3 * Math.max(0, left - 0.35) * TICK) / 1000;
   const since = die.twistedAt - at;
-  const twisted = smooth((since + TICK) / TWIST) - smooth(since / TWIST);
+  const twisted = smooth((since + TICK) / TWIST.ms) - smooth(since / TWIST.ms);
   die.turn = after(spin((die.twist * twisted * Math.PI) / 2 - spun), after(back, turn));
 }
 
@@ -480,7 +482,8 @@ function tumbles(moments: readonly Moment[]): Hit[] {
     const [before, next] = [moments[index - 1], moments[index + 1]];
     const isLowest = before && next && height <= before.height && height < next.height;
     if (!isLowest || top - height < 0.02) return [];
-    const force = 0.6 * Math.sqrt(top - height);
+    // So much that the motor is also felt for a die that stands askew after a twist.
+    const force = 0.66 * Math.sqrt(top - height);
     top = 0;
     return [{ at, force }];
   });
