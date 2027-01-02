@@ -258,20 +258,6 @@ async function statistics(page: Page) {
   phone.pressBack();
   return text;
 }
-/** Calls `GameFilesPlugin.java` as the app does. */
-const askFiles = (page: Page, method: string, options: object = {}) =>
-  page.evaluate(
-    ([method, options]) =>
-      (
-        window as unknown as {
-          Capacitor: { nativePromise(...call: unknown[]): Promise<Record<string, unknown>> };
-        }
-      ).Capacitor.nativePromise('GameFiles', method, options),
-    [method, options] as const,
-  );
-const textsOf = async (page: Page, names: readonly string[]) =>
-  (await askFiles(page, 'read', { names })).texts as (string | null)[];
-
 test('finished games come back when Android deleted the storage of the page, and are not copied twice', async () => {
   let page = await open();
   await startWith(page, { bots: 1 });
@@ -285,11 +271,13 @@ test('finished games come back when Android deleted the storage of the page, and
   const damaged = { name: 'damaged', text: '{"version":1,"id":"dam' };
   const newer = { name: 'newer', text: '{"version":2,"id":"newer"}' };
   const games = [damaged, newer, { name: '../outside', text: 'x' }];
-  expect(await askFiles(page, 'add', { games })).toEqual({ failed: ['../outside'] });
+  expect(await phone.askFiles(page, 'add', { games })).toEqual({ failed: ['../outside'] });
 
   phone.kill(id);
   phone.shell(`su 0 rm -rf /data/user/0/${id}/app_webview`);
   page = await phone.openApp(id);
+  // By itself: opening the statistics would bring them back too.
+  await expect.poll(async () => (await saved(page)).finished).toBe(2);
   await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
   const line = '1 game cannot be read by this version. Nothing is removed.';
   const after = await statistics(page);
@@ -297,7 +285,7 @@ test('finished games come back when Android deleted the storage of the page, and
   expect(after.replace(line, '').trim()).toBe(before.trim());
   expect((await saved(page)).finished).toBe(2);
   expect(phone.gamesOf(id).sort()).toEqual([file, 'damaged.json', 'newer.json'].sort());
-  expect(await textsOf(page, ['damaged', 'newer'])).toEqual([damaged.text, newer.text]);
+  expect(await phone.textsOf(page, ['damaged', 'newer'])).toEqual([damaged.text, newer.text]);
 
   page = await phone.openApp(id);
   expect(await statistics(page)).toBe(after);
@@ -327,7 +315,7 @@ test('an app that is killed while it copies has only whole games, and goes on wi
   // In one go on the phone, because each question from here takes long.
   const folder = `/data/user/0/${id}/no_backup/games`;
   phone.shell(
-    `su 0 sh -c 'while [ ! -e ${folder}/game-250.json ] && [ ! -e ${folder}/game-99.json ]; do :; done; am force-stop ${id}'`,
+    `su 0 timeout 60 sh -c 'while [ ! -e ${folder}/game-250.json ]; do :; done'; am force-stop ${id}`,
   );
   const first = phone.gamesOf(id).filter((file) => file.endsWith('.json'));
   expect(first.length).toBeGreaterThan(0);
@@ -341,7 +329,7 @@ test('an app that is killed while it copies has only whole games, and goes on wi
     .toBe(names.length);
   for (let from = 0; from < names.length; from += 100) {
     const part = names.slice(from, from + 100);
-    const texts = await textsOf(page, part);
+    const texts = await phone.textsOf(page, part);
     expect(texts.map((text) => JSON.parse(text ?? 'null'))).toEqual(
       part.map((id) => ({ ...game, id })),
     );

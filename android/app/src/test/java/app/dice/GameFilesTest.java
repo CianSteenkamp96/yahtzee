@@ -92,6 +92,17 @@ public class GameFilesTest {
     }
 
     @Test
+    public void whatItCouldNeverGiveBackIsNotTaken() throws Exception {
+        // Two bytes each, so it is too large in the file and not as a text.
+        String large = "\u00eb".repeat((int) GameFiles.LARGEST / 2 + 1);
+        assertThrows(IOException.class, () -> files.add("a", large));
+        assertFalse(root.exists());
+        String largest = large.substring(1);
+        files.add("a", largest);
+        assertEquals(List.of(largest), files.read(List.of("a")));
+    }
+
+    @Test
     public void itStopsWhenItIsEnoughForOneTime() throws Exception {
         String large = "x".repeat((int) GameFiles.LARGEST);
         for (String name : List.of("a", "b", "c")) files.add(name, large);

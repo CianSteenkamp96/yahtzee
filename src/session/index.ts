@@ -25,6 +25,6 @@ const newId = () =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
 
-/** The app needs this once. `copy` is where the Android app keeps finished games a second time. */
-export const gamesOnThisDevice = (copy: GameCopy | null = null): Games =>
-  gamesOn({ store: indexedDbStore(), clock, rollDie, newId, copy });
+/** The app needs this once. `gameCopy` is where the Android app keeps finished games a second time. */
+export const gamesOnThisDevice = (gameCopy: GameCopy | null = null): Games =>
+  gamesOn({ store: indexedDbStore(), clock, rollDie, newId, gameCopy });

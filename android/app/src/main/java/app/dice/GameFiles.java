@@ -71,6 +71,9 @@ final class GameFiles {
     /** It is there as a whole or not at all. Call {@link #sync} after the last one. */
     void add(String name, String text) throws IOException {
         if (!isName(name)) throw new IOException("Not a name for a game");
+        byte[] bytes = text.getBytes(UTF_8);
+        // It could never be read again.
+        if (bytes.length > LARGEST) throw new IOException("Too large for a game");
         synchronized (LOCK) {
             // Moving would replace it.
             if (fileOf(name).exists()) return;
@@ -81,7 +84,7 @@ final class GameFiles {
             File fresh = new File(root, name + NEW);
             try {
                 try (FileOutputStream out = new FileOutputStream(fresh)) {
-                    out.write(text.getBytes(UTF_8));
+                    out.write(bytes);
                     out.getFD().sync();
                 }
                 Files.move(fresh.toPath(), fileOf(name).toPath(), ATOMIC_MOVE);

@@ -218,11 +218,11 @@ export function memoryCopy(): MemoryCopy {
 
 /** An app on a device. Another one with the same store is another tab, or the app after a restart. */
 export function app(
-  options: { store?: MemoryStore; rollDie?: RollDie; copy?: GameCopy | null } = {},
+  options: { store?: MemoryStore; rollDie?: RollDie; gameCopy?: GameCopy | null } = {},
 ) {
-  const { store = memoryStore(), rollDie = seededDie(1), copy = null } = options;
+  const { store = memoryStore(), rollDie = seededDie(1), gameCopy = null } = options;
   const clock = clockByHand();
-  const games = gamesOn({ store, clock, rollDie, newId: () => `id-${++ids}`, copy });
+  const games = gamesOn({ store, clock, rollDie, newId: () => `id-${++ids}`, gameCopy });
   return { store, clock, games };
 }
 

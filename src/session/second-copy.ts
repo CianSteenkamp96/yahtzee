@@ -1,7 +1,7 @@
 import type { Clock } from './pace.ts';
-import { inTime, withPatience } from './pace.ts';
+import { askStore, inTime } from './pace.ts';
 import { readSavedGame } from './saved-game.ts';
-import type { Store, Stored } from './store.ts';
+import type { Store } from './store.ts';
 
 /**
  * Keeps finished games in two places: the storage, and files that the Android app keeps outside its web view.
@@ -25,33 +25,38 @@ export type SecondCopy = {
   returned(): Promise<void>;
 };
 
-/** What Java and the storage get at once, so that a game that is on can save in between. */
-const PART = 100;
+/** How many come back at once, so that a game that is on can save in between. */
+const BACK_AT_ONCE = 100;
+/** Each file waits for the disk, and on a slow phone that must not take as long as a copy that hangs. */
+const COPIED_AT_ONCE = 20;
 /** The name of a file. The same rule is in `GameFiles.java`. */
 const NAME = /^[0-9A-Za-z-]{1,64}$/;
 
-/** If this belongs in both places: a finished game, or one of a newer version that we cannot judge. */
-function isWorthKeeping(data: unknown): data is { readonly id: string } {
-  const read = readSavedGame(data);
-  if (read.ok) return read.game.finishedAt !== null && NAME.test(read.game.id);
+const idOf = (data: unknown): string | null => {
   const id = (data as { id?: unknown } | null)?.id;
-  return read.reason === 'newer' && typeof id === 'string' && NAME.test(id);
-}
+  return typeof id === 'string' && NAME.test(id) ? id : null;
+};
 
-/** The game in a file, or `null`. Under another name than its own it could count twice. */
+/**
+ * The game in a file, if it may come back: a finished one, or one of a newer version that we cannot judge. Under another name
+ * than its own it could count twice.
+ */
 function gameIn(name: string, text: string | null | undefined): { readonly id: string } | null {
   try {
     const data: unknown = JSON.parse(text ?? '');
-    return isWorthKeeping(data) && data.id === name ? data : null;
+    const read = readSavedGame(data);
+    const isGood = read.ok ? read.game.finishedAt !== null : read.reason === 'newer';
+    return isGood && idOf(data) === name ? (data as { id: string }) : null;
   } catch {
     return null;
   }
 }
 
-/** The other way around. */
+/** Every finished game gets one, also when this version cannot read it. A later one may. */
 function fileOf(data: unknown): CopiedGame | null {
   try {
-    return isWorthKeeping(data) ? { name: data.id, text: JSON.stringify(data) } : null;
+    const name = idOf(data);
+    return name ? { name, text: JSON.stringify(data) } : null;
   } catch {
     // A newer version can save what does not fit in text. It knows how to copy that.
     return null;
@@ -65,8 +70,6 @@ export function keepSecondCopy(copy: GameCopy, store: Store, clock: Clock): Seco
   /** If both had everything after the last time. */
   let isDone = false;
 
-  const ask = <T>(work: (signal: AbortSignal) => Promise<Stored<T>>): Promise<Stored<T>> =>
-    inTime(clock, withPatience(clock, work), { ok: false, reason: 'failed' });
   /** `refused`: another question may work. `silent`: no use to ask more now. */
   const askCopy = <T>(answer: Promise<T>) =>
     inTime<Answer<T>>(
@@ -103,7 +106,7 @@ export function keepSecondCopy(copy: GameCopy, store: Store, clock: Clock): Seco
 
   async function compare() {
     const [stored, copied] = await Promise.all([
-      ask((signal) => store.finishedIds(signal)),
+      askStore(clock, (signal) => store.finishedIds(signal)),
       askCopy(copy.names()),
     ]);
     // Without both lists nobody knows what is missing.
@@ -119,10 +122,10 @@ export function keepSecondCopy(copy: GameCopy, store: Store, clock: Clock): Seco
     let isWhole = true;
     let left = names;
     while (left.length > 0) {
-      const texts = await askCopy(copy.read(left.slice(0, PART)));
+      const texts = await askCopy(copy.read(left.slice(0, BACK_AT_ONCE)));
       if (texts === 'silent') return false;
       // Without an answer about these, go on with the others.
-      const answered = texts === 'refused' ? PART : texts.value.length;
+      const answered = texts === 'refused' ? BACK_AT_ONCE : texts.value.length;
       if (texts === 'refused') isWhole = false;
       if (answered === 0) return false;
       const games = (texts === 'refused' ? [] : texts.value).flatMap(
@@ -130,7 +133,7 @@ export function keepSecondCopy(copy: GameCopy, store: Store, clock: Clock): Seco
       );
       left = left.slice(answered);
       if (games.length === 0) continue;
-      const added = await ask((signal) => store.addFinished(games, signal));
+      const added = await askStore(clock, (signal) => store.addFinished(games, signal));
       // The storage is full or broken, so the next ones would fail too.
       if (!added.ok) return false;
       isWhole &&= added.value;
@@ -140,17 +143,24 @@ export function keepSecondCopy(copy: GameCopy, store: Store, clock: Clock): Seco
 
   async function copyAll(ids: readonly string[]): Promise<boolean> {
     let isWhole = true;
-    for (let from = 0; from < ids.length; from += PART) {
-      const part = ids.slice(from, from + PART);
-      const stored = await ask((signal) => store.finishedOf(part, signal));
-      if (!stored.ok) return false;
-      const games = stored.value.flatMap((data) => fileOf(data) ?? []);
-      if (games.length === 0) continue;
-      const failed = await askCopy(copy.add(games));
-      if (failed === 'silent') return false;
-      if (failed === 'refused' || failed.value.length > 0) isWhole = false;
+    let failures = 0;
+    // One part that fails may be to blame itself. After two in a row it is no use to ask more now.
+    for (let from = 0; from < ids.length && failures < 2; from += COPIED_AT_ONCE) {
+      const failed = await copySome(ids.slice(from, from + COPIED_AT_ONCE));
+      failures = failed ? 0 : failures + 1;
+      if (!failed || failed.length > 0) isWhole = false;
     }
     return isWhole;
+  }
+
+  /** Gives the ones that could not be written, or `null` when there is no answer. */
+  async function copySome(ids: readonly string[]): Promise<readonly string[] | null> {
+    const stored = await askStore(clock, (signal) => store.finishedOf(ids, signal));
+    if (!stored.ok) return null;
+    const games = stored.value.flatMap((data) => fileOf(data) ?? []);
+    if (games.length === 0) return [];
+    const failed = await askCopy(copy.add(games));
+    return typeof failed === 'string' ? null : failed.value;
   }
 
   return {

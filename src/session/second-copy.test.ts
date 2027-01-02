@@ -25,7 +25,7 @@ function device(stored: readonly string[], copied: readonly string[]) {
   const copy = memoryCopy();
   for (const id of stored) store.ended.set(id, gameOf(id));
   for (const id of copied) copy.files.set(id, textOf(id));
-  return { ...app({ store, copy }), copy };
+  return { ...app({ store, gameCopy: copy }), copy };
 }
 const idsIn = (map: ReadonlyMap<string, unknown>) => [...map.keys()].sort();
 
@@ -53,7 +53,7 @@ test('a game is in the second copy when it ends, and not before', async () => {
 test('a game that went on after a restart of the app is copied too', async () => {
   const { store, copy, games } = device([], []);
   const { id } = (await started(games, setup([ann]))).view;
-  const restarted = app({ store, copy });
+  const restarted = app({ store, gameCopy: copy });
   const session = await opened(restarted.games);
   await bringTogether(restarted);
   await playOn(session, restarted.clock);
@@ -64,7 +64,7 @@ test('all games come back once when the storage is empty, and stay once', async 
   const { store, copy, games, clock } = device([], ['a', 'b', 'c']);
   await bringTogether({ games, clock });
   expect(store.ended).toEqual(new Map(['a', 'b', 'c'].map((id) => [id, gameOf(id)])));
-  await bringTogether(app({ store, copy }));
+  await bringTogether(app({ store, gameCopy: copy }));
   expect(await games.finished()).toMatchObject({ games: { length: 3 }, unreadable: 0 });
 });
 
@@ -87,7 +87,7 @@ test('many games come back in parts, also when a part gives less than was asked'
   const other = device(ids, []);
   await bringTogether(other);
   expect(other.copy.files.size).toBe(250);
-  expect(other.copy.asked).toEqual(['names', 'add', 'add', 'add']);
+  expect(new Set(other.copy.asked)).toEqual(new Set(['names', 'add']));
 });
 
 test('a copy that gives nothing at all does not go round for ever', async () => {
@@ -124,18 +124,29 @@ test('a game of a newer version comes back as it was, and counts as one that can
   expect(await games.finished()).toMatchObject({ games: [{ id: 'a' }], unreadable: 1 });
 });
 
-test('what does not belong in the copy stays only in the storage', async () => {
+test('every finished game with a good id is copied as it is, and comes back only if it can be read', async () => {
   const { store, copy, games, clock } = device(['a', '../a', 'a_b'], []);
-  store.ended.set('going', { ...going, id: 'going' });
-  store.ended.set('broken', { id: 'broken' } as SavedGame);
-  for (const id of ['newer', 'new_er']) {
-    store.ended.set(id, { version: 2, id } as unknown as SavedGame);
+  const odd = {
+    going: { ...going, id: 'going' },
+    broken: { id: 'broken', rows: 'gone' },
+    newer: { version: 2, id: 'newer' },
+  };
+  for (const [id, data] of Object.entries(odd)) store.ended.set(id, data as unknown as SavedGame);
+  for (const id of ['new_er', 'no-text']) {
+    store.ended.set(id, { version: 2, id, rolls: 1n } as unknown as SavedGame);
   }
-  const large = { version: 2, id: 'no-text', rolls: 1n };
-  store.ended.set('no-text', large as unknown as SavedGame);
   await bringTogether({ games, clock });
-  expect(idsIn(copy.files)).toEqual(['a', 'newer']);
+  expect(idsIn(copy.files)).toEqual(['a', 'broken', 'going', 'newer']);
+  for (const [id, data] of Object.entries(odd)) {
+    expect(JSON.parse(copy.files.get(id) ?? '')).toEqual(data);
+  }
   expect(store.ended.size).toBe(8);
+
+  const files = new Map(copy.files);
+  store.ended.clear();
+  await bringTogether(app({ store, gameCopy: copy }));
+  expect(idsIn(store.ended)).toEqual(['a', 'newer']);
+  expect(copy.files).toEqual(files);
 });
 
 test.each([
@@ -169,6 +180,60 @@ test('a question that is refused does not stop the next one', async () => {
   await bringTogether({ games, clock });
   expect(store.ended.size).toBe(51);
   expect(copy.files.has('here')).toBe(true);
+});
+
+test('games that cannot be read now do not stop the next ones from being copied', async () => {
+  const ids = Array.from({ length: 200 }, (_, index) => `game-${index}`);
+  const { store, copy, games, clock } = device(ids, []);
+  const { finishedOf } = store;
+  // Twice, and not one after the other.
+  const fails = [1, 3];
+  let call = 0;
+  store.finishedOf = (asked, signal) =>
+    fails.includes(++call)
+      ? Promise.resolve({ ok: false, reason: 'failed' })
+      : finishedOf(asked, signal);
+  await bringTogether({ games, clock });
+  expect(copy.files.size).toBeGreaterThan(100);
+  expect(copy.files.size).toBeLessThan(200);
+  await bringTogether({ games, clock });
+  expect(copy.files.size).toBe(200);
+});
+
+test('after two failures in a row it stops copying until the next time', async () => {
+  const ids = Array.from({ length: 200 }, (_, index) => `game-${index}`);
+  const { copy, games, clock } = device(ids, []);
+  let asked = 0;
+  copy.add = () => {
+    asked++;
+    return Promise.reject(new Error('No memory'));
+  };
+  await bringTogether({ games, clock });
+  expect(asked).toBe(2);
+});
+
+test('a slow phone copies all games in one go', async () => {
+  const ids = Array.from({ length: 300 }, (_, index) => `game-${index}`);
+  const { copy, games, clock } = device(ids, []);
+  const { add } = copy;
+  copy.add = async (some) => {
+    await new Promise<void>((resolve) => void clock.after(110 * some.length, resolve));
+    return add(some);
+  };
+  games.bringTogether();
+  await clock.pass(60_000);
+  expect(copy.files.size).toBe(300);
+});
+
+test('a game that the files never take is asked once each time, and not for ever', async () => {
+  const { copy, games, clock } = device(['a'], []);
+  copy.refuses = 'a';
+  await bringTogether({ games, clock });
+  await clock.pass(60_000);
+  expect(copy.asked).toEqual(['names', 'add']);
+  expect(await games.finished()).toMatchObject({ games: { length: 1 } });
+  await clock.pass(60_000);
+  expect(copy.asked).toEqual(['names', 'add', 'names', 'add']);
 });
 
 test('with a full storage nothing comes back, the copy still gets its games, and the next time works', async () => {
@@ -237,7 +302,7 @@ test('statistics wait for the games that are coming back, but never longer than 
 
   store.ended.clear();
   copy.most = 10;
-  const slow = app({ store, copy });
+  const slow = app({ store, gameCopy: copy });
   copy.read = async (names) => {
     await new Promise<void>((resolve) => void slow.clock.after(9_000, resolve));
     return read(names);

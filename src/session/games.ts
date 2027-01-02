@@ -1,13 +1,13 @@
 import type { RollDie } from '../game/index.ts';
 import type { Clock } from './pace.ts';
-import { inTime, withPatience } from './pace.ts';
+import { askStore, inTime } from './pace.ts';
 import type { SavedGame, Setup } from './saved-game.ts';
 import { isSetup, newGame, readSavedGame } from './saved-game.ts';
 import type { GameCopy } from './second-copy.ts';
 import { keepSecondCopy } from './second-copy.ts';
 import type { OwnSession, Session } from './session.ts';
 import { startSession } from './session.ts';
-import type { Change, Current, Store, Stored } from './store.ts';
+import type { Change, Current, Store } from './store.ts';
 
 export type OpenResult =
   | { readonly status: 'ready'; readonly session: Session }
@@ -57,14 +57,14 @@ export type Device = {
   readonly clock: Clock;
   readonly rollDie: RollDie;
   /** Only in the Android app. */
-  readonly copy?: GameCopy | null;
+  readonly gameCopy?: GameCopy | null;
   /** Gives something that no other game or session has, on any device. */
   newId(): string;
 };
 
 export function gamesOn(device: Device): Games {
-  const { store, clock, newId, copy } = device;
-  const secondCopy = copy ? keepSecondCopy(copy, store, clock) : null;
+  const { store, clock, newId, gameCopy } = device;
+  const secondCopy = gameCopy ? keepSecondCopy(gameCopy, store, clock) : null;
   const onFinished = () => secondCopy?.again();
   /** Stays until all its steps are saved, also after the end or `close`. */
   let session: OwnSession | null = null;
@@ -82,13 +82,12 @@ export function gamesOn(device: Device): Games {
   /** Saves what the last session did. It goes on trying when this gives up. */
   const settled = async () => !session || inTime(clock, session.settle(), false);
 
-  const ask = <T>(work: (signal: AbortSignal) => Promise<Stored<T>>): Promise<Stored<T>> =>
-    inTime(clock, withPatience(clock, work), FAILED);
-
   async function open(): Promise<OpenResult> {
     // It does nothing while we read, and plays on if that fails.
     session?.freeze(true);
-    const result = (await settled()) ? await ask((signal) => store.current(signal)) : FAILED;
+    const result = (await settled())
+      ? await askStore(clock, (signal) => store.current(signal))
+      : FAILED;
     if (!result.ok) {
       session?.freeze(false);
       return { status: reasonOf(result) };
@@ -107,7 +106,7 @@ export function gamesOn(device: Device): Games {
     if (!(await settled())) return { ok: false, reason: 'no-storage' };
     const game = newGame(setup, newId(), clock.now());
     const token = newId();
-    const result = await ask((signal) =>
+    const result = await askStore(clock, (signal) =>
       store.change((current) => {
         const change = changeToNew(game, token, current, replaces);
         return change?.setAside === undefined || toldUnreadable ? change : null;
@@ -123,7 +122,7 @@ export function gamesOn(device: Device): Games {
   async function finished(): Promise<FinishedResult> {
     // Otherwise the statistics could miss games that are on their way back.
     if (secondCopy) await inTime(clock, secondCopy.returned(), undefined, LONGEST_RETURN);
-    const result = await ask((signal) => store.finished(signal));
+    const result = await askStore(clock, (signal) => store.finished(signal));
     if (!result.ok) return { ok: false, reason: reasonOf(result) };
     const games = result.value
       .map(readSavedGame)

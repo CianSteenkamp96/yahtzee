@@ -19,8 +19,9 @@ After the page is there, and after each game that ends, the app compares the two
 failed and a phone that went back to an older version need nothing of their own.
 
 - **Each `id` is there once,** and neither side replaces what the other has: a finished game never changes. A file that has another `id` inside than in its name is left alone, or it would count twice.
-- **What cannot be read stays in its file,** and is tried again at each start. A game of a newer version comes back as it was. The statistics count it as one that this version cannot read.
-- **One bad game never stops the others,** and when one direction fails the other still goes on. What was not complete is tried again after the next game, at the next start, and when someone opens the statistics.
+- **Every finished game gets a file, also one that this version finds broken.** It may be this version that is wrong. Only an `id` that is no good name, or something that does not fit in text, leaves one out.
+- **Only what can be read comes back.** The rest stays in its file, and is tried again at each start. A game of a newer version comes back as it was. The statistics count it as one that this version cannot read.
+- **One bad game never stops the others.** Files are written 20 at a time, because each waits for the disk. After two parts in a row without an answer it waits until the next time. When one direction fails the other still goes on. What was not complete is tried again after the next game, at the next start, and when someone opens the statistics.
 - **A version is ready without it** ([0015](0015-android-updates.md)). The app first says what the storage answered, and only then looks at the copy. Capacitor has one thread for all plugins, so the files have their own: a slow disk would
   otherwise hold up that answer.
 - **The statistics wait for games that are coming back,** for 30 seconds at most. Nothing else waits.
@@ -28,13 +29,14 @@ failed and a phone that went back to an older version need nothing of their own.
 
 ## How long it takes
 
-Measured with 5,000 games of 3 KB in the emulator, and for the page alone in Chromium with the processor 6 times slower. Not on a real phone.
+Measured with 5,000 games of 3 KB in the emulator, and for the page alone in Chromium with the processor 6 times slower. Not on a real phone. Other programs kept the
+computer busy for all but the third line. On a quiet one the page alone needed less than half of these times.
 
 | | Emulator | The page alone, 6 times slower |
 |---|---|---|
 | A start with nothing to do | 0.1 to 0.2 s for the list of files, behind the start page | 0.03 s |
 | After a game that ended | 0.02 to 0.04 s for the file | 0.2 s, and the page stands still for at most 0.06 s |
-| The first time, all games to files | 47 to 55 s, and the page stands still for at most 0.1 s | 6 s, at most 0.13 s at once |
+| The first time, all games to files | 18 to 23 s in four tries. The page stood still for 0.9 s once, for 0.2 s once, and else for less than 0.05 s | 3 s, never more than 0.05 s at once |
 | Everything lost, from the start to the statistics | 7 s, of which 2 to 3.5 s is counting, as always | 7 s, at most 0.3 s at once |
 
 ## Can hardly change later

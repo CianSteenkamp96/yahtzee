@@ -89,13 +89,13 @@ test('the statistics are the same after the storage was lost and the games came 
   const copy = memoryCopy();
   // As it was written once, with its spaces and lines.
   copy.files.set(old.id, readFileSync('src/session/version-1-finished.json', 'utf8'));
-  const device = app({ copy });
+  const device = app({ gameCopy: copy });
   for (const seats of [[ann], [ann, bot], [ben, ann]]) {
     await playOn(await started(device.games, setup(seats, true)), device.clock);
   }
   const before = await finishedIn(device);
   expect(before).toHaveLength(4);
-  const after = await finishedIn(app({ copy }));
+  const after = await finishedIn(app({ gameCopy: copy }));
   expect(after).toHaveLength(4);
   expect(statisticsOf(after, 'all')).toEqual(statisticsOf(before, 'all'));
 });
