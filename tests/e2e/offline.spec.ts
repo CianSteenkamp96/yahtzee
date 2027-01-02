@@ -83,7 +83,7 @@ test('after the first visit a game and every sound work without a connection', a
   await button(later, 'Roll').click();
   await expect(button(later, /^Roll/)).toBeVisible();
   const sounds = readFileSync(join(site.online, 'sw.js'), 'utf8').match(/\/assets\/[^"]*\.wav/g);
-  expect(sounds).toHaveLength(4);
+  expect(sounds).toHaveLength(3);
   const sizes = await later.evaluate(
     (paths) =>
       Promise.all(paths.map(async (path) => (await (await fetch(path)).arrayBuffer()).byteLength)),
@@ -320,7 +320,7 @@ test('on a full device the app plays, and leaves the room to the games', async (
   await page.goto(site.address);
   await expect(settings(page)).toBeVisible();
   const sounds = () => new Set(site.asked.filter((path) => path.endsWith('.wav'))).size;
-  await expect.poll(sounds).toBe(4);
+  await expect.poll(sounds).toBe(3);
   await aMoment(page);
   expect(await hasWorker(page)).toBe(false);
   expect(await stores(page)).toEqual({});

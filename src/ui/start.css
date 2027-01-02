@@ -11,6 +11,9 @@
 .start:has(.new-version, .button-quiet) .menu-head {
   min-height: 190px;
 }
+.start:has(.new-version):has(.button-quiet) .menu-head {
+  min-height: 166px;
+}
 .start .page-title {
   font-size: clamp(56px, min(14vh, 21vw), 104px);
   letter-spacing: -0.06em;
