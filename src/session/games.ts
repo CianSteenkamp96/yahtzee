@@ -7,7 +7,7 @@ import type { GameCopy } from './second-copy.ts';
 import { keepSecondCopy } from './second-copy.ts';
 import type { OwnSession, Session } from './session.ts';
 import { startSession } from './session.ts';
-import type { Change, Current, Store } from './store.ts';
+import type { Aside, Change, Current, Store } from './store.ts';
 
 export type OpenResult =
   | { readonly status: 'ready'; readonly session: Session }
@@ -32,6 +32,18 @@ export type FinishedResult =
     }
   | { readonly ok: false; readonly reason: 'newer' | 'no-storage' };
 
+/** A game that was set aside and can be played on. `key` is for `goOnWith`. */
+export type Offer = { readonly key: number; readonly game: SavedGame };
+
+export type GoOnResult =
+  | { readonly ok: true }
+  /**
+   * `changed`: that game is no longer there, or there is a last game that cannot be read and `open` did not tell
+   * that yet. Nothing was changed.
+   * `newer`: a later version of the app changed the storage.
+   */
+  | { readonly ok: false; readonly reason: 'changed' | 'newer' | 'no-storage' };
+
 /** The games on this device. There is one to go on with, and every finished one is kept. */
 export type Games = {
   /** Goes on with the saved game, also to show the end of one. Closes the session that there was. */
@@ -41,6 +53,16 @@ export type Games = {
    * that the player agreed to lose, or `null`.
    */
   start(setup: Setup, replaces: string | null): Promise<StartResult>;
+  /**
+   * The game that waits longest of those that were set aside and can be played on, or `null`. Also `null` when the
+   * storage does not work, because `open` says that.
+   */
+  setAside(): Promise<Offer | null>;
+  /**
+   * Makes a game that was set aside the one to go on with. Call `open` after it. Nothing ends: a game that is on is
+   * set aside in its place.
+   */
+  goOnWith(key: number): Promise<GoOnResult>;
   /** Every finished game once, in no special order. */
   finished(): Promise<FinishedResult>;
   /** Saves what is not saved yet. `false` if that does not work now, and then closing the app would lose it. */
@@ -119,6 +141,31 @@ export function gamesOn(device: Device): Games {
     return { ok: true, session };
   }
 
+  async function setAside(): Promise<Offer | null> {
+    const result = await askStore(clock, (signal) => store.setAside(signal));
+    return (result.ok && result.value.map(offerOf).find((offer) => offer !== null)) || null;
+  }
+
+  async function goOnWith(key: number): Promise<GoOnResult> {
+    // A roll that came now would be lost for the game that makes way.
+    session?.freeze(true);
+    const result = (await settled())
+      ? await askStore(clock, (signal) =>
+          store.exchange(
+            key,
+            (current, game) => {
+              const offer = offerOf({ key, game });
+              return offer && changeBack(offer.game, newId(), current, toldUnreadable);
+            },
+            signal,
+          ),
+        )
+      : FAILED;
+    if (result.ok && result.value) return { ok: true };
+    session?.freeze(false);
+    return { ok: false, reason: result.ok ? 'changed' : reasonOf(result) };
+  }
+
   async function finished(): Promise<FinishedResult> {
     // Otherwise the statistics could miss games that are on their way back.
     if (secondCopy) await inTime(clock, secondCopy.returned(), undefined, LONGEST_RETURN);
@@ -134,6 +181,8 @@ export function gamesOn(device: Device): Games {
   return {
     open: () => inTurn(open),
     start: (setup, replaces) => inTurn(() => start(setup, replaces)),
+    setAside,
+    goOnWith: (key) => inTurn(() => goOnWith(key)),
     finished,
     settled: () => inTurn(settled),
     bringTogether: () => void secondCopy?.returned(),
@@ -159,4 +208,24 @@ function changeToNew(
   const read = readSavedGame(current.game);
   if (!read.ok) return { ...change, setAside: current.game };
   return read.game.finishedAt !== null || read.game.id === replaces ? change : null;
+}
+
+/** `null` for a game that cannot be played on. It stays where it is. */
+function offerOf({ key, game }: Aside): Offer | null {
+  const read = readSavedGame(game);
+  return read.ok && read.game.finishedAt === null ? { key, game: read.game } : null;
+}
+
+/** `null` if the last game cannot be read, and nobody was told. */
+function changeBack(
+  game: SavedGame,
+  token: string,
+  current: Current | null,
+  toldUnreadable: boolean,
+): Change | null {
+  const change = { current: { game, savedBy: token } };
+  if (!current) return change;
+  const read = readSavedGame(current.game);
+  if (read.ok && read.game.finishedAt !== null) return change;
+  return read.ok || toldUnreadable ? { ...change, setAside: current.game } : null;
 }

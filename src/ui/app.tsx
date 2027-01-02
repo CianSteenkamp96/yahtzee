@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppUpdates, Update } from '../platform/android-updates.ts';
 import { matchBars } from '../platform/bars.ts';
 import { isSafariTab } from '../platform/keep-storage.ts';
-import type { Games, Session, Setup } from '../session/index.ts';
+import type { Games, Offer, Session, Setup } from '../session/index.ts';
 import { AboutPage, VERSION } from './about.tsx';
 import { Dialog } from './dialog.tsx';
 import { GameScreen } from './game/game-screen.tsx';
@@ -13,6 +13,7 @@ import { LargeTextProvider, useTextScale } from './large-text.ts';
 import { watchLastInput } from './last-input.ts';
 import './lounge/menus.css';
 import { NewVersion, SearchVersion } from './new-version.tsx';
+import { OtherGame } from './other-game.tsx';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
 import { pagesOn } from './pages.ts';
@@ -28,8 +29,8 @@ import { StatsPage } from './stats/stats-page.tsx';
 import { THEMES } from './themes.ts';
 import { useShaking } from './use-shaking.ts';
 
-/** What the storage gave. `session` is the last game, also when it is over. */
-type Opened = { session: Session | null; note: string | null; key: number };
+/** What the storage gave. `session` is the last game, also when it is over. `other` was set aside. */
+type Opened = { session: Session | null; note: string | null; other: Offer | null; key: number };
 /**
  * Shows instead of the page: that we wait, or what is wrong. Only on the place where it was asked, so
  * going back is always possible. `null` is everywhere: until the first answer no page works.
@@ -74,10 +75,11 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   const session = opened?.session ?? null;
   const gameOn = session?.view.state.turn ? session.view : null;
   const last = session && setupIn(session.view);
+  const other = opened?.other ?? null;
   const skin = skinOf(settings);
 
-  const have = (session: Session | null, note: string | null = null) => {
-    setOpened({ session, note, key: ++count.current });
+  const have = (session: Session | null, other: Offer | null, note: string | null = null) => {
+    setOpened({ session, note, other, key: ++count.current });
     setHalt(null);
   };
   const cannotSave = (again: () => void): Trouble => ({
@@ -91,7 +93,8 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     const from = pages.place;
     const at = opened ? from : null;
     setHalt({ at, trouble: null });
-    const result = await games.open();
+    // At the same time, so that a slow storage does not take twice as long.
+    const [result, other] = await Promise.all([games.open(), games.setAside()]);
     setAnswer({ status: result.status });
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
@@ -100,10 +103,10 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
       return false;
     }
     if (result.status === 'ready') {
-      have(result.session);
+      have(result.session, other);
       if (play()) pages.enter('game');
     } else {
-      have(null, NOTES[result.status]);
+      have(null, other, NOTES[result.status]);
     }
     return true;
   }
@@ -115,7 +118,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     setAnswer({ status: result.ok || result.reason === 'game-on' ? 'ready' : result.reason });
     const stays = () => pages.place === from;
     if (result.ok) {
-      have(result.session);
+      have(result.session, other);
       if (stays()) pages.enter('game');
       return;
     }
@@ -138,6 +141,18 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
       case 'invalid':
         throw new Error('The setup page made a game that is not allowed');
     }
+  }
+
+  /** With a game that was set aside. Nothing ends, so nothing is asked. */
+  async function goOnWith(key: number): Promise<void> {
+    const from = pages.place;
+    setHalt({ at: from, trouble: null });
+    const result = await games.goOnWith(key);
+    if (!result.ok && result.reason === 'no-storage') {
+      return setHalt({ at: from, trouble: cannotSave(() => goOnWith(key)) });
+    }
+    // If it was not there any more, the start shows what is.
+    await open(result.ok && pages.place === from);
   }
 
   /** The only way to end a game that is on, and it asks first. */
@@ -217,6 +232,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
             gameOn={gameOn}
             note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
             news={news}
+            other={other && <OtherGame game={other.game} onGoOn={() => goOnWith(other.key)} />}
             onGoOn={() => open(true)}
             onPlay={play}
             onSetup={() => pages.enter('setup')}

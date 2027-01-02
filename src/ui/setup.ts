@@ -54,7 +54,7 @@ export function cleanName(typed: string): string {
 const isPerson = ({ kind }: { kind: Seat['kind'] }) => kind === 'person';
 
 /** What was chosen before this game. */
-export const setupIn = ({ seats, you, state }: View): Setup => ({
+export const setupIn = ({ seats, you, state }: Pick<View, 'seats' | 'you' | 'state'>): Setup => ({
   seats,
   you,
   withSavedRolls: state.withSavedRolls,

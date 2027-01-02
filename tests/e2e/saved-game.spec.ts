@@ -186,6 +186,77 @@ test('the last score is saved together with the finished game, or not at all', a
   });
 });
 
+test('a game that was set aside changes places with the last one as a whole, or not at all', async ({
+  page,
+}) => {
+  await load(page);
+  const results = await page.evaluate(async () => {
+    const store = session.indexedDbStore();
+    const { signal } = new AbortController();
+    const game = (id: string) => ({ id }) as SavedGame;
+    const current = (id: string) => ({ game: game(id), savedBy: 'me' });
+    await store.change(() => ({ current: current('b'), setAside: game('a') }), signal);
+    await store.change(() => ({ current: current('c'), setAside: game('b') }), signal);
+    const all = async () => [await store.setAside(signal), await store.current(signal)];
+    const before = await all();
+    const key = before[0]?.ok && Array.isArray(before[0].value) ? before[0].value[0].key : 0;
+    const seen: unknown[] = [];
+    const swap = () =>
+      store.exchange(
+        key,
+        (last, aside) => {
+          seen.push([last?.game, aside]);
+          return aside ? { current: current('a'), setAside: last?.game } : null;
+        },
+        signal,
+      );
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function (...options) {
+      const request = put.apply(this, options);
+      // As a browser does when it finds while writing that there is no room.
+      request.addEventListener('success', () => this.transaction.abort());
+      return request;
+    };
+    const failed = await swap();
+    IDBObjectStore.prototype.put = put;
+    const between = await all();
+    const worked = await swap();
+    const after = await all();
+    return { before, failed, between, worked, after, again: await swap(), seen, end: await all() };
+  });
+  const game = (id: string) => ({ id });
+  const ok = (value: unknown) => ({ ok: true, value });
+  const before = [
+    ok([
+      { key: 1, game: game('a') },
+      { key: 2, game: game('b') },
+    ]),
+    ok({ game: game('c'), savedBy: 'me' }),
+  ];
+  const after = [
+    ok([
+      { key: 2, game: game('b') },
+      // No key is used twice, also not after a write that failed.
+      { key: expect.any(Number), game: game('c') },
+    ]),
+    ok({ game: game('a'), savedBy: 'me' }),
+  ];
+  expect(results).toEqual({
+    before,
+    failed: { ok: false, reason: 'failed' },
+    between: before,
+    worked: ok(true),
+    after,
+    again: ok(false),
+    seen: [
+      [game('c'), game('a')],
+      [game('c'), game('a')],
+      [game('a'), undefined],
+    ],
+    end: after,
+  });
+});
+
 test('games from somewhere else are added once, and one that is refused does not stop the others', async ({
   page,
 }) => {

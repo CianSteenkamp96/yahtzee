@@ -4,6 +4,7 @@ import type { SavedGame, Seat, Setup } from './saved-game.ts';
 import {
   ann,
   app,
+  asideIn,
   beforeTheLastScore,
   ben,
   bot,
@@ -307,9 +308,9 @@ test.each<['broken' | 'newer', unknown]>([
   store.game = { game: data, savedBy: 'another' };
   expect(await games.open()).toEqual({ status });
   expect(store.game.game).toEqual(data);
-  expect(store.setAside).toEqual([]);
+  expect(asideIn(store)).toEqual([]);
   await started(games, setup([ann]));
-  expect(store.setAside).toEqual([data]);
+  expect(asideIn(store)).toEqual([data]);
 });
 
 test('a game that cannot be read is not set aside before someone was told', async () => {
@@ -321,7 +322,7 @@ test('a game that cannot be read is not set aside before someone was told', asyn
   expect(store.game.game).toBe('nonsense');
   expect(await games.open()).toEqual({ status: 'broken' });
   expect(await startBen()).toMatchObject({ ok: true });
-  expect(store.setAside).toEqual(['nonsense']);
+  expect(asideIn(store)).toEqual(['nonsense']);
 });
 
 test.each(['full', 'fails'] as const)(

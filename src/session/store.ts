@@ -7,12 +7,15 @@ export type Current = {
   readonly savedBy: unknown;
 };
 
+/** A game that was set aside. The one that waits longest has the lowest key, and no key is used twice. */
+export type Aside = { readonly key: number; readonly game: unknown };
+
 /** What to write, all of it or nothing. */
 export type Change = {
   readonly current: { readonly game: SavedGame; readonly savedBy: string };
   /** A game that ended with this change. */
   readonly finished?: SavedGame;
-  /** A game that could not be read and makes way for another one. */
+  /** A game that makes way for another one, and is not over as far as we know. */
   readonly setAside?: unknown;
 };
 
@@ -45,6 +48,17 @@ export type Store = {
    */
   change(
     decide: (current: Current | null) => Change | null,
+    signal: AbortSignal,
+  ): Promise<Stored<boolean>>;
+  /** Every game that was set aside, the one that waits longest first. */
+  setAside(signal: AbortSignal): Promise<Stored<readonly Aside[]>>;
+  /**
+   * As `change`, for the game that was set aside under `key`. With a change it leaves there. `decide` gets
+   * `undefined` when it is gone.
+   */
+  exchange(
+    key: number,
+    decide: (current: Current | null, aside: unknown) => Change | null,
     signal: AbortSignal,
   ): Promise<Stored<boolean>>;
 };
@@ -141,6 +155,28 @@ export function indexedDbStore(): Store {
         readCurrent(transaction, (current) => {
           const change = decide(current);
           if (change) write(transaction, change);
+          give(change !== null);
+        });
+      }),
+    setAside: (signal) =>
+      transact('readonly', signal, (transaction, give) => {
+        const store = transaction.objectStore(SET_ASIDE);
+        const keys = store.getAllKeys();
+        const games = store.getAll();
+        // Requests are answered in order, and both go by key.
+        games.onsuccess = () =>
+          give(games.result.map((game, index) => ({ key: Number(keys.result[index]), game })));
+      }),
+    exchange: (key, decide, signal) =>
+      transact('readwrite', signal, (transaction, give) => {
+        const store = transaction.objectStore(SET_ASIDE);
+        const aside = store.get(key);
+        readCurrent(transaction, (current) => {
+          const change = decide(current, aside.result);
+          if (change) {
+            store.delete(key);
+            write(transaction, change);
+          }
           give(change !== null);
         });
       }),

@@ -1,0 +1,4 @@
+/* So that on a small phone the buttons at the bottom of the start stay in view. */
+.start:has(.other-game) .menu-head {
+  min-height: 190px;
+}

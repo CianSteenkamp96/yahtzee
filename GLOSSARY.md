@@ -37,7 +37,7 @@ Use these words in code, tests and on screen.
 | Alone | A game with one player. Nobody wins or loses it. `alone`. |
 | Streak | Games won, or lost, one after the other. Games alone are left out. `streak`. |
 | Second copy | The files in which the Android app keeps every finished game once more. Not the backup. `secondCopy`. |
-| Set aside | Kept, but not used: a saved game that this version cannot read. `setAside`. |
+| Set aside | Kept, but not the game to go on with: one that a version could not read, or that made way for such a game. On screen: "another game". `setAside`. |
 | Blocked | An empty row that the joker rules do not allow now. `blocked`. |
 | Bot | A player run by the app. Its level is `easy`, `medium` or `hard`. |
 | Stand-in | A bot that plays for someone who is away, online. |
