@@ -4,6 +4,11 @@
 # `android-sdk-license` is Google's licence for the Android SDK. Building this image accepts it:
 # https://developer.android.com/studio/terms
 
+# For `npm` and what it brings, when a release is made. It has nothing of Android.
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS page
+ENV HOME=/tmp
+WORKDIR /app
+
 FROM eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630 AS base
 ENV ANDROID_HOME=/opt/android GRADLE_USER_HOME=/gradle HOME=/home/app
 RUN apt-get update -qq && apt-get install -yqq --no-install-recommends unzip >/dev/null && rm -rf /var/lib/apt/lists/*

@@ -61,9 +61,9 @@ step.
    arguments. Post one table on the pull request: rank, finding, and fixed or why not. If a High
    finding was fixed, repeat step 5 on the new changes.
 7. **Merge** only when all of this is true for the latest commit:
-   - `gh pr checks <number> --watch` passes, and shows `pass` and not `skipping` for these five: "Lint,
-     types, unit tests and build", "Browser tests", "Android app", "Android updates" and "Secrets
-     and dependencies"
+   - `gh pr checks <number> --watch` passes, and shows `pass` and not `skipping` for these six: "Lint,
+     types, unit tests and build", "Browser tests", "Android app", "Android updates", "Android
+     release" and "Secrets and dependencies"
    - every "Done when" item is met, and ticked in the issue description
    - every High finding and blocker is fixed, or an `advisor` agreed it is not one
 
@@ -83,11 +83,12 @@ The owner lets you merge pull requests from Dependabot, between two tasks, when 
 - **Only versions change,** in `package.json`, `package-lock.json`, or a `uses:` line in `.github/workflows/`. Every package in the lock file comes from
   `https://registry.npmjs.org/`. New ones have a licence that rule 7 in `AGENTS.md` allows, and `CREDITS.md` stays true.
 - **A `uses:` line** keeps the same action, pinned to the full commit that the release tag in that action's own repo points to.
-- **The five checks pass** on its latest commit, and the branch holds all of `main`. If not, comment `@dependabot rebase` on the pull request and wait. Do
+- **The six checks pass** on its latest commit, and the branch holds all of `main`. If not, comment `@dependabot rebase` on the pull request and wait. Do
   not install or run the new versions on this computer before the merge, because it is logged in to GitHub.
+  "Android release" passes at once when nothing in it matters to a release, see `docs/releasing.md`. On `main` it always runs: look at it after each merge.
 - **Somebody read what changed:** for a major version, a `uses:` line, a package that `npm ls --omit=dev` shows, a tool that makes what we ship, such
   as Vite, and `wrangler`, which gets the key for Cloudflare, an `advisor` read the release notes of every version in between, and found no problem. No complete notes means no merge.
-- **A new version of Capacitor** (`@capacitor/*`) changes the Android app. So "Android app" and "Android updates", with their tests in the emulator, passed on that commit, and an
+- **A new version of Capacitor** (`@capacitor/*`) changes the Android app. So "Android app", "Android updates" and "Android release", with their tests in the emulator, passed on that commit, and an
   `advisor` read what changed in its Java. Never merge it without both. If the build needs new hashes or
   lock lines, leave it open and tell the owner.
 

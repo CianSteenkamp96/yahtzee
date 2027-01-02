@@ -68,6 +68,9 @@ Use these words in code, tests and on screen.
 | Service worker | The part of the web app that keeps its files on the device, so it works without a connection. |
 | Quiet moment | When a new version may take over: the start page is open with nothing going on, and every game and setting is saved. In code: `isQuiet`. The app also has to be hidden, and the only tab. |
 | Publish | Putting a version of the web app online. |
+| Release | A version of the Android app that the owner signs and puts online. |
+| Rehearsal | Before a release, a real old app takes the new version in an emulator, with a game that has to stay. `rehearse`. |
+| Practice | Making releases with throwaway keys and nothing online. `practise`. |
 | Room | An online game with its players and settings. From step 2. |
 | Host | Who made the room and sets its rules. |
 | Backup | The copy of your data in your own Google Drive. From step 3. |

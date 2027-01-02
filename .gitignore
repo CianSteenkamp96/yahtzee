@@ -6,6 +6,8 @@
 *.p12
 *.jks
 *.keystore
+cloudflare.env
+password.txt
 .claude/settings.local.json
 CLAUDE.local.md
 

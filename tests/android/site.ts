@@ -18,7 +18,7 @@ export async function openSite() {
   clearSite();
   const own = (name: string) => readFileSync(new URL(name, import.meta.url));
   put('/tmp/Site.java', own('Site.java'));
-  put('/tmp/Sign.java', own('../../scripts/android/Sign.java'));
+  put('/tmp/sign.sh', own('../../scripts/android/sign.sh'));
   for (const name of ['site', 'app', 'update', 'other']) {
     put(`/tmp/keys/${name}.p12`, readFileSync(join(TRIALS, `${name}.p12`)));
   }
@@ -167,7 +167,7 @@ export function publish({
   put(`/tmp/site/apk-${version}`, files.apk);
   put('/tmp/lines', lines);
   sh(
-    `KEY_PASSWORD=${PASSWORD} java /tmp/Sign.java /tmp/keys/${key}.p12 < /tmp/lines > /tmp/signed && mv /tmp/signed /tmp/site/latest`,
+    `echo ${PASSWORD} | sh /tmp/sign.sh /tmp/keys/${key}.p12 /tmp/lines > /tmp/signed && mv /tmp/signed /tmp/site/latest`,
   );
   return version;
 }

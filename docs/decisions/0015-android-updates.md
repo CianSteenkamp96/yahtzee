@@ -8,7 +8,7 @@ tested in `android/app/src/test/`. `tests/android/updates.spec.ts` does the whol
 - **Two keys may sign a new version: the update key and the app key.** The public half of the first is in `android/gradle.properties`. The second is the one that Android knows the app by. It is for when the first is lost: phones notice
   nothing, and both follow the same rules. If the app key is lost, the Android side can never change again, but web files still can.
 - **The list with the newest version is called `latest`,** at most 4 KB. First a line with the signature in Base64, then the lines that were signed: `app`, `version`, `side`, `android`, and `web` and `apk` with a name, a size and a SHA-256. There can also be `reset=yes`, see below. Lines that
-  an app does not know are skipped, so a later version can add some. The signature is checked before anything is read, and the kind of key decides how, never the file. `scripts/android/Sign.java` writes it.
+  an app does not know are skipped, so a later version can add some. The signature is checked before anything is read, and the kind of key decides how, never the file. `scripts/android/sign.sh` writes it.
 - **The newest APK is also at `app.apk`** on our site, next to the one with its version. `/get` leads there, so that page does not change with a release. Phones that have the app do not use it: they go by `latest`.
 - **The address of our site** is in `android/gradle.properties`. Installed apps keep asking it. If it is lost, an APK put on top by hand brings a new one, and the games stay.
 - **The words between the page and `UpdatesPlugin.java`,** in `src/platform/android-updates.ts`. After going back, an older page runs on a newer Android side. So words are added, and never changed.
