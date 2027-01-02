@@ -86,8 +86,8 @@
   display: block;
 }
 .start .line {
-  margin-top: -6px;
-  padding: 0 4px;
+  margin-top: -8px;
+  padding-inline: 4px;
   border: 0;
 }
 .start-more {
