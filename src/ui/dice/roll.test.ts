@@ -260,35 +260,88 @@ describe.each(Object.entries(LENGTHS))('with room or without, a throw that rolls
       for (const { ms: time, poses, hits } of tossed) {
         for (const [index, { at }] of hits.slice(0, -2).entries()) {
           const next = poses.find((pose) => pose.at * time >= at);
-          // In a quarter turn this goes from 1 to 0.
-          expect(Math.abs(next?.turn[4] ?? 9)).toBeGreaterThan(0.55);
-          expect(Math.abs(next?.turn[4] ?? 9)).toBeLessThan(0.85);
+          // Two faces are as far in front, and the third is on a side. Flat, one would have 1.
+          const [side = 9, less = 9, most = 9] = [6, 7, 8]
+            .map((part) => Math.abs(next?.turn[part] ?? 9))
+            .sort((a, b) => a - b);
+          expect(side).toBeLessThan(0.1);
+          expect(less).toBeGreaterThan(0.5);
+          expect(most).toBeLessThan(0.87);
           expect((hits[index + 1]?.at ?? 0) - at).toBeGreaterThan(150);
         }
       }
     });
 
-    test('it stays off the dice beside it: on the table it only turns over the line between them', () => {
+    test('it hardly comes over the dice beside it, and ends flat', () => {
       for (const { ms: time, poses, hits } of tossed) {
         for (const { at, turn } of poses) {
           if (at * time < (hits[0]?.at ?? 0)) continue;
-          // What is left and right of it stays there.
-          expect(Math.abs(turn[0])).toBeCloseTo(1);
+          // From its middle to where its picture ends on the left and on the right. A flat one has 0.5.
+          const half = (Math.abs(turn[0]) + Math.abs(turn[1]) + Math.abs(turn[2])) / 2;
+          expect(half).toBeLessThan(0.71);
         }
         expect(poses.at(-1)?.turn).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
       }
     });
 
+    test('it turns on from jump to jump, without a jerk', () => {
+      for (const { poses } of tossed) {
+        for (const [index, { turn }] of poses.slice(1).entries()) {
+          const before = poses[index]?.turn ?? [];
+          const same = turn.reduce((sum, part, cell) => sum + part * (before[cell] as number), 0);
+          expect(Math.acos(Math.min(1, (same - 1) / 2))).toBeLessThan(0.3);
+        }
+      }
+    });
+
+    test('at the top of a jump any of at least four faces is in front, so none tells how it ends', () => {
+      const fronts = [1, 2, 3, 4].map(() => new Map<string, number>());
+      let count = 0;
+      for (let seed = 1; seed <= 400; seed++) {
+        const held = thrownWith([0, 2, 3, 4]);
+        const move = planLongThrow(STUDIO_GROUNDS[size], held, ms, seeded(seed * 7919))[1] as Move;
+        if (!isTossed(move)) continue;
+        count++;
+        const down = move.hits.slice(0, -1).map(({ at }) => at);
+        for (const [index, seen] of fronts.entries()) {
+          // The last jump ends flat, so this starts with the one before.
+          const [from = 0, to = 0] = down.slice(-3 - index);
+          const top = (from + to) / 2 / move.ms;
+          const pose = move.poses.reduce((a, b) =>
+            Math.abs(b.at - top) < Math.abs(a.at - top) ? b : a,
+          );
+          const toViewer = [pose.turn[6], pose.turn[7], pose.turn[8]].map((part = 0) =>
+            Math.round(part),
+          );
+          expect(toViewer.filter(Boolean)).toHaveLength(1);
+          seen.set(`${toViewer}`, (seen.get(`${toViewer}`) ?? 0) + 1);
+        }
+      }
+      for (const seen of fronts) {
+        expect(
+          [...seen.values()].filter((times) => times > count / 25).length,
+        ).toBeGreaterThanOrEqual(4);
+        expect(Math.max(...seen.values())).toBeLessThan(count / 2);
+      }
+    });
+
     test('it does not jump so high that it goes out of sight, each time a little lower', () => {
+      const sumOf = (row: number[]) => row.reduce((sum, part) => sum + Math.abs(part), 0);
       for (const { ms: time, poses, hits } of tossed) {
         const down = [...hits.filter(({ force }) => force > 0.1).map(({ at }) => at)];
-        const tops = down.slice(1).map((end, index) => {
+        const jumps = down.slice(1).map((end, index) => {
           const from = down[index] as number;
           const inAir = poses.filter(({ at }) => at * time > from && at * time < end);
-          return Math.max(...inAir.map(({ height }) => height));
+          // How far the lowest corner is from the table, and where the picture ends at the top.
+          const room = inAir.map(({ height, turn }) => height - (sumOf(turn.slice(6)) - 1) / 2);
+          const tops = inAir.map(({ height, turn }) => height + sumOf(turn.slice(3, 6)) / 2);
+          return { room: Math.max(...room), top: Math.max(...tops) };
         });
-        expect(Math.max(...tops)).toBeLessThan(0.65);
-        expect(tops.at(-1)).toBeLessThan(tops[0] as number);
+        for (const { room, top } of jumps) {
+          expect(room).toBeGreaterThan(0.1);
+          expect(top).toBeLessThan(1.15);
+        }
+        expect(jumps.at(-1)?.room).toBeLessThan(jumps[0]?.room as number);
       }
     });
   });

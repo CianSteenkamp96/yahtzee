@@ -29,8 +29,9 @@ const SLACK = 0.12;
 const TRIES = 8;
 /** The same when a die turns back so many times a second. It has no room, so it shakes and does not roll. */
 const SHAKES = 12;
-/** A die that no try gives room jumps above its place. A jump takes about so many milliseconds. */
-const TOSS = 240;
+/** A die that no try gives room jumps above its place. A jump takes about so many milliseconds, and it goes
+ * this much as high as others do in that time, or Studio cuts off its top on a phone. */
+const TOSS = { ms: 240, height: 0.6 };
 /** After a die fell flat it still rattles a moment. */
 const RATTLE = { ms: 45, height: 0.03 };
 /** Before the end of a throw the last die lies still, so that its last knock can be heard. */
@@ -127,6 +128,8 @@ type Rolling = {
   turnedBack: number;
   /** It stays above its place once it came down, so for the others it lies there. */
   isTossed: boolean;
+  /** How many quarters a tossed die twists in each jump, the last jump first: -1, 0 or 1. */
+  twists: number[];
 };
 
 /** Each side on which this is over the edge: how far, and the way back in. In a corner that is two. */
@@ -263,6 +266,7 @@ function attempt(
       bumps: [],
       turnedBack: 0,
       isTossed,
+      twists: isTossed ? bounces.map(() => Math.floor(random() * 3) - 1) : [],
     };
   });
 
@@ -341,23 +345,31 @@ function attempt(
 
 /** Jumps that fill this time together, each a little shorter than the one before. */
 function jumpsIn(ms: number): number[] {
-  const count = Math.ceil(ms / TOSS);
+  const count = Math.ceil(ms / TOSS.ms);
   const shrinks = (jump: number) => 1.08 - (0.16 * jump) / (count - 1);
   return Array.from({ length: count }, (_, jump) => (ms / count) * shrinks(jump));
 }
 
 /**
  * How a tossed die stands. Each time it lands on an edge and goes on over it, and only the last time flat.
- * So it is flat at the top of a jump, and there it needs the least room above it.
+ * So it is flat at the top of a jump, and there it needs the least room above it. In the air it also twists
+ * by chance, or the same number would always be in front so many jumps before the end.
  */
-function turnOfTossed({ place, toX, toY, landings }: Rolling, at: number): Rotation {
+function turnOfTossed({ place, toX, toY, landings, twists }: Rolling, at: number): Rotation {
   const next = landings.findIndex((landing) => landing > at);
   if (next < 0) return FLAT;
   const [from, to] = [landings[next - 1] as number, landings[next] as number];
   const left = (to - at) / (to - from);
   const jumps = landings.length - 1 - next;
   const [x, y] = inside(place, -toY, toX);
-  return tip(x, y, (-Math.PI / 2) * (jumps === 0 ? left / 2 : jumps - 0.5 + left));
+  const over = (quarters: number) => tip(x, y, (-Math.PI / 2) * quarters);
+  const twist = (jump: number, part: number) => spin((Math.PI / 2) * (twists[jump] ?? 0) * part);
+  let turn = FLAT;
+  for (let jump = 0; jump < jumps; jump++) turn = after(over(1), after(twist(jump, 1), turn));
+  // Slow near the table, where it stands on an edge.
+  const twisted = after(twist(jumps, left ** 2 * (3 - 2 * left)), turn);
+  // The last time it turns on as fast as before, and then slower until it is flat.
+  return after(over(jumps === 0 ? left ** 2 / 2 : left - 0.5), twisted);
 }
 
 /** A direction on the table, for a die that lies at an angle and is turned inside that. */
@@ -379,7 +391,7 @@ function stepBack(die: Rolling, at: number, { slowest, fastest }: Shape, heading
     const next = die.landings.findIndex((landing) => landing > at);
     const [from, to] = [die.landings[next - 1] as number, die.landings[next] as number];
     const part = (at - from) / (to - from);
-    height = topOf(to - from) * 4 * part * (1 - part);
+    height = topOf(to - from) * (die.isTossed ? TOSS.height : 1) * 4 * part * (1 - part);
   }
   if (die.isTossed && !isFalling) die.turn = turnOfTossed(die, at);
   const { x, y, turn } = die;

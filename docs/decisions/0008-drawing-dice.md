@@ -24,7 +24,8 @@ Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or 
 - **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. Of the eight tries, the one in which
   the fewest dice shake wins.
 - **A die that no try gives room is tossed.** It falls on its own place and jumps there until the others lie still too, with a knock each time. It lands on an edge and goes on over it, and only the last time flat, so at the top of a jump it needs the least
-  room. It turns over one line, from left to right, so it stays off the dice beside it. Jumps last at most a quarter of a second, or Studio cuts off its top on a phone. In practice it is the middle one of three, with held dice on both sides and below.
+  room. It goes over along one line, the one between the dice beside it, and in each jump it also twists a quarter to the left, a quarter to the right or not at all. Chance decides that, because without it the same number would always be in front so many jumps
+  before the end, and that would tell the roll. With a twist its corners come up to a quarter of a die further out for a moment, just over the dice beside it. Jumps are short and low, or Studio cuts off its top on a phone. In practice it is the middle one of three, with held dice on both sides and below.
   With none held, every die rolls.
 - **In Studio a die may come closer to the sides than half its diagonal.** Without that, a phone of 412 wide has no room for three dice in a row. So the middle of a die in the air can come to about 0.38 die from the side, and of one at an angle up to
   0.3 die is cut off there for a moment. That is fine in a throw.
