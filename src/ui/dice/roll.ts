@@ -33,6 +33,8 @@ const RATTLE = { ms: 45, height: 0.03 };
 const QUIET = 105;
 /** Dice that stay close bump again and again. Within this time that sounds as one. */
 const ONE_BUMP = 90;
+/** With less room than this on its way, in die sizes, a die would shake between two others and not roll. */
+const LEAST_ROOM = 0.25;
 /** How fast dice fly in, in die sizes a second. */
 const FLIGHT = 4.2;
 
@@ -144,6 +146,26 @@ function apartOn({ places }: Ground): number {
   return Math.min(APART, ...gaps.map((gap) => gap - 0.02));
 }
 
+/** If a die that ends in `place` can come from there along this way, with `others` and the edge around it. */
+function hasRoom(
+  place: Place,
+  way: number,
+  others: readonly Place[],
+  edge: Ground['edge'],
+  apart: number,
+): boolean {
+  const before = {
+    x: place.x - LEAST_ROOM * Math.cos(way),
+    y: place.y - LEAST_ROOM * Math.sin(way),
+  };
+  // Some lie a little over the edge already.
+  const over = (at: { x: number; y: number }) =>
+    outside(edge, at.x, at.y).reduce((sum, { by }) => sum + by, 0);
+  const isFree = (other: Place) =>
+    distance(before, other) >= Math.min(apart, distance(place, other));
+  return others.every(isFree) && over(before) <= over(place);
+}
+
 /**
  * Works out a throw that is not short, from its end to its start: from dice that lie still to dice that
  * fly in from one side. So where they end is given, and what the dice show is not even known here. On
@@ -177,6 +199,8 @@ function attempt(
   const latest = ms - QUIET - RATTLE.ms;
   const heading = (random() < 0.5 ? 0 : Math.PI) + between(-0.5, 0.5);
 
+  const held = places.filter((_, index) => keepsHeld && !thrown[index]);
+  const chosen: { place: Place; way: number }[] = [];
   const dice = places.map((place, index): Rolling | null => {
     if (!thrown[index]) return null;
     let time = 0;
@@ -188,9 +212,15 @@ function attempt(
     // Its last turn is over one edge. Of the four ways to do that, one that goes about as thrown.
     const ways = [0, 90, 180, 270].map((quarter) => {
       const way = ((place.angle + quarter) * Math.PI) / 180;
-      return { way, fits: Math.cos(way - heading) + between(-0.9, 0.9) };
+      // Dice that roll along the same line keep each other in, unless one of them leaves it.
+      const along = chosen.filter((other) => Math.abs(Math.sin(other.way - way)) < 0.1);
+      const others = [...held, ...along.map((other) => other.place)];
+      const fits = Math.cos(way - heading) + between(-0.9, 0.9);
+      // More than any two differ. Without room on all four, the one that fits best is still taken.
+      return { way, fits: hasRoom(place, way, others, edge, apart) ? fits : fits - 4 };
     });
     const { way } = ways.reduce((a, b) => (b.fits > a.fits ? b : a));
+    chosen.push({ place, way });
     return {
       place,
       x: place.x,

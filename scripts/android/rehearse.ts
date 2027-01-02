@@ -196,10 +196,10 @@ const numbersIn = (text: string) => (text.match(/\d+(\.\d+)?/g) ?? []).join(' ')
 
 /** Plays whole games against the bot, and then one turn of the next, until it is our turn again. */
 async function play(games: number) {
-  await phone.tap(/^Play\b/);
+  await phone.tapAway(/^Play\b/);
   for (let game = 0; game < games; game++) {
     await phone.until(() => hasEnded(), 'the end of a game', 600);
-    await phone.tap('Same game again');
+    await phone.tapAway('Same game again');
   }
   let hasScored = false;
   await phone.until(

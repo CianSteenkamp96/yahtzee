@@ -21,6 +21,8 @@ Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or 
   and its height follows from how it stands on the table. It gets no numbers, so it cannot know or decide a roll.
 - **On the way, dice that meet and dice that reach the edge bounce apart.** They cross only while they fly in. Going through each other on the table, which nobody minds in 0.9 seconds, would
   show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and the one with the most room wins. That takes a few milliseconds.
+- **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. In Studio on a taller
+  phone, a die between held ones in the row of three has no room on any side. It still shakes.
 - **Each look says what its dice land on,** as a `Ground`: where they lie for this new roll, and the edge. Lounge asks `lieOf` and has held dice on the rail, out of the way. Studio measures the
   dice on the screen, because the style sheet chooses between one row and two. Held dice there are in the way, and the others bounce off them.
 - **With less motion it is always the short time,** because nobody should wait for dice that do not roll.

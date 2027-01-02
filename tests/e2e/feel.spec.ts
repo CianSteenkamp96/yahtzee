@@ -289,7 +289,9 @@ test('choosing how long the dice roll plays such a throw, and it is kept', async
   await expect.poll(() => knocks(page)).toBeGreaterThan(45);
   expect((await felt(page)).pulses).toEqual([]);
   await vibrates.click();
-  expect((await felt(page)).pulses[0]?.length).toBeGreaterThan(20);
+  // How many pulses there are is different for each throw, but the last die always stops near the end.
+  const [pulses = []] = (await felt(page)).pulses;
+  expect(pulses.reduce((sum, each) => sum + each, 0)).toBeGreaterThan(ROLL_MS.long / 2);
 });
 
 test('the settings say why a length that someone chooses is not noticed', async ({ page }, {

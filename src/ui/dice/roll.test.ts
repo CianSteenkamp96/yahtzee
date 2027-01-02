@@ -188,6 +188,56 @@ test.each(Object.values(LENGTHS))('in %i ms a die between held ones does not rat
   expect(hits / moves.length).toBeLessThan(ms / 100);
 });
 
+/** As on a phone of 360 x 640, where Studio has one row and hardly any room around it. */
+const LOW_PHONE: Ground = {
+  places: [-2, -1, 0, 1, 2].map((place) => ({ x: place * 1.214, y: 0, angle: 0 })),
+  keepsHeld: true,
+  edge: { left: -2.51, right: 2.51, top: -0.6, bottom: 1.1 },
+};
+/** How often a die turns back on the table, in a second. */
+function turnsBack({ ms, poses, hits }: Move): number {
+  const down = poses.filter(({ at }) => at * ms > (hits[0]?.at ?? 0));
+  const steps = down.slice(1).map(({ x, y }, index) => {
+    const before = down[index] as Pose;
+    return { x: x - before.x, y: y - before.y };
+  });
+  const back = steps.filter(({ x, y }, index) => {
+    const before = steps[index - 1];
+    return before && x * before.x + y * before.y < -1e-6;
+  });
+  return back.length / ((ms - (hits[0]?.at ?? 0)) / 1000);
+}
+
+describe.each(Object.entries(LENGTHS))('in one row, a throw that rolls %s', (_, ms) => {
+  test.each([
+    ['in the settings', IN_A_ROW],
+    ['on a low phone', LOW_PHONE],
+  ])('does not shake in place between two others: %s', (_, ground) => {
+    // Every choice of held dice, except all five.
+    for (let choice = 0; choice < 31; choice++) {
+      const thrown = [0, 1, 2, 3, 4].map((die) => !((choice >> die) & 1));
+      for (let seed = 1; seed <= 20; seed++) {
+        for (const move of planLongThrow(ground, thrown, ms, seeded(seed * 7919 + choice))) {
+          if (move) expect(turnsBack(move)).toBeLessThan(15);
+        }
+      }
+    }
+  });
+
+  test('is felt for as long as the dice roll', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const moves = planLongThrow(IN_A_ROW, thrownWith([]), ms, seeded(seed * 7919));
+      const pulses = pulsesOf(
+        moves.flatMap((move) => move?.hits ?? []),
+        pulseGap(ms),
+      );
+      // The first one is the fall.
+      const waits = pulses.filter((_, index) => index % 2 === 1).slice(1);
+      expect(Math.max(...waits)).toBeLessThan(500);
+    }
+  });
+});
+
 test('throws come from both sides, and no two are the same', () => {
   const all = throwsOn('the tray', 'none', ROLL_MS.longer);
   const sides = all.map(({ moves }) => {

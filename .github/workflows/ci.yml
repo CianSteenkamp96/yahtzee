@@ -85,7 +85,7 @@ jobs:
     # Makes releases with keys that it makes itself, and puts nothing online. As above, there is no secret here.
     if: ${{ !inputs.keep-app }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90 # it takes about 36, and once took 43
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, fetch-depth: 2 } # the change, and what it is compared with
