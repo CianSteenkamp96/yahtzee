@@ -150,3 +150,17 @@ export const hasLightIcons = (id: string) => {
   const window = found(`dumpsys window windows | grep -A10 ' ${id}/'`);
   return window !== '' && !/LIGHT_STATUS_BARS|LIGHT_NAVIGATION_BARS/.test(window);
 };
+
+/** Calls `GameFilesPlugin.java` as the app does. */
+export const askFiles = (page: Page, method: string, options: object = {}) =>
+  page.evaluate(
+    ([method, options]) =>
+      (
+        window as unknown as {
+          Capacitor: { nativePromise(...call: unknown[]): Promise<Record<string, unknown>> };
+        }
+      ).Capacitor.nativePromise('GameFiles', method, options),
+    [method, options] as const,
+  );
+export const textsOf = async (page: Page, names: readonly string[]) =>
+  (await askFiles(page, 'read', { names })).texts as (string | null)[];

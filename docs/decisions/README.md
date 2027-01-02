@@ -20,3 +20,4 @@ Lasting choices and why we made them. One file each, short, with the next number
 | [0014](0014-android-app.md) | What is Android about the Android app, and how it is built |
 | [0015](0015-android-updates.md) | How the Android app updates itself, and goes back |
 | [0016](0016-android-releases.md) | How a version of the Android app goes online, and the page to get it |
+| [0017](0017-second-copy.md) | A second copy of finished games on Android |

@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenPlugin.class);
         registerPlugin(UpdatesPlugin.class);
+        registerPlugin(GameFilesPlugin.class);
         updates = Updates.of(this);
         bridgeBuilder.setServerPath(updates.start(this, savedInstanceState == null));
         super.onCreate(savedInstanceState);

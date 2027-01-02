@@ -1,4 +1,5 @@
 import type { Action } from '../game/index.ts';
+import type { Stored } from './store.ts';
 
 /** Time is passed in, so that tests do not wait. */
 export type Clock = {
@@ -37,10 +38,15 @@ export const pauseAfter = (action: Action['type'], rollMs: number): number =>
 export const botWait = (last: Action['type'] | null): number => BOT_WAITS[last ?? 'roll'];
 
 /** Gives `otherwise` when the storage does not even answer after it was asked to stop. */
-export function inTime<T>(clock: Clock, work: Promise<T>, otherwise: T): Promise<T> {
+export function inTime<T>(
+  clock: Clock,
+  work: Promise<T>,
+  otherwise: T,
+  limitMs = 2 * PATIENCE,
+): Promise<T> {
   let stop = () => {};
   const limit = new Promise<T>((resolve) => {
-    stop = clock.after(2 * PATIENCE, () => resolve(otherwise));
+    stop = clock.after(limitMs, () => resolve(otherwise));
   });
   return Promise.race([work, limit]).finally(stop);
 }
@@ -58,3 +64,9 @@ export function withPatience<T>(
   });
   return work(controller.signal).finally(stop);
 }
+
+/** Asks the storage something, and gives up when there is no answer. Saving a step does not: see `session.ts`. */
+export const askStore = <T>(
+  clock: Clock,
+  work: (signal: AbortSignal) => Promise<Stored<T>>,
+): Promise<Stored<T>> => inTime(clock, withPatience(clock, work), { ok: false, reason: 'failed' });

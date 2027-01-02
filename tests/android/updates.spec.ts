@@ -94,6 +94,18 @@ async function play(page: Page) {
   return all;
 }
 
+/** A file that only the second copy has. It can not come back and nobody can make it again, so this shows that it stayed. */
+const ONLY_COPIED = { name: 'damaged', text: '{"version":1,"id":"dam' };
+async function addToCopy(page: Page) {
+  expect(await phone.askFiles(page, 'add', { games: [ONLY_COPIED] })).toEqual({ failed: [] });
+}
+async function expectCopy(page: Page) {
+  await expect
+    .poll(() => phone.gamesOf(id).sort())
+    .toEqual([`${ONLY_COPIED.name}.json`, 'id-1.json']);
+  expect(await phone.textsOf(page, [ONLY_COPIED.name])).toEqual([ONLY_COPIED.text]);
+}
+
 async function about(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'About' }).click();
@@ -157,6 +169,7 @@ async function wentBack(from: string) {
 test('it finds a new version by itself and uses it after a restart, never in a game', async () => {
   let page = await phone.openApp(id);
   const before = await play(page);
+  await addToCopy(page);
   phone.kill(id);
   site.publish({ more: 1 });
   page = await phone.openApp(id);
@@ -178,6 +191,7 @@ test('it finds a new version by itself and uses it after a restart, never in a g
   page = await again();
   await expectVersion(page, later(1));
   expect(await kept(page)).toEqual(then);
+  await expectCopy(page);
   await expect(page.getByText(news)).toBeHidden();
   await page.getByRole('button', { name: 'Statistics' }).click();
   await expect(page.getByText(/^Highest/).first()).toBeVisible();
@@ -304,6 +318,7 @@ test('what is not ours, older or not whole is refused, and the app goes on', asy
 test('a version that never starts goes back by itself, and a repair comes in without help', async () => {
   let page = await phone.openApp(id);
   const before = await play(page);
+  await addToCopy(page);
   site.publish({ more: 1, fault: 'never starts' });
   await search(page, `Version ${later(1)} is here.`);
   phone.kill(id);
@@ -312,6 +327,7 @@ test('a version that never starts goes back by itself, and a repair comes in wit
     page = await wentBack(later(1));
     await expectVersion(page, later(0));
     expect(await kept(page)).toEqual(before);
+    await expectCopy(page);
     phone.kill(id);
   }
   page = await phone.openApp(id);
@@ -323,6 +339,33 @@ test('a version that never starts goes back by itself, and a repair comes in wit
   page = await again();
   await expectVersion(page, later(2));
   expect(await kept(page)).toEqual(before);
+});
+
+test('a second copy that hangs never keeps a new version from being ready', async () => {
+  let page = await phone.openApp(id);
+  const before = await play(page);
+  site.publish({ more: 1 });
+  await search(page, `Version ${later(1)} is here.`);
+  phone.kill(id);
+  // Writing to a pipe that nobody reads waits for ever.
+  const games = `/data/user/0/${id}/no_backup/games`;
+  phone.shell(
+    `su 0 sh -c 'mkdir -p ${games}; mkfifo ${games}/id-1.new; chown -R $(stat -c %u:%g ${games}/..) ${games}; chcon -R $(stat -c %C ${games}/..) ${games}'`,
+  );
+  page = await phone.openApp(id);
+  await expectVersion(page, later(1));
+  await expect.poll(() => phone.versionsOf(id)).toEqual([`${codeOf(later(1))}`]);
+  expect(phone.isReady(id, codeOf(later(1)))).toBe(true);
+  // The page and Java still talk to each other.
+  await search(page, 'You have the newest version.', ['latest']);
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  await expect(page.getByText(/^Highest/).first()).toBeVisible();
+  expect(phone.gamesOf(id)).toEqual(['id-1.new']);
+  expect(await kept(page)).toEqual(before);
+
+  phone.shell(`su 0 rm ${games}/id-1.new`);
+  page = await again();
+  await expect.poll(() => phone.gamesOf(id)).toEqual(['id-1.json']);
 });
 
 test('a version that stops the app goes back after two times, and one whose page crashes does so at once', async () => {

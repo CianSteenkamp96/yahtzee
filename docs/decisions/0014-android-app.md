@@ -4,7 +4,7 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with a little Java
 
 ## Can hardly change later
 
-- **The address of the page is `https://localhost`.** All games and settings are kept under it, so another one would begin without them. `scripts/android/apk.ts` checks it in the finished app.
+- **The address of the page is `https://localhost`.** All games and settings are kept under it, so another one would begin without them. Only finished games would come back, from their files ([0017](0017-second-copy.md)). `scripts/android/apk.ts` checks it in the finished app.
 - **The id** is one line in `android/gradle.properties`. Android sees another id as another app, without the games. It says nothing about the name, which can change ([0003](0003-name-and-sharing.md)). It ends in `.test` until the first
   real release, so nobody gets an app that can never be updated.
 - **A version in `package.json` gives the version code:** `2.1.3` is `2001003`.
