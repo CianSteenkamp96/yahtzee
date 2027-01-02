@@ -50,14 +50,23 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 
 ## Step 2: online
 
-- Live rooms for up to 6, people and bots. You join by link or code. No strangers.
+How it works is in [0018](decisions/0018-online-games.md). Decided with the owner on 2027-01-02.
+
+- Live rooms for up to 6, people and bots. Everybody can make one, and you join by link or code. There is no list of rooms. No strangers.
 - A name without an account. Two people may have the same one.
 - The host picks the time for a turn: 30, 60 or 120 seconds, or none. 60 by default.
-- When time runs out, a medium bot plays that turn as a stand-in. You take over again at any moment. A win counts for you only if you
-  played your last turn yourself.
-- The server rolls the dice and forgets a room 12 hours after the last move. Results go into each player's own statistics.
+- When time runs out, a medium bot plays that turn as a stand-in. It never uses your saved rolls. You take over again at any moment. Then you have what is left of the turn, and at least
+  20 seconds, once in a turn. In a room without a time limit there is no end to that either.
+- A win counts for you only if you chose your last score yourself.
+- **An online game that you leave still counts,** by the same rule. A stand-in plays on for you. When the last person leaves, the server plays the game to its end.
+- The server rolls the dice and forgets a game that is not finished 12 hours after the last move. A finished one stays there for 7 days, also when the group plays again, so that everybody gets it.
+  Results go into each player's own statistics.
+- One game on two of your own devices counts once after a backup. Both stay saved.
 - Everyone sees their own look, theme and dice.
-- No groups and no leaderboards.
+- No groups and no leaderboards. No chat.
+- **Privacy:** our server keeps the names and the game as long as the room exists. It writes no logs and never keeps internet addresses. Cloudflare, which runs it, sees those, and whoever manages our
+  account there could look into a room. The result, with everyone's names, stays on the device of each player. "About" says this in a few lines.
+- **Everybody gets online games only after the owner tried them with friends and said yes.** Until then the parts that are online are hidden.
 
 ## Step 3: Google
 
@@ -75,4 +84,4 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 
 ## Open questions
 
-None for step 1.
+None for steps 1 and 2.

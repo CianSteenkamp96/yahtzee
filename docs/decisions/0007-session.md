@@ -14,7 +14,7 @@ the same one. What is allowed, rolled or won still comes only from `src/game/`.
   nobody can act. A screen that starts its dice late lets them finish, and offers nothing before they lie still.
 - **A screen says how long the dice of a person roll,** as `rollMs` next to the action. It is not part of the action and never saved, because it only says how this device shows a roll.
   The session keeps it between 900 and 2500 ms, and the view gives it back as `rollMs`, so that dice, sound and the wait have one length. A bot always takes 900 ms.
-  **Online the server must never use the `rollMs` of a client,** least of all for its time limits. How long you see the rolls of others is for step 2 to decide.
+  **Online the server must never use the `rollMs` of a client,** least of all for its time limits. You see the rolls of others for 900 ms, as those of a bot. See [0018](0018-online-games.md).
 
 ## IndexedDB
 
@@ -55,6 +55,6 @@ One shape, `SavedGame`, for a game that is on and a finished one: the seats, who
   is played on. If a new rule makes it impossible, it counts as broken and is set aside. The bot levels and the highest number of players are checked in both,
   so a level that was once saved must stay known.
 - **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
-  next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
+  next to the code are such games. They never change. Version 2 is only for online games. It adds who threw each roll and who chose each row: see [0018](0018-online-games.md).
 - **A game that is broken or newer is never removed.** `open` says so, and only after that a new game sets it aside. Nothing offers it again yet, also not after going
   back to the version that can read it. That has to come before there is a version 2.
