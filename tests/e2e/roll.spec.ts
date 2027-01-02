@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { ROLL_LENGTHS, ROLL_MS } from '../../src/ui/dice/use-throw.ts';
 import { loungeGround } from '../../src/ui/lounge/lie.ts';
+import { STUDIO_GROUNDS } from '../../src/ui/studio/testing.ts';
 import { button, DEV, startWith } from './known-dice.ts';
 
 // How long the dice roll. Nothing here makes the waits shorter, as the other tests do.
@@ -84,7 +85,7 @@ for (const { roll, slow, name } of THROWS) {
   });
 }
 
-/** Where the dice are while they roll over the table, in die sizes from the middle of `around`. */
+/** Where the dice are on the table while they roll, in die sizes from the middle of `around`. */
 const rolling = (page: Page, around: string, moments: number[]) =>
   page.evaluate(
     ({ around, moments }) => {
@@ -97,24 +98,31 @@ const rolling = (page: Page, around: string, moments: number[]) =>
         return [...document.querySelectorAll('.die-body')].map((body) => {
           const { x, y, width, height } = body.getBoundingClientRect();
           const size = (body as HTMLElement).offsetWidth;
+          const isHeld = !body.closest('.die-moving');
+          // A die that goes up is drawn higher and larger, also when it only climbs over its edge.
+          const { m11 } = new DOMMatrix(getComputedStyle(body).transform);
+          const up = isHeld ? 0 : (m11 - 1) / 0.14;
           return {
             x: (x + width / 2 - box.x - box.width / 2) / size,
-            y: (y + height / 2 - box.y - box.height / 2) / size,
+            y: (y + height / 2 - box.y - box.height / 2) / size + up * 0.95,
+            up,
             aside: box.width / 2 / size,
-            isHeld: !body.closest('.die-moving'),
+            isHeld,
           };
         });
       });
     },
     { around, moments },
   );
-/** From here on all dice of a long throw roll, so their middles are where you see them. */
+/** From here on all dice of a long throw roll. */
 const MOMENTS = Array.from({ length: 12 }, (_, index) => 1500 + index * 70);
 
 for (const [look, theme] of Object.entries(LOOKS)) {
   for (const [width, height] of [
     [360, 640],
     [390, 844],
+    [412, 915],
+    [430, 932],
     [1280, 800],
   ] as const) {
     test(`dice roll where the dice of this roll lie: ${look}, ${width} x ${height}`, async ({
@@ -143,7 +151,7 @@ for (const [look, theme] of Object.entries(LOOKS)) {
           for (const [index, { x, y, aside }] of dice.entries()) {
             if (look === 'lounge') expect(Math.hypot(x, y)).toBeLessThan(trayEdge + 0.35);
             else {
-              expect(Math.abs(x)).toBeLessThan(aside - 0.4);
+              expect(Math.abs(x)).toBeLessThan(aside - 0.35);
               // In Lounge they are on the rail.
               for (const other of held) {
                 expect(Math.hypot(x - other.x, y - other.y)).toBeGreaterThan(0.85);
@@ -161,6 +169,57 @@ for (const [look, theme] of Object.entries(LOOKS)) {
     });
   }
 }
+
+for (const [size, ground] of Object.entries(STUDIO_GROUNDS)) {
+  test(`the unit tests use the ground that Studio has at ${size}`, async ({ page }, {
+    project,
+  }) => {
+    test.skip(project.name !== 'phone', 'Sets its own size');
+    const [width = 0, height = 0] = size.split(' x ').map(Number);
+    await page.setViewportSize({ width, height });
+    await page.goto(`${DEV}?case=turn`);
+    await expect(page.getByRole('button', { name: /^Die 5/ })).toBeVisible();
+    const measured = await page.evaluate(async () => {
+      const path = '/src/ui/studio/ground.ts';
+      const { studioGround } = (await import(
+        path
+      )) as typeof import('../../src/ui/studio/ground.ts');
+      return studioGround({ dice: document.querySelector('.studio-dice') as HTMLElement });
+    });
+    const numbers = ({ places, edge }: typeof measured) =>
+      [...places.flatMap(({ x, y }) => [x, y]), ...Object.values(edge)] as number[];
+    const wanted = numbers(ground);
+    for (const [index, number] of numbers(measured).entries()) {
+      expect(Math.abs(number - (wanted[index] ?? 9))).toBeLessThan(0.02);
+    }
+  });
+}
+
+test('a die between held ones is tossed: it stays above its place, and ends on its number', async ({
+  page,
+}, { project }) => {
+  test.skip(project.name !== 'phone', 'A laptop has room');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${DEV}?case=turn&roll=long`);
+  for (const die of [1, 2, 3, 4, 5]) {
+    const one = page.getByRole('button', { name: new RegExp(`^Die ${die}`) });
+    if (((await one.getAttribute('aria-pressed')) === 'true') !== (die !== 2)) await one.click();
+  }
+  await button(page, /^Roll/).click();
+  await expect(page.locator('.die-moving')).toHaveCount(1);
+  const all = await rolling(page, '.studio-floor', MOMENTS);
+  const heights = all.map((five) => five[1]?.up ?? 0);
+  for (const five of all) {
+    expect(Math.abs(five[1]?.x ?? 9)).toBeLessThan(0.05);
+    // A held one beside it is drawn a tenth of a die higher.
+    expect(Math.abs((five[0]?.y ?? 9) - (five[1]?.y ?? 0))).toBeLessThan(0.15);
+  }
+  // One that lies still has 0.
+  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.05);
+  await page.evaluate(() => document.getAnimations().map((each) => each.play()));
+  // On this page every die falls on 5.
+  await expect(page.getByRole('button', { name: 'Die 2: 5' })).toBeVisible();
+});
 
 test('on a low phone dice in Studio can pass each other, more over the button than behind the card', async ({
   page,
@@ -196,12 +255,14 @@ test('a slow phone still shows the dice at once', async ({ page }, { project }) 
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const times = await page.evaluate(async () => {
-    const isRoll = ({ textContent }: Element) => textContent?.trim() === 'Roll';
+    const isRoll = ({ textContent }: Element) => textContent?.startsWith('Roll');
     const start = performance.now();
     [...document.querySelectorAll('button')].find(isRoll)?.click();
     await new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then)));
-    return performance.now() - start;
+    const time = performance.now() - start;
+    return { time, moving: document.querySelectorAll('.die-moving').length };
   });
+  expect(times.moving).toBeGreaterThan(0);
   // Nobody feels a tenth of a second. The rest is for a busy computer.
-  expect(times).toBeLessThan(400);
+  expect(times.time).toBeLessThan(400);
 });

@@ -20,9 +20,18 @@ Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or 
 - **A longer throw is worked out backwards,** in `roll.ts`: from dice that lie still to dice that fly in. So they end exactly where they have to. A die turns as far as it rolls,
   and its height follows from how it stands on the table. It gets no numbers, so it cannot know or decide a roll.
 - **On the way, dice that meet and dice that reach the edge bounce apart.** They cross only while they fly in. Going through each other on the table, which nobody minds in 0.9 seconds, would
-  show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and the one with the most room wins. That takes a few milliseconds.
-- **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. Where Studio
-  has two rows on a phone, this is not enough: any die of the top row can still shake. At 412 x 915 about 4 of 10 throws have such a die with nothing held, and 6 of 10 with two held. That is #50.
+  show in 2.5. Their corners can touch for a moment while they roll, never where they lie. Eight tries at most, and eight more after each time that dice are tossed. Of those that are as calm the one with the most room wins. That takes a few milliseconds, and about a fifth of a second in a browser slowed 20 times.
+- **A die comes from a side where it has room.** Between two others it would only shake in place, and you would feel nothing of it. Of the dice that roll along one line, at least one leaves it. Of the eight tries, the one in which
+  the fewest dice shake wins. A die shakes when it turns back eight times in any half second, also when it rolls on later.
+- **Chance twists each die on its way,** a quarter to the left, a quarter to the right or not at all: when it bounces back, and once just before its end. Without the first it turned back exactly as it came, so each time it came over its own place it showed
+  the number it ends on, always as long before its end. Without the second a die that rolls straight on mostly showed 7 minus that number half a second before its end. Now, before the last quarter of a second, neither the number that a rolling die ends on
+  nor 7 minus it is in front at a fixed moment in more than about half of the throws.
+- **A die that no try gives room is tossed.** It falls on its own place and jumps there until the others lie still too, with a knock each time. It lands on an edge and goes on over it, and only the last time flat, so at the top of a jump it needs the least
+  room. It goes over along one line, the one between the dice beside it, and in each jump it also twists a quarter to the left, a quarter to the right or not at all. Chance decides that, because without it the same number would always be in front so many jumps
+  before the end, and that would tell the roll. With a twist its corners come up to a quarter of a die further out for a moment, just over the dice beside it. Jumps last about a quarter of a second and are low, so that Studio does not cut off its top on a phone of 412 wide. In practice it is nearly always
+  the middle one of three on a phone, with held dice on both sides and below. With none held, every die rolls.
+- **In Studio a die may come closer to the sides than half its diagonal.** Without that, a phone of 412 wide has no room for three dice in a row. So the middle of a die in the air can come to about 0.38 die from the side, and of one at an angle up to
+  0.3 die is cut off there for a moment. That is fine in a throw.
 - **Each look says what its dice land on,** as a `Ground`: where they lie for this new roll, and the edge. Lounge asks `lieOf` and has held dice on the rail, out of the way. Studio measures the
   dice on the screen, because the style sheet chooses between one row and two. Held dice there are in the way, and the others bounce off them.
 - **With less motion it is always the short time,** because nobody should wait for dice that do not roll.

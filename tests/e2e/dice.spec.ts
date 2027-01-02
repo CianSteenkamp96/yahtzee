@@ -95,16 +95,26 @@ test.describe('the throw', () => {
   }
 
   test('that rolls long turns each die in the direction in which it goes', async ({ page }) => {
+    // The same throw each time. It only chooses how the dice roll, and they end on 6.
+    await page.addInitScript(() => {
+      let last = 7;
+      Math.random = () => {
+        last = (last * 48271) % 2147483647;
+        return last / 2147483647;
+      };
+    });
     await openStill(page, 'long');
     await press(page, 'Roll 6');
-    /** Where each die in the row is, and the way from its middle to its top. */
+    /** Where each die in the row is on the table, and how it is turned. */
     const look = () =>
-      page.locator('.row .die').evaluateAll((dice) =>
+      row(page).evaluateAll((dice) =>
         dice.map((die) => {
-          const of = (part: string) =>
-            new DOMMatrix(getComputedStyle(die.querySelector(part) as Element).transform);
-          const { m41: x, m42: y } = of('.die-body');
-          return { x, y, cube: of('.die-cube').toFloat32Array().join() };
+          const body = die.querySelector('.die-body') as HTMLElement;
+          const { m11, m41: x, m42 } = new DOMMatrix(getComputedStyle(body).transform);
+          // A die that goes up is drawn higher and larger, also when it only climbs over its edge.
+          const y = m42 + ((m11 - 1) / 0.14) * 0.95 * body.offsetWidth;
+          const cube = getComputedStyle(die.querySelector('.die-cube') as Element).transform;
+          return { x, y, cube };
         }),
       );
     const along: number[] = [];
@@ -117,15 +127,17 @@ test.describe('the throw', () => {
         ({ before, now }) =>
           now.map(({ x, y, cube }, index) => {
             const then = before[index] as (typeof before)[number];
-            const was = new DOMMatrix(then.cube.split(',').map(Number));
-            const turned = new DOMMatrix(cube.split(',').map(Number)).multiply(was.inverse());
+            const turned = new DOMMatrix(cube).multiply(new DOMMatrix(then.cube).inverse());
             return (x - then.x) * turned.m31 + (y - then.y) * turned.m32;
           }),
         { before, now },
       );
       along.push(...ways);
     }
-    expect(along.filter((way) => way > 0).length).toBeGreaterThan(along.length * 0.9);
+    expect(along).toHaveLength(55);
+    // At the moment of a bounce it is nearly nothing, in either direction.
+    expect(along.filter((way) => way < -0.001)).toEqual([]);
+    expect(Math.max(...along)).toBeGreaterThan(0.1);
   });
 
   for (const material of ['wooden', 'marble', 'glass']) {

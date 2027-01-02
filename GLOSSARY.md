@@ -9,6 +9,7 @@ Use these words in code, tests and on screen.
 | Hit | A die that touches the table during a throw: when, and how hard. In code: `hits`. |
 | Roll length | How long the dice of a person roll: short, longer or long. `rollLength` in the settings, `rollMs` in milliseconds. |
 | Ground | What the dice of a throw land on: where each of them lies, and the edge. `Ground`. |
+| Toss | What a die without room does in a longer throw: it jumps above its place and does not roll. `isTossed`. |
 | Put down | What dice do instead of a throw when the device asks for less motion. `putDown`. |
 | Hold | Keeping a die out of the next roll. It can be undone until the next roll. In code: `held`. |
 | Turn | From the first roll until a score is chosen. |
