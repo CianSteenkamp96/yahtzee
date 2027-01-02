@@ -49,27 +49,29 @@ Only the owner does this, on their own computer. It needs Docker, `/dev/kvm`, No
 
 **Every program of the same user can read this folder, also an agent.** Typing the password protects the app key, but not the update key: who has that and the Cloudflare key can send false web files to phones. So it is better to keep the whole folder on something that you take out.
 
-The values that everyone may know are in `android/gradle.properties`: the id, the address for updates, and the public halves of both keys. The address of the page is `homepage` in `package.json`. While one of them is not filled in, the command stops.
+The values that everyone may know are in `android/gradle.properties`: the id, the address for updates, and the public halves of both keys. The address of the page is `homepage` in `package.json`. They are filled in, and the id and the app key can never change. While one of them is not real, the command stops.
 
 ### Once, before the first release
 
 The app key and the update key exist already. **Never make new ones:** everything here only reads them. Run the `openssl` commands in the folder with the keys, and the others in the repo.
 
-1. **Publish the web app** while `android/gradle.properties` still has its `.test` values, and see that `/get` opens. It has no button for Android yet.
+1. **Publish the web app** before step 5, and see that `/get` opens. It has no button for Android yet.
 2. **Make the place for the Android files at Cloudflare:** a new Worker with another name than the web app, and with its `workers.dev` address on. Give it this code, because a new one says "Hello World" to everything, and then `--first` thinks that there is a version:
    `export default { fetch: () => new Response(null, { status: 404 }) };`
 3. **Make the key for only that Worker,** for `cloudflare.env`. It cannot make a Worker, so that one has to be there first.
 4. **See how long the app key is valid.** It can never change, so it has to be decades: `openssl pkcs12 -in app.p12 -nokeys -clcerts | openssl x509 -noout -enddate`
 5. **Fill in `android/gradle.properties`,** all in one pull request. Nothing of it is secret:
-   - `appId=` the id for ever, without `.test`. See issue 12 for what has to happen with it at Google.
+   - `appId=` the id for ever. It may not end in `.test`, which means "not filled in yet".
    - `updateAddress=` the address of the Worker from step 2, such as `https://name.account.workers.dev/`. With the `/` at the end, and not the address of the web app.
    - `updateKey=` what this says: `openssl pkey -in page-updates.pem -pubout -outform DER | base64 -w0`
    - `appKey=` what this says: `openssl pkcs12 -in app.p12 -nokeys -clcerts | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2`
-6. **In the same pull request,** run `node scripts/android/side.ts --same`. One test says that it has to go now: take it out.
+6. **In the same pull request,** run `node scripts/android/side.ts --same`, and put the id and the app key in `scripts/android/one-place.test.ts`, which guards them.
 7. **Log in to GitHub on this computer:** `gh auth login`. The command asks there if `main` passed its checks.
 8. **Do not publish the web app again until the first version is online.** Its button on `/get` would lead to nothing.
 
 Then make the release, as below. The first one needs no higher `version`.
+
+**We have no developer account at Google, and nothing here needs one.** Once Google checks developers in someone's country, installing the APK, or a newer one, takes Android's own extra steps. Updates of the web files go on as always. The free account only takes an id that no phone has seen, so after the first release only the full account ($25) is left, should we ever want one.
 
 How such keys are made, for whoever starts again with another app. `app.p12` is one RSA or EC key with a certificate for decades: `keytool -genkeypair -storetype PKCS12 -keystore app.p12 -alias app -keyalg RSA -keysize 4096 -validity 36500 -dname CN=dice`. `page-updates.pem` is a P-256 key: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out page-updates.pem`.
 
