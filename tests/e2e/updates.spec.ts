@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Update } from '../../src/platform/android-updates.ts';
-import { button, startWith } from './known-dice.ts';
+import { button, chooseTheme, startWith } from './known-dice.ts';
 import { setText, unreadable } from './large-text.ts';
 
 /** What the Android app says about new versions. Here the test plays the Android side. */
@@ -117,6 +117,8 @@ test('a new version waits on the start, and never shows in a game', async ({ pag
   await expect(page.getByRole('button', { name: 'Restart now' })).toBeHidden();
   await page.goBack();
   await expect(news(page)).toHaveText(/There is a new version\./);
+  // A page that opens takes the focus.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.getByRole('button', { name: 'Restart now' }).focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => calls(page, 'useNext')).toHaveLength(1);
@@ -157,7 +159,7 @@ const ON_THE_START: [string, Partial<Update>, RegExp, string | null][] = [
   [
     'an app that may not install',
     { next: '9.0.0', isApk: true, mayInstall: false },
-    /First let this app install its own updates/,
+    /First let this app install it/,
     'Allow updates',
   ],
   ['an app to install', { next: '9.0.0', isApk: true }, /closes the app/, 'Update'],
@@ -210,6 +212,22 @@ for (const press of ['Update', 'Allow updates']) {
     await page.getByRole('button', { name: press }).click();
     const method = press === 'Update' ? 'useNext' : 'askPermission';
     await expect.poll(() => calls(page, method)).toHaveLength(1);
+  });
+}
+
+for (const theme of ['ember', 'wine']) {
+  test(`on a small phone the news leaves room for everything on the start in ${theme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await open(page, { next: '9.0.0', isApk: true, mayInstall: false });
+    await chooseTheme(page, theme);
+    await startWith(page, { bots: 1 });
+    await page.goBack();
+    await expect(page.getByRole('button', { name: /^Go on/ })).toBeVisible();
+    for (const name of ['Allow updates', /^New game/, 'How to play']) {
+      await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    }
   });
 }
 

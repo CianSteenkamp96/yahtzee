@@ -43,14 +43,15 @@ public class SiteTest {
         void with(HttpURLConnection connection) throws IOException;
     }
 
+    /** Java also throws a RuntimeException when a connection ends in the middle. `Updates` takes both for no connection. */
     @Test(timeout = 20_000)
     public void aSiteThatGoesOnForEverIsLeft() throws Exception {
         long start = System.nanoTime();
-        drips("HTTP/1.1 200 OK\r\nLong: ", connection -> assertThrows(IOException.class, () -> Site.open(connection, 500)));
+        drips("HTTP/1.1 200 OK\r\nLong: ", connection -> assertThrows(Exception.class, () -> Site.open(connection, 500)));
         drips("HTTP/1.1 200 OK\r\nContent-Length: 999999\r\n\r\n", connection -> {
             try (InputStream in = Site.open(connection, 500)) {
                 assertEquals('a', in.read());
-                assertThrows(IOException.class, () -> {
+                assertThrows(Exception.class, () -> {
                     while (in.read() >= 0);
                     throw new IOException("Cut off");
                 });

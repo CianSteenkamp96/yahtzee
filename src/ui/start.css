@@ -7,6 +7,10 @@
   gap: 26px;
   min-height: 230px;
 }
+/* So that on a small phone the buttons at the bottom stay in view. */
+.start:has(.new-version) .menu-head {
+  min-height: 190px;
+}
 .start .page-title {
   font-size: clamp(56px, min(14vh, 21vw), 104px);
   letter-spacing: -0.06em;
@@ -78,6 +82,9 @@
   gap: 8px;
   color: var(--soft-ink);
   font-size: 15px;
+}
+.page-body .new-version {
+  padding-top: 14px;
 }
 .new-version p {
   margin: 0;

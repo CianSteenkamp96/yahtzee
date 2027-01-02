@@ -29,7 +29,7 @@ function noteOf({ next, isApk, mayInstall, result, failed, hasGoneBack }: Update
   if (next && !isApk) return { text: 'There is a new version.', button: 'Restart now' };
   if (next && !mayInstall) {
     return {
-      text: 'There is a new version. First let this app install its own updates, and come back. Android asks this only once.',
+      text: 'There is a new version. First let this app install it, and come back.',
       button: 'Allow updates',
       does: 'onAllow',
     };

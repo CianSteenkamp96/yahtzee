@@ -81,7 +81,7 @@ export const start = (id: string) => void shell(`am start -W -n ${id}/${ACTIVITY
 const socketOf = (id: string) => `webview_devtools_remote_${pidOf(id)}`;
 /** If there is a page in the app, also one that stays empty. */
 export const hasPage = (id: string) =>
-  `${shell('cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
+  `${shell('su 0 cat /proc/net/unix')}\n`.includes(`${socketOf(id)}\n`);
 
 /** What is in the folder with versions. */
 export const filesOf = (id: string) =>

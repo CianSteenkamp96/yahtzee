@@ -17,6 +17,8 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with a little Java
 - **A page that crashes comes back,** and the game with it, because every action is saved first. A second crash within 30 seconds closes the app, or it would go round for ever.
 - **The page is behind Android's bars,** and `env(safe-area-inset-*)` keeps text and buttons out of them. The icons in the bars are as dark or light as the text of the theme. A WebView before 140 cannot do that,
   so there the bars get the colour of the floor.
+- **Android 8.1 is the oldest,** because that is the oldest one on which we tried to install an update. GitHub only runs Android 17. After a change in how we update, also run `scripts/android/phone.sh 27` with `tests/android/older.spec.ts`, and
+  `phone.sh 34` with the other tests.
 - **A WebView before 111 shows a page that says what to do,** because Vite builds for that version. It is in `android/app/src/main/assets/`. Capacitor shows the same page if ours cannot be read, so it fits both.
 - **Text grows with the letters of Android,** up to the 200 % that it has. See [0009](0009-game-screen.md#large-text). `LARGEST_TEXT` in `MainActivity` is the most that we tried.
 - **Always upright.** On its side, a phone has too little height for the game.

@@ -209,6 +209,40 @@ for (const theme of ['ember', 'wine']) {
   });
 }
 
+for (const theme of ['ember', 'wine']) {
+  for (const percent of [100, 200]) {
+    test(`the bars of a phone hide no button in ${theme} with text at ${percent} %`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      const phone = await page.context().newCDPSession(page);
+      const [top, bottom] = [24, 48];
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+      await show(page, `case=bot&theme=${theme}`, percent);
+      const boxOf = (part: Locator) =>
+        part.evaluate((part) => part.getBoundingClientRect().toJSON() as DOMRect);
+      // Without large text the big button can be below the screen. At the end it is there.
+      for (const at of percent > 130 ? [0, 200, 300, 9999] : [9999]) {
+        await page.evaluate((at) => scrollTo(0, at), at);
+        const big = await boxOf(page.locator('.studio-button, .lounge-button'));
+        expect(big.bottom, `scrolled ${at}`).toBeLessThanOrEqual(640 - bottom);
+        // What scrolls does not run through the clock.
+        const isFree = await page.evaluate(() =>
+          document.elementFromPoint(60, 12)?.matches('.studio, .lounge, .studio-paper'),
+        );
+        if (percent > 130) expect(isFree, `scrolled ${at}`).toBe(true);
+      }
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'All scorecards' }).click();
+      const dialog = page.getByRole('dialog', { name: 'All scorecards' });
+      await expect(dialog).toBeVisible();
+      const box = await boxOf(dialog);
+      expect(box.top).toBeGreaterThanOrEqual(top);
+      expect(box.bottom).toBeLessThanOrEqual(640 - bottom);
+    });
+  }
+}
+
 /** Touches the middle of it, as a finger does. Playwright itself would scroll it into view first. */
 async function touch(page: Page, place: Locator) {
   const { x, y, width, height } = (await place.boundingBox()) as DOMRect;

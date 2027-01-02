@@ -5,7 +5,7 @@ import * as site from './site.ts';
 
 /**
  * Searching, checking and installing on an old Android, for after a change in `android/app/src/main/java/app/dice/updates/`:
- *   scripts/android/phone.sh 26 && npm run test:android -- older.spec
+ *   scripts/android/phone.sh 27 && npm run test:android -- older.spec
  * The WebView in those phones is too old for our page, so here the test says what the page would say. Real phones get new ones.
  */
 test.skip(() => phone.android() >= 30, 'The other tests do this on a newer Android');
