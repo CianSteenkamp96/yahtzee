@@ -1,18 +1,19 @@
 /** Fills `get.html`, the page where people get the Android app. The build does this, see vite.config.ts. */
 import { encode } from 'uqr';
 import { APP_NAME } from '../src/ui/app-name.ts';
-import { isRealAddress, type Values } from './android/values.ts';
+import { isRealAddress, NEWEST_APK, type Values } from './android/values.ts';
 
 /** Only what fits: `release` once the Android app can be online, and `no-release` before. */
 const PART = /<!-- (release|no-release) -->([\s\S]*?)<!-- end -->/g;
 
-export function fillGet(html: string, values: Pick<Values, 'page' | 'updateAddress'>): string {
+export function fillGet(html: string, values: Values): string {
   const { page, updateAddress } = values;
-  const wanted = isRealAddress(updateAddress) ? 'release' : 'no-release';
+  const app = isRealAddress(updateAddress) ? updateAddress + NEWEST_APK : null;
+  const wanted = app ? 'release' : 'no-release';
   return html
     .replace(PART, (_, name, part) => (name === wanted ? part : ''))
     .replaceAll('%NAME%', APP_NAME)
-    .replaceAll('%APP%', new URL('app.apk', updateAddress).href)
+    .replaceAll('%APP%', app ?? '')
     .replace('%CODE%', codeOf(new URL('/get', page).href));
 }
 

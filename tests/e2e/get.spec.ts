@@ -27,7 +27,7 @@ for (const [index, { name, use }] of KINDS.entries()) {
 }
 
 test('before the first release it leads to the web app, and nothing else', async ({ page }) => {
-  await page.goto('/get');
+  await open(page, false);
   await expect(page.getByText('The Android app is not here yet')).toBeVisible();
   for (const link of await page.getByRole('link').all())
     await expect(link).toHaveAttribute('href', '/');
@@ -35,12 +35,13 @@ test('before the first release it leads to the web app, and nothing else', async
   await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
 });
 
-/** The page as it will be with a release, with the style of the built one. */
-async function withRelease(page: Page) {
+/** The page before or after the first release, whatever the real address is now, with the style of the built one. */
+async function open(page: Page, isReleased: boolean) {
   const built = readFileSync('dist/get.html', 'utf8');
   const nameOf = (end: string) =>
     built.match(new RegExp(`/assets/get-[\\w-]+\\.${end}`))?.[0] ?? '';
-  const values = { page: 'https://one.example.com', updateAddress: 'https://two.example.com/' };
+  const updateAddress = isReleased ? 'https://two.example.com/' : 'https://two.test/';
+  const values = { page: 'https://one.example.com', updateAddress };
   const html = fillGet(readFileSync('get.html', 'utf8'), values)
     .replace('/src/ui/get/get.css', nameOf('css'))
     .replace('/src/ui/get/get.ts', nameOf('js'));
@@ -52,7 +53,7 @@ async function withRelease(page: Page) {
 }
 
 test('with a release the button gets the newest app', async ({ page }) => {
-  await withRelease(page);
+  await open(page, true);
   const link = page.getByRole('link', { name: 'Get the app' });
   await expect(link).toHaveAttribute('href', 'https://two.example.com/app.apk');
   await expect(page.getByText('not here yet')).toBeHidden();
@@ -70,8 +71,7 @@ for (const isReleased of [false, true]) {
       [1280, 800],
     ] as const) {
       await page.setViewportSize({ width, height });
-      if (isReleased) await withRelease(page);
-      else await page.goto('/get');
+      await open(page, isReleased);
       await expect(page.getByRole('img', { name: 'QR code of this page' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       for (const link of await page.getByRole('link').all()) {

@@ -16,10 +16,21 @@ test('with a release there is a button to the newest app, and what Android asks'
   expect(page).not.toContain('is not here yet');
 });
 
-test('without a release there is nothing to download, and it says so', () => {
-  const page = fillGet(html, notYet);
-  expect(page).toContain('The Android app is not here yet');
-  expect(page).not.toMatch(/app\.apk|may not install apps/);
+test.each(['https://two.test/', 'https://two.example.com', ''])(
+  'without a release there is nothing to download, and it says so: "%s"',
+  (updateAddress) => {
+    const page = fillGet(html, { ...real, updateAddress });
+    expect(page).toContain('The Android app is not here yet');
+    expect(page).not.toMatch(/app\.apk|may not install apps/);
+  },
+);
+
+test('on an iPhone the app goes on the home screen, and not this page', () => {
+  // From here it would get no icon, and would not work without a connection.
+  const steps = html.slice(html.indexOf('data-for="iphone"'), html.indexOf('data-for="laptop"'));
+  expect(steps.indexOf('open the game')).toBeGreaterThan(0);
+  expect(steps.indexOf('open the game')).toBeLessThan(steps.indexOf('Add to Home Screen'));
+  expect(steps.indexOf('Add to Home Screen')).toBeLessThan(steps.indexOf('the new icon'));
 });
 
 test('the code leads to this page, with room around it', () => {

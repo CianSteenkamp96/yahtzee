@@ -153,9 +153,9 @@ test('the wrangler settings put only the built app online', () => {
     preview_urls: false,
     send_metrics: false,
   });
-  // The address in package.json, where the check after publishing looks.
+  // Where the check after publishing looks. Games in the browser belong to this address, so it does not change by accident.
   const { homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
-  expect(new URL(homepage).hostname.split('.')[0]).toBe(settings.name);
+  expect(homepage).toBe('https://yahtzee.burnpile.workers.dev');
   expect(settings.account_id).toBeUndefined();
   expect(existsSync(COMMANDS.deploy[0])).toBe(true);
 });
