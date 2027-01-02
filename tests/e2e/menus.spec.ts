@@ -208,6 +208,7 @@ test('the app opens without a storage for settings, and says that they are not k
 test('the setup works with only a keyboard, and the focus is never lost', async ({ page }) => {
   await page.goto('/');
   await tap(page, 'Change players');
+  await expect(title(page)).toBeFocused();
   const press = async (name: string, key = 'Enter') => {
     await page.getByRole('button', { name }).focus();
     await page.keyboard.press(key);
@@ -236,6 +237,7 @@ test('a name of letters that take much room is cut between two letters', async (
   const family = '\u{1f469}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}';
   await page.goto('/');
   await tap(page, 'Change players');
+  await expect(title(page)).toBeFocused();
   const name = page.getByRole('textbox', { name: 'Name of player 1' });
   await name.focus();
   await page.keyboard.insertText(family.repeat(15));

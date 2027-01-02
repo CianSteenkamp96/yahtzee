@@ -73,6 +73,8 @@ const calls = (page: Page, method: string) =>
 const openAbout = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'About' }).click();
+  // A page that opens takes the focus. Before that, a key would go nowhere.
+  await expect(page.getByRole('heading', { name: 'About' })).toBeFocused();
 };
 const news = (page: Page) => page.getByRole('status');
 

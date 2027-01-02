@@ -243,6 +243,7 @@ test.describe('the ring around what has the focus', () => {
 
   test('is there in a dialog that a key opened, and after it', async ({ page }) => {
     await open(page, 'case=turn');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await page.getByRole('button', { name: 'Menu' }).focus();
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeVisible();
