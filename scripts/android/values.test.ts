@@ -66,10 +66,6 @@ test.each([
   expect(problems[0]).toContain(name);
 });
 
-test('before the first release none of these is real, and after it all of them are', () => {
-  const missing = notReal(valuesIn('.')).map((problem) => problem.split(' ')[0]);
-  const all = ['appId', 'updateAddress', 'updateKey', 'appKey'];
-  const say =
-    'Fill in all four in android/gradle.properties in the same change, see docs/releasing.md';
-  expect(missing, say).toEqual(missing.length === 0 ? [] : all);
+test('ours are all real', () => {
+  expect(notReal(valuesIn('.'))).toEqual([]);
 });
