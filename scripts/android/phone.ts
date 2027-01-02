@@ -144,10 +144,42 @@ export const tapOn = ({ x, y }: Part) => void shell(`input tap ${x} ${y}`);
 /** Shows what is further down. */
 export const swipeUp = () => void shell('input swipe 540 1800 540 600 200; sleep 1');
 
+const isPart = (text?: string | RegExp) => (part: Part) =>
+  text ? isIt(text)(part.text.trim()) : part.isSwitch;
+
 /** Taps something, as a finger does. Without `text` it is the switch on the screen. */
 export async function tap(text?: string | RegExp) {
-  const isWanted = (part: Part) => (text ? isIt(text)(part.text.trim()) : part.isSwitch);
-  tapOn(await until(() => visible().find(isWanted), `${text ?? 'a switch'}`, 30));
+  tapOn(await until(() => visible().find(isPart(text)), `${text ?? 'a switch'}`, 30));
+}
+
+/** So many times it sees the same page before it taps again. A look takes seconds, so this is about half a minute. */
+const SAME = 8;
+/**
+ * The same, for what leads to another page. On a slow phone a tap can get lost. Then the page stays, and only
+ * then it taps again, twice at most. Only a test gives `phone`.
+ */
+export async function tapAway(
+  text: string | RegExp,
+  phone = { look: visible, tapOn, wait: () => sleep(1000) },
+) {
+  const isWanted = isPart(text);
+  const button = await until(() => phone.look().find(isWanted), `${text}`, 30);
+  phone.tapOn(button);
+  let same = 0;
+  for (let looks = 0; looks < 10 * SAME && same < 3 * SAME; looks++) {
+    await phone.wait();
+    const parts = phone.look();
+    const still = parts.find(isWanted);
+    if (still) {
+      same++;
+      if (same === SAME || same === 2 * SAME) {
+        console.log(`  a tap on ${text} did nothing, so it taps again`);
+        phone.tapOn(still);
+      }
+      // Without any text Android could not read the screen, so that says nothing.
+    } else if (parts.some((part) => part.text.trim())) return;
+  }
+  throw new Error(`Nothing happened after a tap on ${text}`);
 }
 
 /** The version code that Android knows. While it changes the app there can be none for a moment. */

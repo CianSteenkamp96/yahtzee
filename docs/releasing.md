@@ -110,7 +110,7 @@ How such keys are made, for whoever starts again with another app. `app.p12` is 
 ## Keep the tools for the Android app up to date
 
 They are pinned with hashes, so they stay old until somebody moves them. **The moment to look is the start of January, April, July and October.** Then there is an issue named like "Android tools 2027 Q1", and Dependabot says what it found.
-It does not see the Android SDK, and it can miss a new AndroidX: Google's list has no dates, and Dependabot then skips a version. So look at both yourself each time. If nothing is new, close the issue.
+It does not see the Android SDK and `gitleaks`, and it can miss a new AndroidX: Google's list has no dates, and Dependabot then skips a version. So look at these three yourself each time. If nothing is new, close the issue.
 
 **Never merge Dependabot's pull request for these, check out its branch or copy a file from it,** also when its checks pass. Nobody compared its hashes. Make one of our own with everything in it. Leave the other open: it should close itself after that.
 
@@ -121,6 +121,7 @@ It does not see the Android SDK, and it can miss a new AndroidX: Google's list h
 | AndroidX and JUnit | `android/app/build.gradle` | The same | Step 3 makes it from the first download. There is no second source |
 | Gradle's plugin for Android | `android/build.gradle` | Only to the version in `node_modules/@capacitor/android/capacitor/build.gradle`, with a new Capacitor | The same |
 | The Android SDK | `ADD` in `scripts/android/Dockerfile`, with the names of the files below it. The revision of the platform is also in `platform.xml` | Platform and phone: another revision of 37.0. Another Android is an issue of its own. Build tools: only to what the plugin asks for. The others: any | Step 2 |
+| `gitleaks`, which looks for secrets | `.github/workflows/ci.yml`, the job `safety` | Any stable version | The `Digest` at the top of `docker buildx imagetools inspect ghcr.io/gitleaks/gitleaks:<tag>`, with a tag from [its releases](https://github.com/gitleaks/gitleaks/releases). There is no second source. Change the tag and the hash together. It is no part of the app, so steps 1 to 5 are not needed. "Secrets and dependencies" on GitHub tries it |
 | The images of Android 8.1, 9, 10 and 14 | `scripts/android/phone.sh` | Leave them, unless there is a reason: they stand for old phones | As for the SDK. They are in the second list |
 
 1. **Run `npm ci` and `npm run android` before you change anything.** Step 3 needs what that makes.
