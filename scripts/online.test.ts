@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { PROTOCOL } from '../src/protocol/index.ts';
-import { differences, headersIn, roomDifferences, roomsAreOn, waitFor } from './online.ts';
+import { differences, headersIn, roomDifferences, roomsAreOn } from './online.ts';
 
 const HEADERS = '# Why\n/*\n  X-One: a b; c: d\n  X-Two: e\n';
 const FILES: Record<string, string> = { '/': 'page', '/assets/a.js': 'code', '/sw.js': 'worker' };
@@ -72,27 +72,6 @@ test('an address that does not answer is a difference, not a crash', async () =>
 test('a file that never comes is a difference too', async () => {
   isHanging = true;
   expect(await differences(folder, address, 100)).toEqual(['/sw.js does not answer']);
-});
-
-test('a new version may take a while to come online, but not for ever', async () => {
-  let time = 1000;
-  const now = () => time;
-  const pause = async (ms: number) => {
-    time += ms;
-  };
-  const answers = [['a'], ['b'], []];
-  expect(await waitFor(async () => answers.shift() ?? ['gone'], now, pause)).toEqual([]);
-  expect(answers).toEqual([]);
-  time = 1000;
-  let asked = 0;
-  // Each look takes ten seconds, because something does not answer.
-  const never = async () => {
-    time += 10_000;
-    return [`wrong ${++asked}`];
-  };
-  expect(await waitFor(never, now, pause)).toEqual(['wrong 9']);
-  // Two minutes, and the look that was going on.
-  expect(time).toBeLessThanOrEqual(1000 + 130_000);
 });
 
 test('the rooms are right only with the protocol of this commit, and a 404 with every header', async () => {

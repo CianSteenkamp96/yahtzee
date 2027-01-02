@@ -7,10 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROTOCOL, protocolOf } from '../src/protocol/index.ts';
 import { pathsIn } from './paths.ts';
+import { waitFor } from './wait.ts';
 
-/** Cloudflare says that a new version can take some seconds to reach every place. */
-const LIMIT = 2 * 60_000;
-const PAUSE = 5_000;
 /** A file that takes longer does not answer. */
 const PATIENCE = 10_000;
 
@@ -106,22 +104,6 @@ export async function roomDifferences(
       : await look('/rooms/hello', 404, withHeaders('/rooms/hello')),
   ];
   return found.flat();
-}
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Looks again until there are no differences, or the time is over. Gives those that are left then. */
-export async function waitFor(
-  look: () => Promise<string[]>,
-  now: () => number = Date.now,
-  pause: (ms: number) => Promise<void> = sleep,
-): Promise<string[]> {
-  const end = now() + LIMIT;
-  for (;;) {
-    const found = await look();
-    if (found.length === 0 || now() + PAUSE > end) return found;
-    await pause(PAUSE);
-  }
 }
 
 if (import.meta.main) {

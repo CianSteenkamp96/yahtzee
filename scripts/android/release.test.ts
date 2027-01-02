@@ -36,7 +36,7 @@ test('the programs of packages are never used next to the keys', () => {
 test('nothing where the keys are uses a package', () => {
   const { files, packages } = usedBy('scripts/android/release.ts');
   expect(files.map((file) => basename(file))).toEqual(
-    expect.arrayContaining(['rehearse.ts', 'phone.ts', 'online.ts', 'apk.ts', 'practice.ts']),
+    expect.arrayContaining(['rehearse.ts', 'phone.ts', 'wait.ts', 'apk.ts', 'practice.ts']),
   );
   expect(packages).toEqual([]);
 });
