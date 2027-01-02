@@ -10,8 +10,8 @@
   within `REACH` of that place, and everything lies still after `THROW_MS`. That is the short throw.
 - **A throw comes from one side, and in a short one a die hits the table within a quarter of its size from its place.** So dice do not land on each
   other or on the rim of the tray.
-- **Each colour has one colour of pips, in every theme.** So white dice in Cobalt and Ocean have nearly black pips, not the dark
-  blue of the mock-ups. Pips have a contrast of at least 3 to 1 on every kind of dice and every floor. A browser test measures it on the screen.
+- **Each colour has one colour of pips, in every theme.** So white dice have nearly black pips
+  in Cobalt and Ocean too. Pips have a contrast of at least 3 to 1 on every kind of dice and every floor. A browser test measures it on the screen.
 
 ## Dice that roll longer
 
