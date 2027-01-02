@@ -63,7 +63,7 @@ The app key and the update key exist already. **Never make new ones:** everythin
 5. **Fill in `android/gradle.properties`,** all in one pull request. Nothing of it is secret:
    - `appId=` the id for ever. It may not end in `.test`, which means "not filled in yet".
    - `updateAddress=` the address of the Worker from step 2, such as `https://name.account.workers.dev/`. With the `/` at the end, and not the address of the web app.
-   - `updateKey=` what this says: `openssl pkey -in page-updates.pem -pubout -outform DER | base64 -w0`
+   - `updateKey=` what this says: `openssl pkey -in page-updates.pem -pubout -outform DER | base64 -w0`. Put it in `.gitleaks.toml` too, or the check for secrets takes it for one.
    - `appKey=` what this says: `openssl pkcs12 -in app.p12 -nokeys -clcerts | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2`
 6. **In the same pull request,** run `node scripts/android/side.ts --same`, and put the id and the app key in `scripts/android/one-place.test.ts`, which guards them.
 7. **Log in to GitHub on this computer:** `gh auth login`. The command asks there if `main` passed its checks.
