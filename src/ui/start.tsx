@@ -20,6 +20,8 @@ type Props = {
   note: string | null;
   /** About a new version. */
   news: ComponentChildren;
+  /** A game that was set aside, when there is one. */
+  other: ComponentChildren;
   onGoOn: () => void;
   onPlay: (setup: Setup) => void;
   onSetup: () => void;
@@ -28,7 +30,7 @@ type Props = {
 
 /** The same as last time is one tap. */
 export function Start(props: Props) {
-  const { skin, last, gameOn, note, news, onGoOn, onPlay, onSetup, onOpen } = props;
+  const { skin, last, gameOn, note, news, other, onGoOn, onPlay, onSetup, onOpen } = props;
   const setup = setupOf(draftOf(last));
   return (
     <main class="menu-page start">
@@ -50,6 +52,7 @@ export function Start(props: Props) {
               </small>
             </button>
           )}
+          {other}
           <button
             type="button"
             class={`button start-button ${gameOn ? 'button-quiet' : ''}`}

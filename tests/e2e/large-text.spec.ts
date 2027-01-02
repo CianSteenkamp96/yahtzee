@@ -84,6 +84,8 @@ for (const theme of ['ember', 'wine']) {
       }
       await show(page, `open=broken&theme=${theme}`, percent);
       expect.soft(await unreadable(page), 'a note on the start').toEqual([]);
+      await show(page, `case=turn&aside=six-names&page=start&theme=${theme}`, percent);
+      expect.soft(await unreadable(page), 'another game on the start').toEqual([]);
       await show(page, `open=no-storage&theme=${theme}`, percent);
       expect.soft(await unreadable(page), 'trouble').toEqual([]);
 

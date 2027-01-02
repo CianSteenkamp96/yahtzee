@@ -7,7 +7,7 @@ import type { Clock } from './pace.ts';
 import type { SavedGame, Seat, Setup } from './saved-game.ts';
 import type { GameCopy } from './second-copy.ts';
 import type { Listener, Session, Step, View } from './session.ts';
-import type { Change, Current, Store, Stored } from './store.ts';
+import type { Aside, Change, Current, Store, Stored } from './store.ts';
 
 /** A device for tests: time, storage and dice do what the test says. */
 
@@ -73,7 +73,8 @@ type MemoryStore = Store & {
   release(): void;
   game: Current | null;
   readonly ended: Map<string, SavedGame>;
-  readonly setAside: unknown[];
+  /** The games that were set aside, by key. */
+  readonly aside: Map<number, unknown>;
   /** How many changes are going on, and the most there ever were at once. */
   busy: number;
   busiest: number;
@@ -86,12 +87,14 @@ type MemoryStore = Store & {
 };
 
 export function memoryStore(): MemoryStore {
+  /** A key is never used again, as in a browser. */
+  let lastKey = 0;
   const store: MemoryStore = {
     does: 'works',
     release() {},
     game: null,
     ended: new Map(),
-    setAside: [],
+    aside: new Map(),
     busy: 0,
     busiest: 0,
     tries: 0,
@@ -118,25 +121,43 @@ export function memoryStore(): MemoryStore {
         return !games.some(({ id }) => id === store.refuses);
       });
     },
-    async change(decide: (current: Current | null) => Change | null, signal: AbortSignal) {
-      store.tries++;
-      store.busy++;
-      store.busiest = Math.max(store.busiest, store.busy);
-      const isFull = store.does === 'full';
-      const result = await answer<boolean>(signal, () => {
-        const change = isFull ? null : decide(store.game);
-        if (change) write(change);
-        return change !== null;
-      });
-      store.busy--;
-      return isFull ? { ok: false, reason: 'failed' } : result;
-    },
+    setAside: (signal: AbortSignal) =>
+      answer(signal, () => [...store.aside].map(([key, game]): Aside => ({ key, game }))),
+    exchange: (
+      key: number,
+      decide: (current: Current | null, aside: unknown) => Change | null,
+      signal: AbortSignal,
+    ) =>
+      changeWith((current) => {
+        const change = decide(current, store.aside.get(key));
+        if (change) store.aside.delete(key);
+        return change;
+      }, signal),
+    change: (decide: (current: Current | null) => Change | null, signal: AbortSignal) =>
+      changeWith(decide, signal),
   };
+
+  async function changeWith(
+    decide: (current: Current | null) => Change | null,
+    signal: AbortSignal,
+  ): Promise<Stored<boolean>> {
+    store.tries++;
+    store.busy++;
+    store.busiest = Math.max(store.busiest, store.busy);
+    const isFull = store.does === 'full';
+    const result = await answer<boolean>(signal, () => {
+      const change = isFull ? null : decide(store.game);
+      if (change) write(change);
+      return change !== null;
+    });
+    store.busy--;
+    return isFull ? { ok: false, reason: 'failed' } : result;
+  }
 
   function write({ current, finished, setAside }: Change) {
     store.game = copy(current);
     if (finished) store.ended.set(finished.id, copy(finished));
-    if (setAside !== undefined) store.setAside.push(copy(setAside));
+    if (setAside !== undefined) store.aside.set(++lastKey, copy(setAside));
   }
 
   async function answer<T>(signal: AbortSignal, work: () => T): Promise<Stored<T>> {
@@ -160,6 +181,9 @@ export function memoryStore(): MemoryStore {
 
 /** The game that is saved now. */
 export const savedIn = (store: MemoryStore) => store.game?.game as SavedGame;
+
+/** The games that are set aside now, the one that waits longest first. */
+export const asideIn = (store: MemoryStore) => [...store.aside.values()];
 
 const copy = <T>(value: T): T => frozen(structuredClone(value));
 

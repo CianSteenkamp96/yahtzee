@@ -8,7 +8,7 @@
 |---|---|---|
 | Start | Opening the app | Out of the app |
 | New game | "Change players", "Start a game" in empty statistics, or "New game" after the end, in the place of that game | The start |
-| Game | "Play", "Go on" or "Start", in the place of the setup | The start, which offers "Go on". Bots wait |
+| Game | "Play", "Go on", "Go on with another game" or "Start", in the place of the setup | The start, which offers "Go on". Bots wait |
 | Menu, All scorecards | In a game | The game |
 | Settings, How to play | The start, or the menu in a game, in the place of that menu | Where you came from |
 | Statistics | The start, or the end of a game | Where you came from |
@@ -17,6 +17,7 @@
 | "Opening", "Cannot save", "Update first" | In the place of a page that waits for the storage | The page before that one. Only when the app opens, every page waits |
 
 - **Going back never ends a game.** Only "End it and start new" does. "Keep playing" opens the game.
+- **"Go on with another game" ends nothing either.** It is there only for a game that was set aside ([0007](0007-session.md)), and the two games change places.
 - **Opening the app shows the start, with "Go on" first.** So back means the same everywhere. It costs one tap after Android closed the app.
 - **A dialog never comes back,** not through Forward and not after a reload. It belongs to a moment that is over, so we take one step back instead.
 - **A late answer never moves you.** Who went back while a game was starting stays there, and the start offers that game.

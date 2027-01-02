@@ -188,11 +188,14 @@ function simple(first: View): Session {
 
 /**
  * `?open=ready&open=broken&start=no-storage` gives these answers, one after the other, and then it
- * works.
+ * works. The same with `goOn`, for the game that `aside=turn` sets aside.
  */
 const opens = wanted.getAll('open');
 const starts = wanted.getAll('start');
+const goOns = wanted.getAll('goOn');
 const found = CASES[wanted.get('case') ?? ''];
+const aside = CASES[wanted.get('aside') ?? ''];
+const [savedGame] = savedGames({ count: 1 }) as [SavedGame];
 const games: Games = {
   async open() {
     await waitFor('open');
@@ -207,6 +210,14 @@ const games: Games = {
     const reason = starts.shift() as 'game-on' | undefined;
     if (reason) return { ok: false, reason };
     return { ok: true, session: simple(viewOf({ seats: setup.seats })) };
+  },
+  async setAside() {
+    return aside ? { key: 1, game: { ...savedGame, ...aside, finishedAt: null } } : null;
+  },
+  async goOnWith(key) {
+    asked.push({ goOnWith: key });
+    const reason = goOns.shift() as 'no-storage' | undefined;
+    return reason ? { ok: false, reason } : { ok: true };
   },
   async finished() {
     const name = wanted.get('finished') ?? 'none';

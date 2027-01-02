@@ -37,7 +37,7 @@ games, and should work the same in the Android app, which #12 tests.
 |---|---|---|
 | `current` | `game`, `savedBy` | The game to go on with, or the last one that ended, and which session wrote it |
 | `finished` | the `id` of the game | Every finished game, once |
-| `set-aside` | a number | Games that could not be read when a new one started, as they were |
+| `set-aside` | a number that is used once | Games that made way for another one before they were over, as they were |
 
 The last score writes to `current` and `finished` together. So a game is finished exactly once, whenever the app closes.
 On Android every finished game is also in a file, because a web view can lose all of this: see [0017](0017-second-copy.md).
@@ -56,5 +56,17 @@ One shape, `SavedGame`, for a game that is on and a finished one: the seats, who
   so a level that was once saved must stay known.
 - **A new field raises `version`**, and every later version must still read the older ones. `version-1-going.json` and `version-1-finished.json`
   next to the code are such games. They never change. Step 2 will add to a turn that a stand-in played it, as version 2.
-- **A game that is broken or newer is never removed.** `open` says so, and only after that a new game sets it aside. Nothing offers it again yet, also not after going
-  back to the version that can read it. That has to come before there is a version 2.
+- **A game that is broken or newer is never removed.** `open` says so, and only after that another game sets it aside.
+
+## A game that was set aside
+
+A phone that went back to an older version sets aside what it cannot read. Later a version comes that can. So every time that the app opens, it looks again.
+
+- **The start offers it, and only a tap takes it back.** The app never opens it by itself, and the big button stays "Go on" or "Play".
+- **Nothing ends.** A game that is on changes places with it, and is the next one on offer. So nothing has to be asked. That is the only way that a game that
+  can be read is set aside. A game that is over simply makes way, because it is in `finished` too.
+- **It moves in one transaction, which first looks if it is still there.** So a game is never in two places. Otherwise it could end twice, and the second end would replace the first.
+- **One at a time, the one that waits longest.** What makes way goes to the end of the line, so each comes up. More than one is rare, and a list would need a page.
+- **What still cannot be read stays where it is,** and hides no other game. The same for a finished one.
+- **The offer never holds up the last game.** Both are read at the same time, each with its own limit. Without an answer there is no offer until the app reads again.
+- **The shape of what is saved did not change.** Older versions never read this store.

@@ -6,7 +6,7 @@ import type { Clock } from './pace.ts';
 import type { GameCopy } from './second-copy.ts';
 import { indexedDbStore } from './store.ts';
 
-export type { FinishedResult, Games, OpenResult, StartResult } from './games.ts';
+export type { FinishedResult, Games, Offer, OpenResult, StartResult } from './games.ts';
 export type { SavedGame, SavedTurn, Seat, Setup } from './saved-game.ts';
 export type { GameCopy } from './second-copy.ts';
 export type { ActResult, Listener, Session, Step, View } from './session.ts';
