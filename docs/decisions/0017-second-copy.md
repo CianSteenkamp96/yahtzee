@@ -49,4 +49,5 @@ computer busy for all but the third line. On a quiet one the page alone needed l
 - **Deleting on purpose does not exist yet.** The app has no button that removes a finished game or the statistics. Whoever makes one has to save a mark that the game was deleted, in both places and in the backup. Otherwise it comes back from the other.
 - **Step 2:** "the same `id` is the same game" holds for games on one device. Of one online game every player saves their own, with another "you". If two people ever use the same backup, or one person joins twice, the `id` alone is not enough.
   Decide that before the first online game is saved.
+- **A file with a broken game is never replaced,** because only names are compared and no file is written over. So whoever repairs a stored game, or brings a good one from the backup, has to take care of its file too.
 - **Step 3, the backup to Google Drive,** can use the same text for each game, the same test of what may come in, and the same way to bring two sides together. Only the files cannot be the same: thousands of small ones are too slow there.
