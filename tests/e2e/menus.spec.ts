@@ -139,6 +139,7 @@ test('what another tab chose for the next game shows after opening the game agai
   await other.goto('/');
   await other.getByRole('checkbox', { name: 'Save unused rolls' }).check();
   await tap(page, /^Go on/);
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('checkbox', { name: 'Save unused rolls' })).toBeChecked();
 });

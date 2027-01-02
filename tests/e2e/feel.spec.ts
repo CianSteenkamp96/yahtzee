@@ -190,7 +190,7 @@ test('a hidden page is silent and still, also when a throw was on', async ({ pag
 
 test('hiding the settings stops the sound that was chosen there', async ({ page }) => {
   await open(page, 'case=turn&page=settings&roll=short');
-  await page.getByRole('radio', { name: 'Leather cup' }).click();
+  await page.getByRole('radio', { name: 'Wooden table' }).click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
   await hide(page);
@@ -232,9 +232,9 @@ test('choosing a sound plays it, also the one that is on, and it is kept', async
   await expect.poll(() => knocks(page)).toBe(15);
   // Space on one that is not on yet chooses it, and plays it once.
   await felt(page);
-  await page.getByRole('radio', { name: 'Leather cup' }).focus();
+  await page.getByRole('radio', { name: 'Wooden table' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('radio', { name: 'Leather cup' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Wooden table' })).toBeChecked();
   await expect.poll(() => knocks(page)).toBe(15);
   await page.waitForTimeout(200);
   expect(await knocks(page)).toBe(15);
