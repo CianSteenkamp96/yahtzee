@@ -33,12 +33,8 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with a little Java
 - **Two kinds.** `release` is not signed here. `trial` is the same app with keys made on the spot by `scripts/android/trials.ts`, a site on the computer that runs the tests, and a page that a test can look into. Its id ends in `.trial`, so it can never sit where the real app belongs.
 - **The tests in an emulator are only for what a browser cannot show.** They use the real sensor, motor, back button and restart. A screen without a window draws slowly, so they say nothing about speed.
 - **What the hashes do not prove.** Gradle's are those of our first download: a later change is noticed, a library that was already wrong is not. `unzip` and the libraries for the emulator come from Ubuntu in the version
-  of that day, checked by its signature. `npm` runs outside the container, except in a release, with the hashes in `package-lock.json`. Dependabot looks at none of it but npm, so a new Gradle or Android tool is ours to notice.
+  of that day, checked by its signature. `npm` runs outside the container, except in a release, with the hashes in `package-lock.json`. Dependabot says when there is a new Gradle, library or image, but it cannot
+  make all hashes and does not see the Android SDK. So four times a year we look ourselves.
 - **The check of a pull request has no secret, no key and no cache that a release uses.** A stranger can change what it runs. A release is made in another way, see [0016](0016-android-releases.md).
 
-To use a newer library or Capacitor, change the version, and then run this. Without an empty cache some hashes are left out. Read what changed in both files.
-
-```sh
-docker volume rm yahtzee-android-gradle
-scripts/android/gradle.sh --write-locks --write-verification-metadata sha256 assembleTrial assembleRelease
-```
+How to move one of these to a newer version is in [releasing](../releasing.md#keep-the-tools-for-the-android-app-up-to-date). Do the same for a new Capacitor, when it brings other libraries.

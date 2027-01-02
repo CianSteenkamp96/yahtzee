@@ -41,10 +41,11 @@ step.
 
 ## Each task
 
-1. **Pick.** Run `.agents/skills/factory/wait-for-reply.sh --once` and handle any answer first. Then
-   take the lowest open issue in the current milestone that is not `needs-human` and whose "Needs" are all
-   closed. Update `main`, and label the issue `in-progress`. If the newest finished run of `ci.yml` on `main`
-   failed and no issue is open for that, open one and take it first.
+1. **Pick.** Run `.agents/skills/factory/wait-for-reply.sh --once` and handle any answer first. If this
+   quarter has no issue for the Android tools, open it, see below. Then take the lowest open issue in the
+   current milestone that is not `needs-human` and whose "Needs" are all closed. Update `main`, and label
+   the issue `in-progress`. If the newest finished run of `ci.yml` on `main` failed and no issue is open
+   for that, open one and take it first.
 2. **Plan.** Start a new `executor` with the issue number and a plan file path outside the repo.
    Done when the file says what changes, which tests come first, and what could go wrong.
 3. **Review the plan.** Give a new `advisor` the plan path and the issue text, without your opinion.
@@ -92,10 +93,15 @@ The owner lets you merge pull requests from Dependabot, between two tasks, when 
   `advisor` read what changed in its Java. Never merge it without both. If the build needs new hashes or
   lock lines, leave it open and tell the owner.
 
-Dependabot does not look at what is pinned in `android/` and `scripts/android/Dockerfile`: Gradle, its libraries, Java and the tools of Android. Nobody tells us
-about a new version of those.
-
 Merge it as in step 7. When something is not true, leave it open and tell the owner why.
+
+### The tools for the Android app
+
+For what is pinned in `android/` and `scripts/android/`, Dependabot only brings news. Never merge, close or check out such a pull request, and never copy a file from it.
+
+Four times a year this needs an issue, also when the bot sent nothing, because it does not see the Android SDK. So if no issue, open or closed, is named
+"Android tools 2027 Q1", with the current quarter, open it in the current milestone. Use only names and versions, in your own words. Take them from a pull request that is
+"really the bot", and look each one up at its source. The work is in `docs/releasing.md`, "Keep the tools for the Android app up to date".
 
 ## When a step in the spec is finished
 

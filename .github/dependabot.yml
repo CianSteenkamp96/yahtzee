@@ -18,3 +18,27 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # For these it only says what is new. Nobody merges its pull request: docs/releasing.md, "Keep the tools for the Android app up to date".
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: quarterly
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # Goes with Capacitor, which is built with the same version.
+      - dependency-name: com.android.tools.build:gradle
+  - package-ecosystem: docker
+    directory: /scripts/android
+    schedule:
+      interval: quarterly
+    groups:
+      images:
+        patterns: ["*"]
+    ignore:
+      # Node goes with .nvmrc, and Java with Capacitor.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
