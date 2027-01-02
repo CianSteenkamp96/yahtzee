@@ -121,7 +121,7 @@ describe.each(Object.entries(LENGTHS))('a throw that rolls %s', (_, ms) => {
               }
             }
           }
-          // Less than 1 would be one in the other. Corners may touch for a moment, but seldom.
+          // Less than 1 would be one in the other. How far corners come over each other is in decision 0008.
           expect(closest).toBeGreaterThan(1.03);
           if (closest < wanted) tight++;
         }
