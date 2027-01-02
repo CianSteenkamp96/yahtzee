@@ -215,6 +215,7 @@ const games: Games = {
     return { ok: true, games: FINISHED[name] ?? [], unreadable };
   },
   settled: async () => true,
+  bringTogether() {},
 };
 
 const FINISHED: Record<string, SavedGame[]> = {

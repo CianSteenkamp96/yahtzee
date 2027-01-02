@@ -88,6 +88,14 @@ export const filesOf = (id: string) =>
 /** The versions that the app keeps, apart from the one in its APK. */
 export const versionsOf = (id: string) => filesOf(id).filter((name) => /^\d+$/.test(name));
 
+/** If this version has worked here. */
+export const isReady = (id: string, version: number) =>
+  shell(`su 0 ls /data/user/0/${id}/no_backup/versions/${version}`).split('\n').includes('ready');
+
+/** The games in the second copy, with what was not written to the end. */
+export const gamesOf = (id: string) =>
+  shell(`su 0 ls /data/user/0/${id}/no_backup/games 2>/dev/null || true`).split('\n');
+
 /** What Java said in the log about updates. */
 export const warnings = () => shell('logcat -d -s Updates:W');
 /** As if someone switched it on in the settings of Android. */

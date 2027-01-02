@@ -77,10 +77,12 @@ type Options = {
   readonly rollDie: RollDie;
   /** Tells the records of this session from those of another tab. */
   readonly token: string;
+  /** Called each time that the end of a game is saved. */
+  readonly onFinished?: () => void;
 };
 
 export function startSession(saved: SavedGame, options: Options): OwnSession {
-  const { store, clock, rollDie, token } = options;
+  const { store, clock, rollDie, token, onFinished } = options;
   const listeners = new Set<Listener>();
   const events: [View, Step | null][] = [];
   let telling = false;
@@ -231,6 +233,7 @@ export function startSession(saved: SavedGame, options: Options): OwnSession {
         return;
       }
       stored = game;
+      if (game.finishedAt !== null) onFinished?.();
       const wasWaiting = problem !== null;
       problem = null;
       if (unseen && game === newest) {

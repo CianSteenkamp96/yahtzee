@@ -28,6 +28,17 @@ export type Stored<T> =
 export type Store = {
   current(signal: AbortSignal): Promise<Stored<Current | null>>;
   finished(signal: AbortSignal): Promise<Stored<readonly unknown[]>>;
+  /** Only the `id` of every finished game. */
+  finishedIds(signal: AbortSignal): Promise<Stored<readonly string[]>>;
+  finishedOf(ids: readonly string[], signal: AbortSignal): Promise<Stored<readonly unknown[]>>;
+  /**
+   * Adds finished games from somewhere else. One that is there stays as it is. The value is `false` if one was
+   * refused. The others are added then.
+   */
+  addFinished(
+    games: readonly { readonly id: string }[],
+    signal: AbortSignal,
+  ): Promise<Stored<boolean>>;
   /**
    * Looks at the current game and changes it, with nothing in between. `decide` gives `null` to change
    * nothing, and then the value is `false`.
@@ -106,6 +117,25 @@ export function indexedDbStore(): Store {
         const request = transaction.objectStore(FINISHED).getAll();
         request.onsuccess = () => give(request.result);
       }),
+    finishedIds: (signal) =>
+      transact('readonly', signal, (transaction, give) => {
+        const request = transaction.objectStore(FINISHED).getAllKeys();
+        request.onsuccess = () => give(request.result.map(String));
+      }),
+    finishedOf: (ids, signal) =>
+      transact('readonly', signal, (transaction, give) => {
+        const games: unknown[] = [];
+        give(games);
+        for (const id of ids) {
+          const request = transaction.objectStore(FINISHED).get(id);
+          request.onsuccess = () => void (request.result && games.push(request.result));
+        }
+      }),
+    addFinished: (games, signal) =>
+      transact('readwrite', signal, (transaction, give) => {
+        give(true);
+        for (const game of games) addOnce(transaction, game, () => give(false));
+      }),
     change: (decide, signal) =>
       transact('readwrite', signal, (transaction, give) => {
         readCurrent(transaction, (current) => {
@@ -153,6 +183,20 @@ function readCurrent(transaction: IDBTransaction, then: (current: Current | null
   // Requests are answered in order, so the first one is there too.
   savedBy.onsuccess = () =>
     then(game.result === undefined ? null : { game: game.result, savedBy: savedBy.result });
+}
+
+/** `add` never replaces. Without `preventDefault` one refused game would undo the whole transaction. */
+function addOnce(transaction: IDBTransaction, game: unknown, onRefused: () => void): void {
+  try {
+    const request = transaction.objectStore(FINISHED).add(game);
+    request.onerror = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (request.error?.name !== 'ConstraintError') onRefused();
+    };
+  } catch {
+    onRefused();
+  }
 }
 
 function write(transaction: IDBTransaction, { current, finished, setAside }: Change): void {

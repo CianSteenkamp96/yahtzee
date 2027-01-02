@@ -186,6 +186,58 @@ test('the last score is saved together with the finished game, or not at all', a
   });
 });
 
+test('games from somewhere else are added once, and one that is refused does not stop the others', async ({
+  page,
+}) => {
+  await load(page);
+  const results = await page.evaluate(async () => {
+    const store = session.indexedDbStore();
+    const { signal } = new AbortController();
+    const game = (id: unknown, step: number) => ({ id, step }) as SavedGame;
+    const first = await store.addFinished([game('b', 1), game('a', 1)], signal);
+    const again = await store.addFinished([game('a', 2), game('c', 2)], signal);
+    // A browser takes no such key.
+    const refused = await store.addFinished([game({}, 3), game('d', 3)], signal);
+    return {
+      answers: [first, again, refused],
+      ids: await store.finishedIds(signal),
+      some: await store.finishedOf(['d', 'gone', 'a'], signal),
+    };
+  });
+  const ok = (value: unknown) => ({ ok: true, value });
+  expect(results).toEqual({
+    answers: [ok(true), ok(true), ok(false)],
+    ids: ok(['a', 'b', 'c', 'd']),
+    some: ok([
+      { id: 'd', step: 3 },
+      { id: 'a', step: 1 },
+    ]),
+  });
+});
+
+test('a full storage takes none of the games that come back', async ({ page }) => {
+  await load(page);
+  const results = await page.evaluate(async () => {
+    const store = session.indexedDbStore();
+    const { signal } = new AbortController();
+    const { add } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.add = function (...options) {
+      const request = add.apply(this, options);
+      // As a browser does when it finds while writing that there is no room.
+      request.addEventListener('success', () => this.transaction.abort());
+      return request;
+    };
+    const full = await store.addFinished([{ id: 'a' }, { id: 'b' }], signal);
+    IDBObjectStore.prototype.add = add;
+    return [full, await store.finishedIds(signal), await store.addFinished([{ id: 'a' }], signal)];
+  });
+  expect(results).toEqual([
+    { ok: false, reason: 'failed' },
+    { ok: true, value: [] },
+    { ok: true, value: true },
+  ]);
+});
+
 test('a write that is asked to stop says truly if it was written', async ({ page }) => {
   await load(page);
   const results = await page.evaluate(async () => {

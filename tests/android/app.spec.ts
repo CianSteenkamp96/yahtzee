@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { button, chooseTheme, knownDice, nextDice, saved, startWith } from '../e2e/known-dice.ts';
@@ -60,6 +61,23 @@ async function score(page: Page, row: string) {
   await button(page, /^Score/).click();
 }
 
+const ROWS = ['Ones', 'Twos', 'Threes', 'Fours', 'Fives', 'Sixes', 'Three of a kind'].concat([
+  'Four of a kind',
+  'Full house',
+  'Small straight',
+  'Large straight',
+  'Yahtzee',
+  'Chance',
+]);
+/** Every turn is 1, 2, 3, 4, 5. */
+async function playToTheEnd(page: Page) {
+  for (const [round, row] of ROWS.entries()) {
+    await expect(shown(page, `Round ${round + 1} of 13`)).toBeVisible();
+    await roll(page, 1, 2, 3, 4, 5);
+    await score(page, row);
+  }
+}
+
 test('a whole game against a bot works without a connection', async () => {
   phone.setOffline(true);
   try {
@@ -68,19 +86,7 @@ test('a whole game against a bot works without a connection', async () => {
     const workers = await page.evaluate(() => navigator.serviceWorker.getRegistrations());
     expect(workers).toEqual([]);
     await startWith(page, { bots: 1 });
-    const rows = ['Ones', 'Twos', 'Threes', 'Fours', 'Fives', 'Sixes', 'Three of a kind'].concat([
-      'Four of a kind',
-      'Full house',
-      'Small straight',
-      'Large straight',
-      'Yahtzee',
-      'Chance',
-    ]);
-    for (const [round, row] of rows.entries()) {
-      await expect(shown(page, `Round ${round + 1} of 13`)).toBeVisible();
-      await roll(page, 1, 2, 3, 4, 5);
-      await score(page, row);
-    }
+    await playToTheEnd(page);
     // 15 above, 30 and 40 for the straights, and 15 for Chance.
     await expect(page.getByRole('row', { name: 'Total' }).getByRole('cell').first()).toHaveText(
       '100',
@@ -242,6 +248,105 @@ test('a page that crashes again at once does not go round for ever', async () =>
   page = await phone.openApp(id);
   await page.getByRole('button', { name: /^Go on/ }).click();
   await expect(button(page, 'Full house, worth 25')).toBeVisible();
+});
+
+/** Everything on the page with statistics. */
+async function statistics(page: Page) {
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  await expect(page.getByText(/^Highest/).first()).toBeVisible();
+  const text = await page.getByRole('main').innerText();
+  phone.pressBack();
+  return text;
+}
+/** Calls `GameFilesPlugin.java` as the app does. */
+const askFiles = (page: Page, method: string, options: object = {}) =>
+  page.evaluate(
+    ([method, options]) =>
+      (
+        window as unknown as {
+          Capacitor: { nativePromise(...call: unknown[]): Promise<Record<string, unknown>> };
+        }
+      ).Capacitor.nativePromise('GameFiles', method, options),
+    [method, options] as const,
+  );
+const textsOf = async (page: Page, names: readonly string[]) =>
+  (await askFiles(page, 'read', { names })).texts as (string | null)[];
+
+test('finished games come back when Android deleted the storage of the page, and are not copied twice', async () => {
+  let page = await open();
+  await startWith(page, { bots: 1 });
+  await playToTheEnd(page);
+  await expect
+    .poll(() => phone.gamesOf(id))
+    .toEqual([expect.stringMatching(/^[0-9a-f]{32}\.json$/)]);
+  phone.pressBack();
+  const before = await statistics(page);
+  const [file = ''] = phone.gamesOf(id);
+  const damaged = { name: 'damaged', text: '{"version":1,"id":"dam' };
+  const newer = { name: 'newer', text: '{"version":2,"id":"newer"}' };
+  const games = [damaged, newer, { name: '../outside', text: 'x' }];
+  expect(await askFiles(page, 'add', { games })).toEqual({ failed: ['../outside'] });
+
+  phone.kill(id);
+  phone.shell(`su 0 rm -rf /data/user/0/${id}/app_webview`);
+  page = await phone.openApp(id);
+  await expect(page.getByRole('button', { name: /^Go on/ })).toBeHidden();
+  const line = '1 game cannot be read by this version. Nothing is removed.';
+  const after = await statistics(page);
+  expect(after).toContain(line);
+  expect(after.replace(line, '').trim()).toBe(before.trim());
+  expect((await saved(page)).finished).toBe(2);
+  expect(phone.gamesOf(id).sort()).toEqual([file, 'damaged.json', 'newer.json'].sort());
+  expect(await textsOf(page, ['damaged', 'newer'])).toEqual([damaged.text, newer.text]);
+
+  page = await phone.openApp(id);
+  expect(await statistics(page)).toBe(after);
+});
+
+test('an app that is killed while it copies has only whole games, and goes on with the rest', async () => {
+  let page = await phone.openApp(id);
+  const game = JSON.parse(readFileSync('src/session/version-1-finished.json', 'utf8'));
+  const names = Array.from({ length: 1500 }, (_, index) => `game-${index}`);
+  await page.evaluate(
+    ([game, names]) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('games');
+        request.onsuccess = () => {
+          const change = request.result.transaction('finished', 'readwrite');
+          for (const id of names) change.objectStore('finished').put({ ...game, id });
+          change.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+        };
+      }),
+    [game, names] as const,
+  );
+  phone.kill(id);
+  phone.shell(`am start -n ${id}/${phone.ACTIVITY}`);
+  // In one go on the phone, because each question from here takes long.
+  const folder = `/data/user/0/${id}/no_backup/games`;
+  phone.shell(
+    `su 0 sh -c 'while [ ! -e ${folder}/game-250.json ] && [ ! -e ${folder}/game-99.json ]; do :; done; am force-stop ${id}'`,
+  );
+  const first = phone.gamesOf(id).filter((file) => file.endsWith('.json'));
+  expect(first.length).toBeGreaterThan(0);
+  expect(first.length).toBeLessThan(names.length);
+
+  page = await phone.openApp(id);
+  await expect
+    .poll(() => phone.gamesOf(id).filter((file) => file.endsWith('.json')).length, {
+      timeout: 60_000,
+    })
+    .toBe(names.length);
+  for (let from = 0; from < names.length; from += 100) {
+    const part = names.slice(from, from + 100);
+    const texts = await textsOf(page, part);
+    expect(texts.map((text) => JSON.parse(text ?? 'null'))).toEqual(
+      part.map((id) => ({ ...game, id })),
+    );
+  }
+  expect(phone.gamesOf(id).filter((file) => file.endsWith('.new'))).toEqual([]);
 });
 
 /** What is in the bars of Android or behind the camera, of all that can be read or touched. */

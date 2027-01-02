@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { isYahtzee } from '../../game/index.ts';
 import type { SavedGame } from '../../session/index.ts';
-import { ann, app, ben, bot, playOn, setup, started, watch } from '../../session/testing.ts';
+import {
+  ann,
+  app,
+  ben,
+  bot,
+  memoryCopy,
+  playOn,
+  setup,
+  started,
+  watch,
+} from '../../session/testing.ts';
 import { statisticsOf } from '../../stats/index.ts';
 
 // What the session keeps, and what `src/stats/` makes of it. Neither may import the other.
@@ -73,4 +83,19 @@ test('what is counted is what really happened in the games', async () => {
   expect({ faces, yahtzees, most: savedRolls?.most, used: savedRolls?.used }).toEqual(expected);
   // Otherwise this proves nothing.
   expect(Math.min(...Object.values({ ...expected, faces: 1 }))).toBeGreaterThan(0);
+});
+
+test('the statistics are the same after the storage was lost and the games came back', async () => {
+  const copy = memoryCopy();
+  // As it was written once, with its spaces and lines.
+  copy.files.set(old.id, readFileSync('src/session/version-1-finished.json', 'utf8'));
+  const device = app({ copy });
+  for (const seats of [[ann], [ann, bot], [ben, ann]]) {
+    await playOn(await started(device.games, setup(seats, true)), device.clock);
+  }
+  const before = await finishedIn(device);
+  expect(before).toHaveLength(4);
+  const after = await finishedIn(app({ copy }));
+  expect(after).toHaveLength(4);
+  expect(statisticsOf(after, 'all')).toEqual(statisticsOf(before, 'all'));
 });

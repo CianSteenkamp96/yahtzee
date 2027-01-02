@@ -3,10 +3,12 @@ import { rollDie } from './dice.ts';
 import type { Games } from './games.ts';
 import { gamesOn } from './games.ts';
 import type { Clock } from './pace.ts';
+import type { GameCopy } from './second-copy.ts';
 import { indexedDbStore } from './store.ts';
 
 export type { FinishedResult, Games, OpenResult, StartResult } from './games.ts';
 export type { SavedGame, SavedTurn, Seat, Setup } from './saved-game.ts';
+export type { GameCopy } from './second-copy.ts';
 export type { ActResult, Listener, Session, Step, View } from './session.ts';
 
 const clock: Clock = {
@@ -23,6 +25,6 @@ const newId = () =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
 
-/** The app needs this once. */
-export const gamesOnThisDevice = (): Games =>
-  gamesOn({ store: indexedDbStore(), clock, rollDie, newId });
+/** The app needs this once. `copy` is where the Android app keeps finished games a second time. */
+export const gamesOnThisDevice = (copy: GameCopy | null = null): Games =>
+  gamesOn({ store: indexedDbStore(), clock, rollDie, newId, copy });

@@ -5,6 +5,7 @@ import type { Games } from './games.ts';
 import { gamesOn } from './games.ts';
 import type { Clock } from './pace.ts';
 import type { SavedGame, Seat, Setup } from './saved-game.ts';
+import type { GameCopy } from './second-copy.ts';
 import type { Listener, Session, Step, View } from './session.ts';
 import type { Change, Current, Store, Stored } from './store.ts';
 
@@ -78,6 +79,10 @@ type MemoryStore = Store & {
   busiest: number;
   /** How often something was to be written. */
   tries: number;
+  /** How often something was asked for a second copy. */
+  askedForCopy: number;
+  /** A game with this `id` is never added. */
+  refuses: string | null;
 };
 
 export function memoryStore(): MemoryStore {
@@ -90,8 +95,29 @@ export function memoryStore(): MemoryStore {
     busy: 0,
     busiest: 0,
     tries: 0,
+    askedForCopy: 0,
+    refuses: null,
     current: (signal: AbortSignal) => answer(signal, () => store.game),
     finished: (signal: AbortSignal) => answer(signal, () => [...store.ended.values()]),
+    finishedIds(signal: AbortSignal) {
+      store.askedForCopy++;
+      return answer(signal, () => [...store.ended.keys()]);
+    },
+    finishedOf(ids: readonly string[], signal: AbortSignal) {
+      store.askedForCopy++;
+      return answer(signal, () => ids.flatMap((id) => store.ended.get(id) ?? []));
+    },
+    async addFinished(games: readonly { readonly id: string }[], signal: AbortSignal) {
+      store.askedForCopy++;
+      if (store.does === 'full') return { ok: false, reason: 'failed' };
+      return answer(signal, () => {
+        for (const game of games) {
+          if (game.id === store.refuses || store.ended.has(game.id)) continue;
+          store.ended.set(game.id, copy(game as SavedGame));
+        }
+        return !games.some(({ id }) => id === store.refuses);
+      });
+    },
     async change(decide: (current: Current | null) => Change | null, signal: AbortSignal) {
       store.tries++;
       store.busy++;
@@ -139,11 +165,64 @@ const copy = <T>(value: T): T => frozen(structuredClone(value));
 
 let ids = 0;
 
+/**
+ * The files of the Android app.
+ * - `fails`: says no to every question, as an Android side that does not know them.
+ * - `hangs`: answers only when the test calls `release`.
+ */
+type MemoryCopy = GameCopy & {
+  does: 'works' | 'fails' | 'hangs';
+  release(): void;
+  /** `null` for a file that cannot be read. */
+  readonly files: Map<string, string | null>;
+  /** A file with this name can never be written. */
+  refuses: string | null;
+  /** How many it reads at once. */
+  most: number;
+  /** What was asked, in order. */
+  readonly asked: string[];
+};
+
+export function memoryCopy(): MemoryCopy {
+  const files: MemoryCopy['files'] = new Map();
+  const answer = async <T>(what: string, work: () => T): Promise<T> => {
+    here.asked.push(what);
+    if (here.does === 'fails') throw new Error('Not known');
+    if (here.does === 'hangs') {
+      await new Promise<void>((resolve) => {
+        here.release = resolve;
+      });
+    }
+    return work();
+  };
+  const here: MemoryCopy = {
+    does: 'works',
+    release() {},
+    files,
+    refuses: null,
+    most: 1000,
+    asked: [],
+    names: () => answer('names', () => [...files.keys()]),
+    read: (names) =>
+      answer('read', () => names.slice(0, here.most).map((name) => files.get(name) ?? null)),
+    add: (games) =>
+      answer('add', () => {
+        for (const { name, text } of games) {
+          if (name !== here.refuses && !files.has(name)) files.set(name, text);
+        }
+        return games.map(({ name }) => name).filter((name) => name === here.refuses);
+      }),
+  };
+  return here;
+}
+
 /** An app on a device. Another one with the same store is another tab, or the app after a restart. */
-export function app(options: { store?: MemoryStore; rollDie?: RollDie } = {}) {
-  const { store = memoryStore(), rollDie = seededDie(1) } = options;
+export function app(
+  options: { store?: MemoryStore; rollDie?: RollDie; copy?: GameCopy | null } = {},
+) {
+  const { store = memoryStore(), rollDie = seededDie(1), copy = null } = options;
   const clock = clockByHand();
-  const games = gamesOn({ store, clock, rollDie, newId: () => `id-${++ids}` });
+  const games = gamesOn({ store, clock, rollDie, newId: () => `id-${++ids}`, copy });
   return { store, clock, games };
 }
 

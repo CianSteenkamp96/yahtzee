@@ -3,6 +3,8 @@ import type { Clock } from './pace.ts';
 import { inTime, withPatience } from './pace.ts';
 import type { SavedGame, Setup } from './saved-game.ts';
 import { isSetup, newGame, readSavedGame } from './saved-game.ts';
+import type { GameCopy } from './second-copy.ts';
+import { keepSecondCopy } from './second-copy.ts';
 import type { OwnSession, Session } from './session.ts';
 import { startSession } from './session.ts';
 import type { Change, Current, Store, Stored } from './store.ts';
@@ -43,18 +45,27 @@ export type Games = {
   finished(): Promise<FinishedResult>;
   /** Saves what is not saved yet. `false` if that does not work now, and then closing the app would lose it. */
   settled(): Promise<boolean>;
+  /**
+   * Brings back finished games that the storage lost, and copies those that are not in the second copy. Call it when the
+   * page is there. Does nothing when that was done already, or without a second copy.
+   */
+  bringTogether(): void;
 };
 
 export type Device = {
   readonly store: Store;
   readonly clock: Clock;
   readonly rollDie: RollDie;
+  /** Only in the Android app. */
+  readonly copy?: GameCopy | null;
   /** Gives something that no other game or session has, on any device. */
   newId(): string;
 };
 
 export function gamesOn(device: Device): Games {
-  const { store, clock, newId } = device;
+  const { store, clock, newId, copy } = device;
+  const secondCopy = copy ? keepSecondCopy(copy, store, clock) : null;
+  const onFinished = () => secondCopy?.again();
   /** Stays until all its steps are saved, also after the end or `close`. */
   let session: OwnSession | null = null;
   /** If `open` told that the saved game cannot be read. Only then another one may take its place. */
@@ -87,7 +98,7 @@ export function gamesOn(device: Device): Games {
     const read = readSavedGame(result.value.game);
     toldUnreadable = !read.ok;
     if (!read.ok) return { status: read.reason };
-    session = startSession(read.game, { ...device, token: newId() });
+    session = startSession(read.game, { ...device, token: newId(), onFinished });
     return { status: 'ready', session };
   }
 
@@ -105,11 +116,13 @@ export function gamesOn(device: Device): Games {
     if (!result.ok) return { ok: false, reason: reasonOf(result) };
     if (!result.value) return { ok: false, reason: 'game-on' };
     session?.close();
-    session = startSession(game, { ...device, token });
+    session = startSession(game, { ...device, token, onFinished });
     return { ok: true, session };
   }
 
   async function finished(): Promise<FinishedResult> {
+    // Otherwise the statistics could miss games that are on their way back.
+    if (secondCopy) await inTime(clock, secondCopy.returned(), undefined, LONGEST_RETURN);
     const result = await ask((signal) => store.finished(signal));
     if (!result.ok) return { ok: false, reason: reasonOf(result) };
     const games = result.value
@@ -124,9 +137,12 @@ export function gamesOn(device: Device): Games {
     start: (setup, replaces) => inTurn(() => start(setup, replaces)),
     finished,
     settled: () => inTurn(settled),
+    bringTogether: () => void secondCopy?.returned(),
   };
 }
 
+/** Thousands of games take some seconds. After this, the statistics show what is there. */
+const LONGEST_RETURN = 30_000;
 const FAILED = { ok: false, reason: 'failed' } as const;
 
 const reasonOf = ({ reason }: { reason: 'failed' | 'newer' }) =>

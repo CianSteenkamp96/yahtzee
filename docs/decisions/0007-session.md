@@ -40,6 +40,7 @@ games, and should work the same in the Android app, which #12 tests.
 | `set-aside` | a number | Games that could not be read when a new one started, as they were |
 
 The last score writes to `current` and `finished` together. So a game is finished exactly once, whenever the app closes.
+On Android every finished game is also in a file, because a web view can lose all of this: see [0017](0017-second-copy.md).
 
 ## The saved game
 

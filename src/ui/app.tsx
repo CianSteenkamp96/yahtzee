@@ -175,7 +175,12 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
   // After drawing it, because a version that cannot show this has to go.
-  useEffect(() => void (answer && updates?.report(VERSION, answer.status)), [answer]);
+  useEffect(() => {
+    if (!answer) return;
+    updates?.report(VERSION, answer.status);
+    // Only now, so that a version never has to wait for it before it is ready.
+    games.bringTogether();
+  }, [answer]);
   useEffect(() => updates?.watch(setUpdate), []);
   useEffect(watchLastInput, []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
