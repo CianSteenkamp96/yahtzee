@@ -2,6 +2,7 @@
  * Makes some releases with throwaway keys, and a folder as the site: node scripts/android/release.ts --practice
  * It goes through every step of a real one, except the checks of `main`, the question and the upload. GitHub does this too.
  */
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Images, jobs, makeImages, makeKeys, run } from './containers.ts';
@@ -27,6 +28,11 @@ export const practise = (commit: string): Promise<void> =>
   withTemporary((temporary) => practiseIn(temporary, commit));
 
 async function practiseIn(temporary: string, commit: string): Promise<void> {
+  if (
+    execFileSync('git', ['status', '--porcelain'], { cwd: import.meta.dirname, encoding: 'utf8' })
+  ) {
+    console.log('There are changes that are not in a commit. This practises the last commit.');
+  }
   const clean = exportTo(join(temporary, 'clean'), commit);
   const keys = join(temporary, 'keys');
   const site = join(temporary, 'online');
@@ -39,7 +45,12 @@ async function practiseIn(temporary: string, commit: string): Promise<void> {
     .filter((line) => !line.startsWith('-'))
     .join('');
 
+  const latestIn = (folder: string) => {
+    const path = join(folder, 'latest');
+    return existsSync(path) ? readFileSync(path, 'utf8') : null;
+  };
   let uploads = 0;
+  let isFirstUpload = true;
   const place = (images: Images, folder: string, copy: string) => ({
     async look(name: string) {
       const path = join(site, name);
@@ -47,6 +58,10 @@ async function practiseIn(temporary: string, commit: string): Promise<void> {
     },
     async put(made: string) {
       uploads++;
+      if (isFirstUpload && latestIn(join(made, 'files')) !== latestIn(site)) {
+        throw new Error('The first upload has another list than what is online');
+      }
+      isFirstUpload = false;
       // If Cloudflare's own program takes our settings. Without a key and without a network, and never on our own computers.
       if (process.env.GITHUB_ACTIONS)
         run(jobs.tryUpload(images, toolsIn(folder, images, copy), made));
@@ -63,6 +78,7 @@ async function practiseIn(temporary: string, commit: string): Promise<void> {
   const release = async (version: string, kind: Kind) => {
     console.log(`\n\n#### Practice: ${version}`);
     const before = uploads;
+    isFirstUpload = true;
     return makeRelease({
       ...{ commit, keys, place, store, isFirst: false, games: 0, ...kind },
       async isYes(asked, summary) {
@@ -92,7 +108,7 @@ async function practiseIn(temporary: string, commit: string): Promise<void> {
     });
   };
 
-  const latest = () => readFileSync(join(site, 'latest'), 'utf8');
+  const latest = () => latestIn(site) ?? '';
   await release(first, { isFirst: true });
   must(latest().includes(`\nversion=${first}\n`), 'The first version is online');
   await release(second, { games: 1 });

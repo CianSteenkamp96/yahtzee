@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { type Apk, problemsOf, readManifest } from './apk.ts';
+import { expectApk } from './make-release.ts';
 
 /** What `aapt2 dump xmltree` prints, without most of its addresses. */
 const element = (name: string, attributes: Record<string, string>) =>
@@ -173,4 +174,11 @@ test('a receiver that loses its lock is a problem', () => {
   expect(problemsOf({ ...good, manifest: open }, wanted).join()).toContain(
     'ProfileInstallReceiver',
   );
+});
+
+test('an APK with a problem stops a release, and so does one with too much in it', () => {
+  const size = (files: number) => `${files} files, 9 bytes uncompressed, 9 bytes compressed: 0%`;
+  expect(() => expectApk(good, wanted, size(200), '.')).not.toThrow();
+  expect(() => expectApk({ ...good, id: 'other' }, wanted, size(200), '.')).toThrow('The id is');
+  expect(() => expectApk(good, wanted, size(201), '.')).toThrow('do not take web files');
 });

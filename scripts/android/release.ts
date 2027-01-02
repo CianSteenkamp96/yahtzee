@@ -7,6 +7,7 @@
  * Nothing here or behind it uses a package, and there is no npm script for it: packages could bring their own `docker` or `git`.
  */
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -28,13 +29,24 @@ export const cleanPath = (path: string): string =>
     .filter((folder) => folder.startsWith('/') && !folder.split('/').includes('node_modules'))
     .join(':');
 
-/** Only someone at the keyboard can say yes, and not with a habit. */
-export async function isYes(version: string, summary: string): Promise<boolean> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Only a person can say yes');
-  const question = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await question.question(
-    `\n${summary}\n\nType ${version} to put it online, or anything else to stop: `,
-  );
+type Terminal = { readonly isTTY?: boolean };
+type Keyboard = {
+  readonly input: NodeJS.ReadableStream & Terminal;
+  readonly output: NodeJS.WritableStream & Terminal;
+};
+
+/** Only someone at the keyboard can say yes, and not with a habit: the exact version is the only yes. */
+export async function isYes(
+  version: string,
+  summary: string,
+  { input, output }: Keyboard = { input: process.stdin, output: process.stdout },
+): Promise<boolean> {
+  if (!input.isTTY || !output.isTTY) throw new Error('Only a person can say yes');
+  const question = createInterface({ input, output });
+  const text = `\n${summary}\n\nType ${version} to put it online, or anything else to stop: `;
+  // With Ctrl+D there is never an answer.
+  const nothing = once(question, 'close').then(() => '');
+  const answer = await Promise.race([question.question(text), nothing]);
   question.close();
   return answer.trim() === version;
 }
@@ -53,15 +65,34 @@ export function keysIn(folder: string, root = ROOT): string {
   return keys;
 }
 
-async function problemsBefore(values: Values): Promise<string[]> {
+/** What still has to be filled in, and where it says how. */
+function notFilledIn(values: Values): string[] {
   const problems = notReal(values);
+  const how = 'Fill this in first: see "Once, before the first release" in docs/releasing.md';
+  return problems.length > 0 ? [...problems, how] : [];
+}
+
+/** Everything that has to be right before this needs a key. Only a test gives `ask`. */
+export async function problemsBefore(
+  values: Values,
+  ask = {
+    side: readSide,
+    page: () => online(values.page).look('/get'),
+    main: () => mainProblems(ROOT),
+  },
+): Promise<string[]> {
+  const problems = notFilledIn(values);
   // Everything else would only hide that these have to come first.
   if (problems.length > 0) return problems;
-  const { written, fingerprint } = readSide();
-  if (written.fingerprint !== fingerprint) problems.push('android/side.json is not right');
-  const page = await online(values.page).look('/get');
-  if (!page) problems.push(`${values.page}/get is not there`);
-  return [...problems, ...mainProblems(ROOT)];
+  const { written, fingerprint } = ask.side();
+  if (written.fingerprint !== fingerprint) {
+    problems.push(
+      'android/side.json is not right. Run `node scripts/android/side.ts` in a pull request',
+    );
+  }
+  if (!(await ask.page()))
+    problems.push(`${values.page}/get is not there. Publish the web app first`);
+  return [...problems, ...ask.main()];
 }
 
 /** The real place at Cloudflare. */
@@ -92,7 +123,7 @@ async function main(words: readonly string[]) {
   }
   const values = valuesIn(ROOT);
   if (isAlone) {
-    const problems = notReal(values);
+    const problems = notFilledIn(values);
     if (problems.length > 0) throw new Error(problems.join('\n'));
     return checkOnline(values, online(values.updateAddress), commit);
   }

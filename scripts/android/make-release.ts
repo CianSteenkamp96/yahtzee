@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { problemsOf, readApk, wantedIn } from './apk.ts';
+import { type Apk, problemsOf, readApk, type Wanted, wantedIn } from './apk.ts';
 import { ask, type Images, jobs, makeImages, run } from './containers.ts';
 import { codeOf, hashOf, itemOf, type List, linesOf, readList, stepProblem } from './latest.ts';
 import { leadTo, openPhone, rehearseFirst, rehearseUpdate } from './rehearse.ts';
@@ -93,16 +93,10 @@ async function makeIn(temporary: string, order: Order): Promise<Done> {
   say('What is online now');
   const released = join(keys, 'released');
   mkdirSync(released, { recursive: true });
-  const kept = readdirSync(released).flatMap((name) => /^([\d.]+)\.apk$/.exec(name)?.[1] ?? []);
-  const before = await listOf(place, values, isFirst);
-  const problem = stepProblem(version, [...kept, ...(before ? [before.version] : [])]);
-  if (problem) throw new Error(problem);
-  if (before && wanted.side < before.side) {
-    throw new Error(`The Android side is number ${wanted.side}, and online it is ${before.side}`);
-  }
-  console.log(before ? `Version ${before.version}` : 'Nothing');
   mkdirSync(at('before'));
-  const filesBefore = before ? await filesOf(place, before, at('before')) : {};
+  const found = await lookBefore({ place, values, wanted, released, isFirst, to: at('before') });
+  const { before, kept } = found;
+  console.log(before ? `Version ${before.version}` : 'Nothing');
 
   say(`Build ${version}`);
   run(jobs.install(images, build));
@@ -119,10 +113,10 @@ async function makeIn(temporary: string, order: Order): Promise<Done> {
   run(jobs.signApk(images, keys, existsSync(password) ? password : null, work));
   const signed = join(work, 'signed.apk');
   const apk = readApk(signed, images.build);
-  const problems = problemsOf(apk, { ...wanted, signer: values.appKey });
-  const size = ask(jobs.takeWeb(images, work));
-  problems.push(...sizeProblems(size, readFileSync(join(clean, UNPACK), 'utf8')));
-  if (problems.length > 0) throw new Error(problems.join('\n'));
+  mkdirSync(at('web'));
+  const size = ask(jobs.takeWeb(images, signed, at('web')));
+  const web = at('web/web.zip');
+  expectApk(apk, { ...wanted, signer: values.appKey }, size, clean);
 
   say('Sign the list');
   const list: List = {
@@ -130,33 +124,28 @@ async function makeIn(temporary: string, order: Order): Promise<Done> {
     side: wanted.side,
     android: apk.lowestAndroid,
     before: before?.version ?? null,
-    web: itemOf(`${version}.zip`, readFileSync(join(work, 'web.zip'))),
+    web: itemOf(`${version}.zip`, readFileSync(web)),
     apk: itemOf(`${version}.apk`, readFileSync(signed)),
   };
-  writeFileSync(join(work, 'lines'), linesOf(list, values.id, commit));
-  run(jobs.signList(images, clean, keys, work));
+  mkdirSync(at('list'));
+  writeFileSync(at('list/lines'), linesOf(list, values.id, commit));
+  run(jobs.signList(images, clean, keys, at('list')));
+  const latest = at('list/latest');
   // With the key in the app itself: that one decides on a phone.
-  const { version: read } = readList(readFileSync(join(work, 'latest')), apk.id, apk.updateKey);
+  const { version: read } = readList(readFileSync(latest), apk.id, apk.updateKey);
   if (read !== version) throw new Error('The list has another version');
 
-  const files = {
-    ...filesBefore,
-    [list.web.name]: join(work, 'web.zip'),
-    [list.apk.name]: signed,
-  };
-  const now = { latest: join(work, 'latest'), [NEWEST_APK]: signed };
+  const files = { ...found.files, [list.web.name]: web, [list.apk.name]: signed };
   // First what is new, next to what is there. A list never names a file that is not online yet.
-  const then = before ? await changingFiles(place, before, at('before')) : {};
-  makeSite(at('first'), { ...files, ...then }, settings);
-  makeSite(at('second'), { ...files, ...now }, settings);
-  const hashes = [hashesOf(at('first')), hashesOf(at('second'))] as const;
+  makeSite(at('first'), { ...files, ...found.changing }, settings);
+  makeSite(at('second'), { ...files, latest, [NEWEST_APK]: signed }, settings);
 
   say('Rehearse it');
   await openPhone(clean);
   leadTo(at('second/files'), values.updateAddress, clean);
   const olds = new Map<string, string>();
   const oldest = kept.sort((one, other) => codeOf(one) - codeOf(other))[0];
-  if (before) olds.set(before.version, filesBefore[before.apk.name] ?? '');
+  if (before) olds.set(before.version, found.files[before.apk.name] ?? '');
   // After versions with only web files, most phones still have an older APK.
   if (before && oldest && !olds.has(oldest)) olds.set(oldest, join(released, `${oldest}.apk`));
   for (const [name, old] of olds) {
@@ -173,37 +162,88 @@ async function makeIn(temporary: string, order: Order): Promise<Done> {
     `After ${before?.version ?? 'nothing: this is the first'}. Phones get ${kind}.`,
     `Web files ${kilo(list.web.size)}, APK ${kilo(list.apk.size)}, to ${values.updateAddress}`,
   ].join('\n');
-  if (!(await order.isYes(version, summary))) return { version, isOnline: false };
-
-  say('Upload the files');
-  await place.put(at('first'));
-  await expectOnline(place, hashes[0]);
-  // From here on some phones may have it, so this number is used up.
-  copyFileSync(signed, join(released, `${version}.apk`));
-  say('Upload the list');
-  await place.put(at('second'));
-  await expectOnline(place, hashes[1]);
-  return { version, isOnline: true };
+  const isOnline = await putOnline({
+    ...{ place, version, signed, released },
+    ...{ first: at('first'), second: at('second') },
+    isYes: () => order.isYes(version, summary),
+  });
+  return { version, isOnline };
 }
 
 const kilo = (bytes: number) => `${Math.round(bytes / 1000)} kB`;
 
-/** The list that is online, or `null` when there is none and that is right. */
-async function listOf(place: Place, values: Values, isFirst: boolean): Promise<List | null> {
+type Before = {
+  /** `null` for the very first version. */
+  readonly before: List | null;
+  /** The versions in `released`. */
+  readonly kept: string[];
+  /** The web files and the APK of `before`. */
+  readonly files: Readonly<Record<string, string>>;
+  /** What keeps its name, as it is online now. */
+  readonly changing: Readonly<Record<string, string>>;
+};
+
+/** What is online now, in the folder `to`. Fails if `wanted` cannot be the next version. */
+export async function lookBefore(now: {
+  readonly place: Omit<Place, 'put'>;
+  readonly values: Pick<Values, 'id' | 'updateKey'>;
+  readonly wanted: Pick<Wanted, 'version' | 'side'>;
+  readonly released: string;
+  readonly isFirst: boolean;
+  readonly to: string;
+}): Promise<Before> {
+  const { place, values, wanted, released, isFirst, to } = now;
+  const kept = readdirSync(released).flatMap((name) => /^([\d.]+)\.apk$/.exec(name)?.[1] ?? []);
   const found = await place.look('latest');
   if (isFirst && found)
     throw new Error('There is a version online already, so this is not the first');
-  if (isFirst) return null;
-  if (!found) throw new Error('Nothing is online. Only for the very first version, add --first');
-  return readList(found.bytes, values.id, values.updateKey);
+  if (!isFirst && !found)
+    throw new Error('Nothing is online. Only for the very first version, add --first');
+  const before = found && readList(found.bytes, values.id, values.updateKey);
+  const problem = stepProblem(wanted.version, [...kept, ...(before ? [before.version] : [])]);
+  if (problem) throw new Error(problem);
+  if (!before) return { before, kept, files: {}, changing: {} };
+  if (wanted.side < before.side) {
+    throw new Error(`The Android side is number ${wanted.side}, and online it is ${before.side}`);
+  }
+  const files = await filesOf(place, before, to);
+  // The same bytes that were verified just now.
+  const latest = join(to, 'latest');
+  writeFileSync(latest, found.bytes);
+  return { before, kept, files, changing: { latest, [NEWEST_APK]: files[before.apk.name] ?? '' } };
 }
 
-/** `latest` and the newest APK as they are online now. */
-async function changingFiles(place: Place, before: List, folder: string) {
-  const latest = await place.look('latest');
-  if (!latest) throw new Error('`latest` is gone');
-  writeFileSync(join(folder, 'latest'), latest.bytes);
-  return { latest: join(folder, 'latest'), [NEWEST_APK]: join(folder, before.apk.name) };
+/** Fails if this APK may not go to a phone. `size` is what `takeWeb` says about its web files. */
+export function expectApk(apk: Apk, wanted: Wanted, size: string, clean: string): void {
+  const java = readFileSync(join(clean, UNPACK), 'utf8');
+  const problems = [...problemsOf(apk, wanted), ...sizeProblems(size, java)];
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+}
+
+/** Asks, and then uploads the site `first` and after it `second`, which has the new list. Gives if it is online. */
+export async function putOnline(site: {
+  readonly place: Place;
+  readonly version: string;
+  readonly signed: string;
+  readonly released: string;
+  readonly first: string;
+  readonly second: string;
+  readonly isYes: () => Promise<boolean>;
+  /** Only a test does not wait. */
+  readonly wait?: Parameters<typeof expectOnline>[2];
+}): Promise<boolean> {
+  const { place, version, signed, released, first, second, isYes, wait } = site;
+  const hashes = [hashesOf(first), hashesOf(second)] as const;
+  if (!(await isYes())) return false;
+  say('Upload the files');
+  await place.put(first);
+  await expectOnline(place, hashes[0], wait);
+  // From here on some phones may have it, so this number is used up.
+  copyFileSync(signed, join(released, `${version}.apk`));
+  say('Upload the list');
+  await place.put(second);
+  await expectOnline(place, hashes[1], wait);
+  return true;
 }
 
 const UNPACK = 'android/app/src/main/java/app/dice/updates/Unpack.java';

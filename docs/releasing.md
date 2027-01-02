@@ -49,12 +49,34 @@ Only the owner does this, on their own computer. It needs Docker, `/dev/kvm`, No
 
 **Every program of the same user can read this folder, also an agent.** Typing the password protects the app key, but not the update key: who has that and the Cloudflare key can send false web files to phones. So it is better to keep the whole folder on something that you take out.
 
-The values that everyone may know are in `android/gradle.properties`: the id, the address for updates, and the public halves of both keys. The address of the page is `homepage` in `package.json`. While one of them is not filled in, the command stops. Fill in all four of `android/gradle.properties` in one pull request, and then **do not publish the web app before the first version is online:** its button on `/get` would lead to nothing.
+The values that everyone may know are in `android/gradle.properties`: the id, the address for updates, and the public halves of both keys. The address of the page is `homepage` in `package.json`. While one of them is not filled in, the command stops.
 
-**Each time:**
+### Once, before the first release
+
+The app key and the update key exist already. **Never make new ones:** everything here only reads them. Run the `openssl` commands in the folder with the keys, and the others in the repo.
+
+1. **Publish the web app** while `android/gradle.properties` still has its `.test` values, and see that `/get` opens. It has no button for Android yet.
+2. **Make the place for the Android files at Cloudflare:** a new Worker with another name than the web app, and with its `workers.dev` address on. Give it this code, because a new one says "Hello World" to everything, and then `--first` thinks that there is a version:
+   `export default { fetch: () => new Response(null, { status: 404 }) };`
+3. **Make the key for only that Worker,** for `cloudflare.env`. It cannot make a Worker, so that one has to be there first.
+4. **See how long the app key is valid.** It can never change, so it has to be decades: `openssl pkcs12 -in app.p12 -nokeys -clcerts | openssl x509 -noout -enddate`
+5. **Fill in `android/gradle.properties`,** all in one pull request. Nothing of it is secret:
+   - `appId=` the id for ever, without `.test`. See issue 12 for what has to happen with it at Google.
+   - `updateAddress=` the address of the Worker from step 2, such as `https://name.account.workers.dev/`. With the `/` at the end, and not the address of the web app.
+   - `updateKey=` what this says: `openssl pkey -in page-updates.pem -pubout -outform DER | base64 -w0`
+   - `appKey=` what this says: `openssl pkcs12 -in app.p12 -nokeys -clcerts | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2`
+6. **In the same pull request,** run `node scripts/android/side.ts --same`. One test says that it has to go now: take it out.
+7. **Log in to GitHub on this computer:** `gh auth login`. The command asks there if `main` passed its checks.
+8. **Do not publish the web app again until the first version is online.** Its button on `/get` would lead to nothing.
+
+Then make the release, as below. The first one needs no higher `version`.
+
+How such keys are made, for whoever starts again with another app. `app.p12` is one RSA or EC key with a certificate for decades: `keytool -genkeypair -storetype PKCS12 -keystore app.p12 -alias app -keyalg RSA -keysize 4096 -validity 36500 -dname CN=dice`. `page-updates.pem` is a P-256 key: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out page-updates.pem`.
+
+### Every release
 
 1. Raise `version` in `package.json` by one step, in a pull request, and merge it. Wait until all checks of `main` passed.
-2. Update this folder to `main`, and run `node scripts/android/release.ts <folder with the keys>`. Only for the very first version, add `--first`. Not with `npm run`.
+2. Update this folder to `main`, and run `node scripts/android/release.ts <folder with the keys>`. Only for the very first version, add `--first`. Not through `npm run`: a package could put its own `docker` or `git` in front of the real one, next to your keys.
 3. It builds, signs, checks and rehearses. That takes a while. Nothing is online yet.
 4. Read what it is going to do, and type the version. Anything else stops it.
 5. It uploads, compares, and lets an old app find the new version at the real address.
@@ -69,8 +91,9 @@ The values that everyone may know are in `android/gradle.properties`: the id, th
 | Before you typed the version | Nothing changed | Repair it and run it again |
 | At "Upload the files" | Files that nothing names yet | Run it again. It replaces them |
 | At "Upload the list" | The old or the new version, never half of it | `--check` says which. If it is the old one: this number is used up, so raise `version` once more |
-| After that | The new version | Phones on which it does not start go back by themselves. Repair it with the next number. Never put the old list back |
+| After that | The new version | Run `--check`. Phones on which it does not start go back by themselves. Repair it with the next number. Never put the old list back |
 | "The statistics changed" or "The game changed", and it was meant so | Nothing changed | Look at both texts. If a page only shows other numbers now, teach `scripts/android/rehearse.ts` that in a pull request |
+| "This did not come", after a button or a page got another name | Nothing changed | The rehearsal finds its way by the words on the screen. Put the new word in `scripts/android/rehearse.ts`, **next to the old one:** an older APK that it also plays still has that |
 
 ### When something is lost or stolen
 
@@ -81,5 +104,5 @@ The values that everyone may know are in `android/gradle.properties`: the id, th
 | The update key is stolen | First delete the Cloudflare key, so nobody can send anything. Then open an issue for a release with `reset=yes`, which the command cannot make yet. It needs a new update key in `android/gradle.properties` and a higher Android side. **Two rules:** its version is the number right after our last real one, and from then on every list is signed with the app key. See [0015](decisions/0015-android-updates.md) |
 | The app key is lost | Use your copy. Without one, web files can still be updated, but the Android side never again |
 | The app key is stolen | Delete the Cloudflare key first. Android has no way to take a key back. Open an issue before the next release |
-| The address for updates is lost | Put the new one in `android/gradle.properties` and make a version. Everyone has to put that APK on top by hand, from `/get`. Their games stay |
+| The address for updates is lost | Make a new place and its key, as in steps 2 and 3 of "Once, before the first release". In one pull request put the address in `android/gradle.properties`, run `node scripts/android/side.ts` and raise `version` by one step. Release it with `--first`, because nothing is online there. Then `npm run publish:web`, or `/get` keeps the old link. Everyone has to put that APK on top by hand, from `/get`. Their games stay |
 | The address of the web app is lost | Change `homepage`. The Android app does not notice. Games in the browser belong to the old address |

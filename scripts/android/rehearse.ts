@@ -16,9 +16,11 @@ const step = (text: string) => console.log(`  ${text}`);
 
 /** Starts a phone of its own. `clean` has the files of the commit. */
 export async function openPhone(clean: string) {
-  const name = 'yahtzee-release-phone';
+  // Each process has its own. Or a practice would throw away the phone of a release that is going on.
+  const name = `yahtzee-release-phone-${process.pid}`;
   process.env.ANDROID_PHONE = name;
-  process.env.ANDROID_PORT = '5480';
+  // Docker picks a free one.
+  process.env.ANDROID_PORT = '0';
   // Not with `phone.sh stop`: by then its folder is gone.
   process.on('exit', () => spawnSync('docker', ['rm', '--force', name]));
   execFileSync(join(clean, 'scripts/android/phone.sh'), { stdio: 'inherit' });

@@ -7,8 +7,8 @@ const all: Record<keyof typeof jobs, Job> = {
   buildPage: jobs.buildPage(images, '/t/build'),
   buildApk: jobs.buildApk(images, '/t/build', '/t/store'),
   signApk: jobs.signApk(images, '/keys', '/keys/password.txt', '/t/work'),
-  takeWeb: jobs.takeWeb(images, '/t/work'),
-  signList: jobs.signList(images, '/t/clean', '/keys', '/t/work'),
+  takeWeb: jobs.takeWeb(images, '/t/work/signed.apk', '/t/web'),
+  signList: jobs.signList(images, '/t/clean', '/keys', '/t/list'),
   upload: jobs.upload(images, '/t/tools', '/keys', '/t/site'),
   tryUpload: jobs.tryUpload(images, '/t/tools', '/t/site'),
 };
@@ -57,6 +57,16 @@ test('what builds writes only in its own copy, and nothing else ever sees that o
   }
   expect(mountsOf(all.signList)).toContain(
     'type=bind,src=/t/clean/scripts/android/sign.sh,dst=/sign.sh,readonly',
+  );
+});
+
+test('after the app is signed and checked, nothing can change it any more', () => {
+  for (const name of ['takeWeb', 'signList', 'upload', 'tryUpload'] as const) {
+    const writing = mountsOf(all[name]).filter((mount) => !mount.endsWith(',readonly'));
+    expect(writing.join()).not.toContain('/t/work');
+  }
+  expect(mountsOf(all.takeWeb)).toContain(
+    'type=bind,src=/t/work/signed.apk,dst=/signed.apk,readonly',
   );
 });
 

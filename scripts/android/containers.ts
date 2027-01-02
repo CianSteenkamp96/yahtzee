@@ -68,15 +68,16 @@ export const jobs = {
       ...['--v4-signing-enabled', 'false', '--out', 'signed.apk', 'unsigned.apk'],
     ],
   }),
-  /** The files of the page, out of the APK. So phones get the same with both. */
-  takeWeb: ({ build }: Images, folder: string): Job => ({
+  /** The files of the page, out of the APK. So phones get the same with both. It cannot change the APK that we just checked. */
+  takeWeb: ({ build }: Images, apk: string, folder: string): Job => ({
     image: build,
-    writes: { [folder]: '/work' },
+    reads: { [apk]: '/signed.apk' },
+    writes: { [folder]: '/web' },
     folder: '/tmp',
     words: [
       'sh',
       '-ec',
-      'jar -x -f /work/signed.apk assets/public; jar -c -M -f /work/web.zip -C assets/public .; unzip -Zt /work/web.zip',
+      'jar -x -f /signed.apk assets/public; jar -c -M -f /web/web.zip -C assets/public .; unzip -Zt /web/web.zip',
     ],
   }),
   signList: ({ build }: Images, clean: string, keys: string, folder: string): Job => ({
