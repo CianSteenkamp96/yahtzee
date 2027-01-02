@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { Hit } from '../dice/throw.ts';
+import { type Hit, putDown } from '../dice/throw.ts';
 import { KNOCK_MS, KNOCKS, RATE } from './sets.ts';
 import { type Device, speakerOn } from './speaker.ts';
 
@@ -142,7 +142,8 @@ describe('sound', () => {
   });
 
   describe('with less motion, when the first tap rolls and the browser needs time to start', () => {
-    const PUT_DOWN = [0, 20, 40, 60, 96].map((at) => ({ at, force: 0.5 }));
+    /** As late as they can come. */
+    const LAST = putDown(() => 1 - Number.EPSILON, 5);
     /** Rolls with the first tap. Sound starts `ms` later. */
     async function firstRoll(hits: readonly Hit[], ms: number) {
       speaker.choose('wood');
@@ -165,12 +166,14 @@ describe('sound', () => {
     }
 
     test('all dice that are put down are heard, up to 0.3 seconds later', async () => {
-      await firstRoll(PUT_DOWN, 300);
-      expect(times()).toEqual([10, 10.02, 10.04, 10.06, 10.096]);
+      await firstRoll(LAST, 300);
+      expect(times()).toHaveLength(5);
+      expect(times()[0]).toBeCloseTo(10.016);
+      expect(times()[4]).toBeCloseTo(10.096);
     });
 
     test('later than that it stays silent', async () => {
-      await firstRoll(PUT_DOWN, 301);
+      await firstRoll(LAST, 301);
       expect(times()).toEqual([]);
     });
 

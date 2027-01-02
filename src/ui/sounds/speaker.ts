@@ -1,4 +1,4 @@
-import type { Hit } from '../dice/throw.ts';
+import { type Hit, PUT_DOWN_MS } from '../dice/throw.ts';
 import { planKnocks } from './plan.ts';
 import { KNOCK_MS, RATE, type Sound, type SoundSet } from './sets.ts';
 
@@ -31,9 +31,10 @@ export type Speaker = {
 const FADE = 0.01;
 /** So much later nobody notices that a knock is late. */
 const LATE = 0.03;
-/** Dice that are put down, for less motion, are all there within this time. Dice that roll take longer. */
-const PUT_DOWN_MS = 100;
-/** On the screen those do not move, so their sound may wait this long for a browser that has to start it. */
+/**
+ * Dice that are put down, for less motion, do not move on the screen. So their sound may wait this long for a
+ * browser that has to start it.
+ */
 const WAITS = 0.3;
 
 /** Plays throws. Nothing that goes wrong here may hold up the game, so then it is silent. */
@@ -111,6 +112,7 @@ export function speakerOn(device: Device): Speaker {
     try {
       const [samples] = await Promise.all([load(sound), resume()]);
       const passed = (device.now() - called) / 1000;
+      // Dice that roll take longer to land.
       const isPutDown = hits.every(({ at }) => at < PUT_DOWN_MS);
       const late = waits || (isPutDown && passed <= WAITS) ? 0 : passed;
       if (mine === turn) schedule(hits, sound, samples, late);

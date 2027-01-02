@@ -118,10 +118,12 @@ const landings = (ms: number, poses: readonly Pose[]): Hit[] =>
     return height === 0 && from > 0 ? [{ at: at * ms, force: Math.sqrt(from / HIGHEST) }] : [];
   });
 
+/** All dice that are put down lie there within this time. */
+export const PUT_DOWN_MS = 100;
 /** For someone who asks for less motion: dice that are put down, one just after the other. */
 export const putDown = (random: () => number, dice: number): Hit[] =>
   Array.from({ length: dice }, (_, die) => ({
-    at: 20 * (die + random() * 0.8),
+    at: (PUT_DOWN_MS / 5) * (die + random() * 0.8),
     force: 0.4 + 0.15 * random(),
   }));
 

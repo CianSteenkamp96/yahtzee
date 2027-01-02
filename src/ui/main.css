@@ -47,8 +47,11 @@ body {
 .app h1:focus {
   outline: none;
 }
-/* Nobody wants to copy from a game, and quick or long taps would select. */
-:is(.studio, .lounge, .dialog) {
+/*
+ * Nobody wants to copy from a game, and quick or long taps would select. Also not from the page after it, where a
+ * tap to hurry the last bot can still land.
+ */
+:is(.studio, .lounge, .dialog, .page:has(.cards)) {
   -webkit-user-select: none;
   user-select: none;
 }

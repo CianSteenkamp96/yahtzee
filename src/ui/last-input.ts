@@ -6,11 +6,17 @@ const root = () => document.documentElement;
 export function watchLastInput(): () => void {
   const tap = () => root().setAttribute(TAPPED, '');
   const key = () => root().removeAttribute(TAPPED);
+  /** A screen reader, or a switch for someone who cannot tap, presses a button without a tap or a key. */
+  const click = ({ detail, target }: MouseEvent) => {
+    if (detail === 0 && (target as Element).closest('button')) key();
+  };
   addEventListener('pointerdown', tap, true);
   addEventListener('keydown', key, true);
+  addEventListener('click', click, true);
   return () => {
     removeEventListener('pointerdown', tap, true);
     removeEventListener('keydown', key, true);
+    removeEventListener('click', click, true);
   };
 }
 

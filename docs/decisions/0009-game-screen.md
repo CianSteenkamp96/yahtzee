@@ -43,9 +43,9 @@ misses a roll who scrolled down to a row. Not for a bot: who reads their card wh
 - **Nothing that has only a `min-height` is centred with `align-content`.** WebKit then works as if it had no height, and the dice lay on the big button.
 - **In Firefox an `em` grows with larger text,** in other browsers it does not. So `large-text.ts` measures that too, as `--em-scale`. Divide by it where an `em` is a size on
   the screen, as for the dice. It is 1 everywhere else.
-- **After a tap a button shows no ring, after a key it does.** WebKit shows one on what gets the focus by itself, as in a dialog. So `last-input.ts` remembers which of the two came last.
+- **After a tap a button shows no ring, after a key it does.** WebKit shows one on what gets the focus by itself, as in a dialog. So `last-input.ts` remembers which of the two came last. A screen reader that presses a button counts as a key.
 - **With the keyboard a page scrolls what has the focus clear of "Start" itself,** because Firefox leaves what is partly in view where it is.
-- **No text of a game can be selected, and two quick taps never zoom,** because people tap the table to hurry a bot. Two fingers still zoom. Other pages let you copy.
+- **No text of a game, or of the page after it, can be selected, and two quick taps never zoom,** because people tap the table to hurry a bot. Two fingers still zoom. Other pages let you copy.
 
 ## Where dice lie in Lounge
 
