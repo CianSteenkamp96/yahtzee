@@ -2,7 +2,7 @@
 
 ## The web app
 
-The first time needs the owner's yes: see the issue "Put the web app online for the first time".
+The owner said yes to the first time on 2027-01-02. Later versions of the web app go online without asking again, when all checks pass: see the issue "Put the web app online for the first time". The exception is step 8 of "Once, before the first release" below: after the Android values are filled in, do not publish it until the first Android version is online. Every release of the Android app still needs the owner's yes.
 
 **Before the key goes in,** set this up on GitHub. No file here can do it, and nothing warns when it is missing:
 

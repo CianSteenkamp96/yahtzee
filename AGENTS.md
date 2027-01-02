@@ -80,7 +80,7 @@ node scripts/android/release.ts --practice  # makes releases with throwaway keys
 node scripts/android/release.ts --check     # looks if the Android version that is online is right. Changes nothing
 ```
 
-**Never publish the web app from a computer.** Only the workflow does, after the checks, and its key for Cloudflare is only on GitHub. The first time online needs the owner's yes.
+**Never publish the web app from a computer.** Only the workflow does, after the checks, and its key for Cloudflare is only on GitHub. The owner said yes to the first time, and later versions of the web app need no new yes when all checks pass. Only between filling in the Android values and the first Android version it has to wait: step 8 in [releasing](docs/releasing.md).
 
 **Only the owner puts the Android app online,** from their computer, with `node scripts/android/release.ts`: its keys may never be on GitHub. An agent runs that only with `--practice` or `--check`, and never opens the folder with the keys. See
 [releasing](docs/releasing.md).
