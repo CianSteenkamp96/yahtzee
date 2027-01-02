@@ -24,11 +24,11 @@
 /* What gets the focus stays clear of the part that stays in view at the bottom. */
 @media (min-height: 500px) and (not ((min-width: 800px) and (orientation: landscape))) {
   :root:has(.app.large-text .studio) {
-    scroll-padding-bottom: 260px;
+    scroll-padding-bottom: calc(260px + env(safe-area-inset-bottom));
   }
 }
 :root:has(.app.large-text .lounge) {
-  scroll-padding-bottom: 130px;
+  scroll-padding-bottom: calc(130px + env(safe-area-inset-bottom));
 }
 
 .app.larger-text {
@@ -342,6 +342,16 @@
     white-space: normal;
   }
 
+  /* What scrolls never shows between the time and the battery of the phone. */
+  :is(.studio, .lounge)::before {
+    position: fixed;
+    z-index: 3;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background: var(--paper);
+    content: "";
+  }
+
   /* The game in Studio: one column of rows, and below it the dice and the button, always in view. */
   .studio {
     height: auto;
@@ -495,7 +505,7 @@
     isolation: isolate;
     position: sticky;
     z-index: 3;
-    bottom: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
     height: auto;
     min-height: 54px;
     line-height: 1.1;
@@ -505,7 +515,7 @@
   .lounge-button::before {
     position: absolute;
     z-index: -1;
-    inset: calc(-1 * var(--gap)) -12px -12px;
+    inset: calc(-1 * var(--gap)) -12px calc(-12px - env(safe-area-inset-bottom));
     background: linear-gradient(transparent, var(--ground-dark) var(--gap));
     content: "";
   }

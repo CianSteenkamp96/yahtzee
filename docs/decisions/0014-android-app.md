@@ -1,6 +1,6 @@
 # 0014: The Android app
 
-The same web files in [Capacitor](https://capacitorjs.com) 9, with two small Java files of our own. It needs no connection and asks only to vibrate.
+The same web files in [Capacitor](https://capacitorjs.com) 9, with a little Java of our own. It needs no connection to play. It may use one only to look for a new version of itself, see [0015](0015-android-updates.md).
 
 ## Can hardly change later
 
@@ -17,18 +17,20 @@ The same web files in [Capacitor](https://capacitorjs.com) 9, with two small Jav
 - **A page that crashes comes back,** and the game with it, because every action is saved first. A second crash within 30 seconds closes the app, or it would go round for ever.
 - **The page is behind Android's bars,** and `env(safe-area-inset-*)` keeps text and buttons out of them. The icons in the bars are as dark or light as the text of the theme. A WebView before 140 cannot do that,
   so there the bars get the colour of the floor.
+- **Android 8.1 is the oldest,** because that is the oldest one on which we tried to install an update. GitHub only runs Android 17. After a change in how we update, also run `scripts/android/phone.sh 27` with `tests/android/older.spec.ts`, and
+  `phone.sh 34` with the other tests.
 - **A WebView before 111 shows a page that says what to do,** because Vite builds for that version. It is in `android/app/src/main/assets/`. Capacitor shows the same page if ours cannot be read, so it fits both.
-- **Text grows with the letters of Android, for now up to 130 %.** In a browser the layout can do 200 %: see [0009](0009-game-screen.md#large-text). `LARGEST_TEXT` in `MainActivity` follows once that is tried on Android.
+- **Text grows with the letters of Android,** up to the 200 % that it has. See [0009](0009-game-screen.md#large-text). `LARGEST_TEXT` in `MainActivity` is the most that we tried.
 - **Always upright.** On its side, a phone has too little height for the game.
-- **The page may load only what is in the app.** On the web the server says so in a header. Here Gradle puts the same rule in the page, from `public/_headers`. That file and `sw.js` stay out of the app. Capacitor's own ways to fetch something do not obey that rule, so they are off.
-- **`navigator.onLine` is always true in the app,** because it may not look at the network. Online games must not ask it.
+- **The page may load only what is in the app.** On the web the server says so in a header. Here `scripts/android/web.ts` puts the same rule in the page, from `public/_headers`. That file and `sw.js` stay out of the app. Capacitor's own ways to fetch something do not obey that rule, so they are off.
+- **`navigator.onLine` is always true in the app,** because Capacitor does not ask to look at the network. Online games must not ask it.
 
 ## How it is built
 
-- **No `@capacitor/cli`.** It only copies files and writes Gradle files. `android/app/build.gradle` copies `dist/` itself, so nothing that is made lands between our own files.
+- **No `@capacitor/cli`.** It only copies files and writes Gradle files. `scripts/android/web.ts` and `android/app/build.gradle` copy `dist/` themselves, so nothing that is made lands between our own files.
 - **Everything to build it is in a container,** `scripts/android/Dockerfile`, pinned by version and hash. Gradle checks each download with `android/gradle/verification-metadata.xml`. What ends up in the app is in
   `android/app/gradle.lockfile`, and a test compares that with `CREDITS.md`.
-- **Two kinds.** `release` is not signed here. `trial` is the same app with a key made on the spot, and a test can look inside. Its id ends in `.trial`, so it can never sit where the real app belongs.
+- **Two kinds.** `release` is not signed here. `trial` is the same app with keys made on the spot by `scripts/android/trials.ts`, a site on the computer that runs the tests, and a page that a test can look into. Its id ends in `.trial`, so it can never sit where the real app belongs.
 - **The tests in an emulator are only for what a browser cannot show.** They use the real sensor, motor, back button and restart. A screen without a window draws slowly, so they say nothing about speed.
 - **What the hashes do not prove.** Gradle's are those of our first download: a later change is noticed, a library that was already wrong is not. `unzip` and the libraries for the emulator come from Ubuntu in the version
   of that day, checked by its signature. `npm` runs outside the container, with the hashes in `package-lock.json`. Dependabot looks at none of it but npm, so a new Gradle or Android tool is ours to notice.

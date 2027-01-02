@@ -42,8 +42,11 @@ const good: Apk = {
   id: ID,
   name: 'Dice',
   versionCode: 2001003,
+  signers: [],
   manifest: readManifest(
     [
+      permission('android.permission.INTERNET'),
+      permission('android.permission.REQUEST_INSTALL_PACKAGES'),
       permission('android.permission.VIBRATE'),
       permission(`${ID}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`),
       element('application', { allowBackup: 'false', usesCleartextTraffic: 'false' }),
@@ -69,7 +72,7 @@ const good: Apk = {
   page: `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'" />`,
   files: ['assets/public/index.html', 'assets/public/old-webview.html'],
 };
-const wanted = { id: ID, name: 'Dice', version: '2.1.3' };
+const wanted = { id: ID, name: 'Dice', version: '2.1.3', signer: null };
 
 /** The same app with another setting. */
 const withSetting = (part: 'server' | 'android' | 'plugins', changed: object): Apk => ({
@@ -130,6 +133,16 @@ test.each<[string, Apk]>([
   ['look inside', withSetting('android', { webContentsDebuggingEnabled: true })],
 ])('it says what is wrong: %s', (word, apk) => {
   expect(problemsOf(apk, wanted).join('\n')).toContain(word);
+});
+
+test('it is signed by us and by nobody else, or not yet', () => {
+  const by = (signer: string | null, ...signers: string[]) =>
+    problemsOf({ ...good, signers }, { ...wanted, signer });
+  expect(by('abc', 'abc')).toEqual([]);
+  expect(by('abc', 'def')).toEqual(['It is signed by def']);
+  expect(by('abc', 'abc', 'def')).toEqual(['It is signed by abc and def']);
+  expect(by('abc')).toEqual(['It is signed by nobody']);
+  expect(by(null, 'def')).toEqual(['It is signed by def']);
 });
 
 test('a permission that the app needs and does not ask is a problem too', () => {

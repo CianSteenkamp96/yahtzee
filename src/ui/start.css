@@ -7,6 +7,10 @@
   gap: 26px;
   min-height: 230px;
 }
+/* So that on a small phone the buttons at the bottom stay in view. */
+.start:has(.new-version) .menu-head {
+  min-height: 190px;
+}
 .start .page-title {
   font-size: clamp(56px, min(14vh, 21vw), 104px);
   letter-spacing: -0.06em;
@@ -70,6 +74,30 @@
   font-size: 17px;
   font-weight: 500;
   text-align: center;
+}
+/* Also in About, and when nothing can be saved. */
+:is(.menu-body, .page-body) .new-version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--soft-ink);
+  font-size: 15px;
+}
+.page-body .new-version {
+  padding-top: 14px;
+}
+.new-version p {
+  margin: 0;
+}
+.menu-body .new-version + p {
+  margin-top: 12px;
+}
+.new-version .button {
+  flex: none;
+  align-self: start;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 17px;
 }
 .menu-body .start-note {
   margin: 0;

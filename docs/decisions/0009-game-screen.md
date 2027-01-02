@@ -32,6 +32,7 @@ game. Without the classes none of them counts, so the normal layout cannot chang
   above its points, and the names of the players stay in view.
 - **Two or three names are in full.** With more players the others get their short names, as at the normal size. The title is the name of who plays, and breaks into lines.
 - **Big titles and totals stay as large as they were.** They are larger than most text at 200 % already, and would not fit.
+- **The bars of a phone never lie over the big button,** and what scrolls stops below the clock.
 
 Where the page scrolls, also at the normal size, **it moves back to the dice** when a person rolls, and to the name and the dice when the turn of a person begins. So nobody
 misses a roll who scrolled down to a row. Not for a bot: who reads their card while bots play goes on reading. And never so far that the big button someone just used leaves the screen. `src/ui/game/use-dice-in-view.ts` does that. With less motion it jumps.

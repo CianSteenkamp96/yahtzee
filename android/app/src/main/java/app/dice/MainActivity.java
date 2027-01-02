@@ -7,6 +7,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import app.dice.updates.Updates;
+import app.dice.updates.UpdatesPlugin;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -15,13 +17,18 @@ public class MainActivity extends BridgeActivity {
 
     /** A page that crashes again this soon would do so for ever. */
     private static final long SOON_MS = 30_000;
-    /** In percent. With larger text the card loses its points on a narrow phone, so for now we stop there. */
-    private static final int LARGEST_TEXT = 130;
+    /** In percent, and as much as Android itself can ask. The page is tested up to here. */
+    private static final int LARGEST_TEXT = 200;
     private static long lastCrash = -SOON_MS;
+
+    private Updates updates;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenPlugin.class);
+        registerPlugin(UpdatesPlugin.class);
+        updates = Updates.of(this);
+        bridgeBuilder.setServerPath(updates.start(this, savedInstanceState == null));
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -37,9 +44,21 @@ public class MainActivity extends BridgeActivity {
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                return startAgain();
+                return updates.crashed() || startAgain();
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updates.resumed(bridge != null && bridge.isMinimumWebViewInstalled());
+    }
+
+    @Override
+    public void onPause() {
+        updates.paused();
+        super.onPause();
     }
 
     /** The page keeps its own history, see decision 0010. On the start the app goes to the background. */

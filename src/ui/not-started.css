@@ -14,6 +14,10 @@
   /* Starting takes a moment. This is no motion: it shows all at once. */
   animation: wait 5s step-end;
 }
+/* In the Android app an older version comes back within 30 seconds, see decision 0015. That is better than this text. */
+.android #not-started {
+  animation-duration: 35s;
+}
 #app:not(:empty) + #not-started {
   display: none;
 }

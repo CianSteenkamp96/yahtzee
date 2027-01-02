@@ -1,6 +1,7 @@
 /**
  * Looks at a finished APK: is it our app, and can it do no more than it should?
  *   node scripts/android/apk.ts android/app/build/outputs/apk/release/app-release-unsigned.apk
+ * After signing, give the SHA-256 of our certificate as well.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,8 @@ import { APP_NAME } from '../../src/ui/app-name.ts';
 
 /** All it may ask. The last one is for messages inside the app, and only the app itself can have it. */
 const PERMISSIONS = (id: string) => [
+  'android.permission.INTERNET',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
   'android.permission.VIBRATE',
   `${id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
 ];
@@ -31,6 +34,8 @@ export type Apk = {
   readonly id: string;
   readonly name: string;
   readonly versionCode: number;
+  /** The SHA-256 of each certificate that signed it. None before signing. */
+  readonly signers: readonly string[];
   readonly manifest: readonly Part[];
   /** What Android may copy, from `dataExtractionRules`. */
   readonly copies: readonly Part[];
@@ -54,7 +59,13 @@ export type Apk = {
   readonly page: string;
   readonly files: readonly string[];
 };
-export type Wanted = { readonly id: string; readonly name: string; readonly version: string };
+export type Wanted = {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  /** The SHA-256 of our certificate, or `null` for an app that still has to be signed. */
+  readonly signer: string | null;
+};
 
 /** Every part of a manifest with what it says, from `aapt2 dump xmltree`. */
 export function readManifest(tree: string): Part[] {
@@ -88,6 +99,9 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   check(apk.name === wanted.name, `The name is ${apk.name}, not ${wanted.name}`);
   const code = codeOf(wanted.version);
   check(apk.versionCode === code, `The version code is ${apk.versionCode}, not ${code}`);
+
+  const signers = apk.signers.join(' and ') || 'nobody';
+  check(signers === (wanted.signer ?? 'nobody'), `It is signed by ${signers}`);
 
   const asked = manifest.filter(({ kind }) => kind.startsWith('uses-permission'));
   same(
@@ -147,7 +161,7 @@ export function problemsOf(apk: Apk, wanted: Wanted): string[] {
   return problems;
 }
 
-function readApk(path: string): Apk {
+export function readApk(path: string): Apk {
   const tool = (...words: string[]) =>
     execFileSync(
       'docker',
@@ -175,6 +189,7 @@ function readApk(path: string): Apk {
   const [, id = '', code] = badging.match(/^package: name='([^']*)' versionCode='(\d+)'/) ?? [];
   return {
     id,
+    signers: signersIn(tool, file),
     name: badging.match(/^application-label:'(.*)'$/m)?.[1] ?? '',
     versionCode: Number(code),
     manifest,
@@ -187,6 +202,18 @@ function readApk(path: string): Apk {
   };
 }
 
+/** An APK without a good signature has no signers. */
+function signersIn(tool: (...words: string[]) => string, file: string): string[] {
+  try {
+    const certificates = tool('apksigner', 'verify', '--print-certs', file);
+    return [...certificates.matchAll(/certificate SHA-256 digest: (\w+)/g)].map(
+      ([, hash]) => `${hash}`,
+    );
+  } catch {
+    return [];
+  }
+}
+
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 if (import.meta.main) {
@@ -194,6 +221,7 @@ if (import.meta.main) {
     id: read('android/gradle.properties').match(/^appId=(.*)$/m)?.[1] ?? '',
     name: APP_NAME,
     version: JSON.parse(read('package.json')).version,
+    signer: process.argv[3] ?? null,
   });
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

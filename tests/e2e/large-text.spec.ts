@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { button, chooseTheme, DEV, knownDice, startWith } from './known-dice.ts';
+import { outOfView, setText, unreadable } from './large-text.ts';
 
 // A phone or a browser can make text larger, and only text. Nothing may be cut off then.
 // Only the browser of a phone does what `text-size-adjust` says. Every test sets its own size.
@@ -14,84 +15,6 @@ async function show(page: Page, query: string, percent: number) {
   await setText(page, percent);
   await page.evaluate(() => document.fonts.ready);
 }
-
-async function setText(page: Page, percent: number) {
-  // Not in a style element, because the built app refuses one.
-  await page.evaluate((percent) => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`* { -webkit-text-size-adjust: ${percent}% !important; }`);
-    document.adoptedStyleSheets = [sheet];
-  }, percent);
-  await expect(page.locator('.larger-text')).toHaveCount(percent > 100 ? 1 : 0);
-  await expect(page.locator('.large-text')).toHaveCount(percent > 130 ? 1 : 0);
-}
-
-/**
- * Every text that nobody can read in full, also not by scrolling: next to the screen, under something
- * else, cut, or over the edge of what it stands on. And points that are broken into lines.
- */
-const unreadable = (page: Page) =>
-  page.evaluate((width) => {
-    const wrong = new Set<string>();
-    // A phone zooms out when the page is too wide, and then `innerWidth` grows with it.
-    const widest = Math.max(innerWidth, document.documentElement.scrollWidth);
-    if (widest > width) wrong.add(`the page is ${widest} wide`);
-    // So that the browser also finds a text that lets taps through.
-    const style = document.createElement('style');
-    style.textContent =
-      '.app :not(.celebration, .celebration *, .die *) { pointer-events: auto !important }';
-    document.head.append(style);
-    const shown = document.querySelector('dialog[open]') ?? document.querySelector('.app');
-    if (!shown) return ['nothing'];
-    for (const part of document.querySelectorAll('.menu-page')) {
-      if (part.scrollWidth > part.clientWidth) wrong.add(`${part.className} scrolls sideways`);
-    }
-    const walk = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
-    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-      const element = node.parentElement as HTMLElement;
-      if (!node.textContent?.trim() || element.closest('.unseen, option, svg')) continue;
-      if (!element.checkVisibility({ visibilityProperty: true })) continue;
-      const named = `${element.className || element.tagName} "${node.textContent.trim()}"`;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const unseen = new Set([...range.getClientRects()].keys());
-      if (/^[\d+][\d+/\s]*$/.test(node.textContent.trim()) && unseen.size > 1) {
-        wrong.add(`broken into lines: ${named}`);
-      }
-      for (const block of ['center', 'start', 'end'] as const) {
-        if (unseen.size === 0) break;
-        element.scrollIntoView({ block });
-        for (const [index, line] of [...range.getClientRects()].entries()) {
-          const [middle, end] = [line.left + line.width / 2, line.right - 2];
-          const sees = [line.left + 2, middle, end].every((x) => {
-            if (x < 0 || x > width) return false;
-            const hit = document.elementFromPoint(x, line.top + line.height / 2);
-            return hit && (element.contains(hit) || hit.closest('label')?.contains(element));
-          });
-          if (sees) unseen.delete(index);
-        }
-      }
-      if (unseen.size > 0) wrong.add(`cannot be read: ${named}`);
-      if (element.scrollWidth > element.clientWidth + 1 && element.matches('.player-name')) {
-        wrong.add(`cut: ${named}`);
-      }
-      const text = range.getBoundingClientRect();
-      const holder = element.closest('button, .points-worth, .lounge-line, .stats-filter span');
-      const box = holder?.getBoundingClientRect() ?? text;
-      // A line of text has some room above and below its letters.
-      const spare = 0.15 * Number.parseFloat(getComputedStyle(element).fontSize);
-      if (
-        text.left < box.left ||
-        text.right > box.right ||
-        text.top < box.top - spare ||
-        text.bottom > box.bottom + spare
-      ) {
-        wrong.add(`over the edge: ${named}`);
-      }
-    }
-    style.remove();
-    return [...wrong];
-  }, page.viewportSize()?.width ?? 0);
 
 /** Like `unreadable`. Up to 130 % six names stand side by side as always: what ends in dots then, may. */
 async function wrongAt(page: Page, percent: number) {
@@ -286,19 +209,45 @@ for (const theme of ['ember', 'wine']) {
   });
 }
 
+for (const theme of ['ember', 'wine']) {
+  for (const percent of [100, 200]) {
+    test(`the bars of a phone hide no button in ${theme} with text at ${percent} %`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      const phone = await page.context().newCDPSession(page);
+      const [top, bottom] = [24, 48];
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+      await show(page, `case=bot&theme=${theme}`, percent);
+      const boxOf = (part: Locator) =>
+        part.evaluate((part) => part.getBoundingClientRect().toJSON() as DOMRect);
+      // Without large text the big button can be below the screen. At the end it is there.
+      for (const at of percent > 130 ? [0, 200, 300, 9999] : [9999]) {
+        await page.evaluate((at) => scrollTo(0, at), at);
+        const big = await boxOf(page.locator('.studio-button, .lounge-button'));
+        expect(big.bottom, `scrolled ${at}`).toBeLessThanOrEqual(640 - bottom);
+        // What scrolls does not run through the clock.
+        const isFree = await page.evaluate(() =>
+          document.elementFromPoint(60, 12)?.matches('.studio, .lounge, .studio-paper'),
+        );
+        if (percent > 130) expect(isFree, `scrolled ${at}`).toBe(true);
+      }
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'All scorecards' }).click();
+      const dialog = page.getByRole('dialog', { name: 'All scorecards' });
+      await expect(dialog).toBeVisible();
+      const box = await boxOf(dialog);
+      expect(box.top).toBeGreaterThanOrEqual(top);
+      expect(box.bottom).toBeLessThanOrEqual(640 - bottom);
+    });
+  }
+}
+
 /** Touches the middle of it, as a finger does. Playwright itself would scroll it into view first. */
 async function touch(page: Page, place: Locator) {
   const { x, y, width, height } = (await place.boundingBox()) as DOMRect;
   await page.touchscreen.tap(x + width / 2, y + height / 2);
 }
-/** What a part of the screen hides above its top or under the big button, in px. */
-const hidden = (page: Page, part: string) =>
-  page.evaluate((part) => {
-    const { top, bottom } = (document.querySelector(part) as Element).getBoundingClientRect();
-    const button = document.querySelector('.studio-button, .lounge-button') as Element;
-    const end = Math.min(innerHeight, button.getBoundingClientRect().top);
-    return Math.round(Math.max(0, -top, bottom - end));
-  }, part);
 const shakeIt = (page: Page) =>
   page.evaluate(async () => {
     for (let index = 0; index < 8; index++) {
@@ -340,8 +289,8 @@ for (const [theme, width, height, percent] of [
     await touch(page, row);
     await touch(page, bigButton);
     await expect(page.locator('main')).toContainText('Pass the phone to');
-    await expect.poll(() => hidden(page, 'main h1')).toBe(0);
-    await expect.poll(() => hidden(page, dice)).toBe(0);
+    await expect.poll(() => outOfView(page, 'main h1')).toBe(0);
+    await expect.poll(() => outOfView(page, dice)).toBe(0);
 
     for (const [name, shakes] of [
       ['two-alike', false],
@@ -350,10 +299,10 @@ for (const [theme, width, height, percent] of [
     ] as const) {
       await show(page, `case=${name}&theme=${theme}`, percent);
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      if (theme === 'wine') expect(await hidden(page, dice), name).toBeGreaterThan(50);
+      if (theme === 'wine') expect(await outOfView(page, dice), name).toBeGreaterThan(50);
       if (shakes) await shakeIt(page);
       else await touch(page, bigButton);
-      await expect.poll(() => hidden(page, dice), name).toBe(0);
+      await expect.poll(() => outOfView(page, dice), name).toBe(0);
     }
   });
 }
@@ -364,9 +313,9 @@ for (const percent of [150, 200]) {
   }) => {
     await page.setViewportSize({ width: 360, height: 560 });
     await show(page, 'case=two-alike&theme=wine', percent);
-    expect(await hidden(page, '.lounge-table')).toBeGreaterThan(10);
+    expect(await outOfView(page, '.lounge-table')).toBeGreaterThan(10);
     await touch(page, page.locator('.lounge-button'));
-    await expect.poll(() => hidden(page, '.lounge-table')).toBe(0);
+    await expect.poll(() => outOfView(page, '.lounge-table')).toBe(0);
   });
 }
 
@@ -410,10 +359,10 @@ test('who scores with one tap sees the next turn on a short screen, if the big b
   await show(page, 'case=two-alike&oneTap&theme=wine', 100);
   await page.evaluate(() => scrollTo(0, 150));
   await expect(page.locator('.lounge-button')).not.toBeInViewport({ ratio: 1 });
-  expect(await hidden(page, '.lounge-table')).toBeGreaterThan(20);
+  expect(await outOfView(page, '.lounge-table')).toBeGreaterThan(20);
   await touch(page, page.getByRole('button', { name: /^Yahtzee, worth/ }));
   await expect(page.locator('.lounge-sign')).toContainText('Pass the phone to');
-  await expect.poll(() => hidden(page, '.lounge-table')).toBe(0);
+  await expect.poll(() => outOfView(page, '.lounge-table')).toBe(0);
 });
 
 for (const theme of ['ember', 'wine']) {
@@ -469,7 +418,7 @@ for (const theme of ['ember', 'wine']) {
     await expect(title).not.toContainText('You');
     await expect(title).toContainText('You', { timeout: 20_000 });
     await expect(button(page, /^Roll/)).toBeVisible();
-    await expect.poll(() => hidden(page, 'main h1')).toBe(0);
+    await expect.poll(() => outOfView(page, 'main h1')).toBe(0);
     const { pulls, turns } = await page.evaluate(() => {
       const { pulls, turns } = window as unknown as { pulls: string[]; turns: Set<string> };
       return { pulls, turns: turns.size };
