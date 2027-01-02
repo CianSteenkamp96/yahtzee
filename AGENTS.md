@@ -66,6 +66,8 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 npm run dev        # the app in a browser
 npm run check      # lint, types, unit tests and build
 npm run test:e2e   # browser tests; run `npm run build` first
+E2E_ENGINES=1 npm run test:e2e  # the same, and a few in Safari's engine and Firefox, as on GitHub. Needs once:
+                                # npx playwright install --with-deps webkit firefox
 npm run format     # fix formatting
 npm run publish:web  # puts `main` online, on GitHub: docs/releasing.md
 

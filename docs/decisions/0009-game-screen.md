@@ -36,6 +36,17 @@ game. Without the classes none of them counts, so the normal layout cannot chang
 Where the page scrolls, also at the normal size, **it moves back to the dice** when a person rolls, and to the name and the dice when the turn of a person begins. So nobody
 misses a roll who scrolled down to a row. Not for a bot: who reads their card while bots play goes on reading. And never so far that the big button someone just used leaves the screen. `src/ui/game/use-dice-in-view.ts` does that. With less motion it jumps.
 
+## Safari's engine and Firefox
+
+`tests/e2e/engines.spec.ts` holds what went wrong there and not in Chrome. GitHub runs it in both for every pull request.
+
+- **Nothing that has only a `min-height` is centred with `align-content`.** WebKit then works as if it had no height, and the dice lay on the big button.
+- **In Firefox an `em` grows with larger text,** in other browsers it does not. So `large-text.ts` measures that too, as `--em-scale`. Divide by it where an `em` is a size on
+  the screen, as for the dice. It is 1 everywhere else.
+- **After a tap a button shows no ring, after a key it does.** WebKit shows one on what gets the focus by itself, as in a dialog. So `last-input.ts` remembers which of the two came last.
+- **With the keyboard a page scrolls what has the focus clear of "Start" itself,** because Firefox leaves what is partly in view where it is.
+- **No text of a game can be selected, and two quick taps never zoom,** because people tap the table to hurry a bot. Two fingers still zoom. Other pages let you copy.
+
 ## Where dice lie in Lounge
 
 - **`lieOf` turns the `roll` of a `Table` into five places.** That text holds the id of the game, how many rows are filled, and the regular and saved rolls that are left. So every roll gives other

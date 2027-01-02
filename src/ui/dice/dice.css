@@ -1,4 +1,7 @@
-/* Sizes are in em: a die is 1em wide. The parent sets --die-size, and the theme the colours. */
+/*
+ * Sizes are in em: a die is 1em wide. The parent sets --die-size, and the theme the colours. Where larger text
+ * also makes an em larger, --em-scale says how much. Without it the dice would grow too.
+ */
 .die {
   position: relative;
   display: inline-grid;
@@ -9,7 +12,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: var(--die-size);
+  font-size: calc(var(--die-size) / var(--em-scale, 1));
   line-height: 0;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
