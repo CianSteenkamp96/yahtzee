@@ -28,8 +28,9 @@ echo "127.0.0.1 $2" >>hosts
 chmod 644 hosts roots/*
 chcon u:object_r:system_file:s0 hosts
 chcon u:object_r:system_security_cacerts_file:s0 roots roots/*
-# For Android itself, for what looks up names, and for what every app comes from.
-for process in 1 $(pidof netd) $(pidof zygote64); do
+# For Android itself, for what looks up names, and for what every app comes from. An app that is just starting has that last name too, and
+# is gone a moment later. Only the real one was started by process 1.
+for process in 1 $(pidof netd) $(pgrep -P 1 -f '^zygote64'); do
   nsenter -t "$process" -m -- mount --bind /data/local/tmp/roots /apex/com.android.conscrypt/cacerts
   nsenter -t "$process" -m -- mount --bind /data/local/tmp/hosts /system/etc/hosts
 done
