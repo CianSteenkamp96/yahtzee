@@ -41,7 +41,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Compare what is online with it
-        run: node scripts/online.ts https://yahtzee.burnpile.workers.dev
+        run: node scripts/online.ts
       - name: Go back to the version before
         if: failure() && steps.deploy.outcome == 'success'
         run: node scripts/publish.ts back

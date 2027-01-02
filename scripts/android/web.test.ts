@@ -26,13 +26,21 @@ test('a page that looks different stops the build', () => {
 test('only what the app uses comes along, and nothing stays from before', () => {
   const [from, to] = [join(place, 'from'), join(place, 'to')];
   for (const folder of [join(from, 'assets'), to]) mkdirSync(folder, { recursive: true });
-  const files = ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon.svg', 'assets/a.js'];
+  const files = [
+    'sw.js',
+    'manifest.webmanifest',
+    'icon-192.png',
+    'icon.svg',
+    'assets/a.js',
+    'get.html',
+    'assets/get-1.js',
+  ];
   for (const file of files) writeFileSync(join(from, file), file);
   writeFileSync(join(from, '_headers'), HEADERS);
   writeFileSync(join(from, 'index.html'), HTML);
   writeFileSync(join(to, 'old.js'), '');
   makeWeb(from, to);
   expect(readdirSync(to).sort()).toEqual(['assets', 'icon.svg', 'index.html']);
-  expect(readFileSync(join(to, 'assets/a.js'), 'utf8')).toBe('assets/a.js');
+  expect(readdirSync(join(to, 'assets'))).toEqual(['a.js']);
   expect(readFileSync(join(to, 'index.html'), 'utf8')).toContain('Content-Security-Policy');
 });

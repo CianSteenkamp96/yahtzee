@@ -1,11 +1,11 @@
 /**
- * Compares what is online with the built app: node scripts/online.ts <address>
+ * Compares what is online with the built app: node scripts/online.ts
  *
  * Every file and every header has to be the same. Only reads, so anybody can run it.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathsIn } from './offline.ts';
+import { pathsIn } from './paths.ts';
 
 /** Cloudflare says that a new version can take some seconds to reach every place. */
 const LIMIT = 2 * 60_000;
@@ -77,8 +77,8 @@ export async function waitFor(
 }
 
 if (import.meta.main) {
-  const [, , address = ''] = process.argv;
-  const found = await waitFor(() => differences('dist', address));
+  const { homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const found = await waitFor(() => differences('dist', homepage));
   console.log(found.length === 0 ? 'Online is exactly what was built.' : found.join('\n'));
   process.exitCode = found.length === 0 ? 0 : 1;
 }

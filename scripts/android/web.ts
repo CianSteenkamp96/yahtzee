@@ -5,8 +5,9 @@
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-/** What only a server or a browser uses. */
-const WEB_ONLY = /^(_headers|sw\.js|manifest\.webmanifest|icon-.*\.png)$/;
+/** What only a server or a browser uses, and the page to get this app. */
+const WEB_ONLY =
+  /^(_headers|sw\.js|manifest\.webmanifest|icon-.*\.png|get\.html|get-.*\.(js|css))$/;
 
 /** The page has no server that sends its rules, so it says them itself. `frame-ancestors` works only in a header. */
 export function pageOf(html: string, headers: string): string {

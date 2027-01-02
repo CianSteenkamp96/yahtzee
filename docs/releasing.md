@@ -18,7 +18,7 @@ The first time needs the owner's yes: see the issue "Put the web app online for 
 
 Everyone gets the new version by itself, at a quiet moment. See [0013](decisions/0013-offline-and-online.md).
 
-**To compare it again yourself:** check out the commit that is online, and run `npm ci`, `npm run build` and `node scripts/online.ts https://yahtzee.burnpile.workers.dev`. This only reads.
+**To compare it again yourself:** check out the commit that is online, and run `npm ci`, `npm run build` and `node scripts/online.ts`. This only reads.
 
 ## When something is wrong
 

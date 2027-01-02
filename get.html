@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f43f18" />
+    <meta name="description" content="Get the dice game on your phone." />
+    <title>Get %NAME%</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/ui/get/get.css" />
+    <script type="module" src="/src/ui/get/get.ts"></script>
+  </head>
+  <body class="app">
+    <header>
+      <h1>%NAME%</h1>
+      <p>The dice game, for you, your friends and bots. It is free and needs no account.</p>
+    </header>
+    <main>
+      <!-- `get.ts` puts the part for this device first. -->
+      <section data-for="android">
+        <h2>Android</h2>
+        <!-- release -->
+        <p>For Android 8.1 or newer. It works without a connection and updates itself.</p>
+        <a class="button" href="%APP%">Get the app</a>
+        <h3>What your phone will ask</h3>
+        <ol>
+          <li>Your browser may warn you about this file, because it is an app. Choose to keep it, and open it.</li>
+          <li>
+            The first time, Android says that your browser may not install apps. Go to the settings that it shows, allow it,
+            and go back.
+          </li>
+          <li>
+            Android may say that it does not know this app, and offer to scan it. That is normal for an app that is not from a
+            store. Let it scan. Then tap Install.
+          </li>
+        </ol>
+        <p>Nothing happens in a chat app? Open this page in Chrome.</p>
+        <p>Games that you played in the browser do not come along. Deleting the app deletes your games.</p>
+        <!-- end -->
+        <!-- no-release -->
+        <p>The Android app is not here yet. Until then you can play in the browser.</p>
+        <a class="button" href="/">Play in the browser</a>
+        <!-- end -->
+      </section>
+      <section data-for="iphone">
+        <h2>iPhone and iPad</h2>
+        <p>Play from your home screen. Then it works without a connection, and your games stay.</p>
+        <ol>
+          <li>In Safari, open the game with the button below.</li>
+          <li>There, tap Share, then Add to Home Screen.</li>
+          <li>Close Safari, and play from the new icon.</li>
+        </ol>
+        <a class="button" href="/">Open the game</a>
+      </section>
+      <section data-for="laptop">
+        <h2>Laptop</h2>
+        <p>Play in the browser. There is nothing to install.</p>
+        <a class="button" href="/">Play on this laptop</a>
+      </section>
+      <section>
+        <h2>Another phone</h2>
+        <p>Point its camera at this code. It opens this page there.</p>
+        %CODE%
+      </section>
+    </main>
+    <footer>
+      Yahtzee is a trademark of Hasbro. This app has nothing to do with Hasbro: they did not make
+      it, pay for it or approve it.
+    </footer>
+  </body>
+</html>
