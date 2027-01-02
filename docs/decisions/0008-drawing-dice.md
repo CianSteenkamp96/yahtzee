@@ -36,7 +36,8 @@ Someone can choose how long the dice roll: short (0.9 seconds), longer (1.6) or 
 
 ## A parent
 
-- It sets `--die-size`, and `--die-shadow` and `--die-mark` from the theme. It gives the angle to `DieView` and never turns a die itself.
+- It sets `--die-size`, and never in `em`. The sizes inside a die are in `em`, and in Firefox an `em` grows with larger text. So `--em-scale` of `.app` takes that out again.
+- It sets `--die-shadow` and `--die-mark` from the theme. It gives the angle to `DieView` and never turns a die itself.
 - All shadows lie below all dice. For that the five dice share one stacking context: `isolation: isolate` on what holds all of them,
   and nothing around a single die that makes its own, such as `transform`, `opacity`, `filter`, `will-change` or a `z-index`.
 - Dice in flight reach outside the place where they lie. `overflow-x: clip` on the area of the dice keeps the page from getting

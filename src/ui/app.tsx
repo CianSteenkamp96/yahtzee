@@ -10,6 +10,7 @@ import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
 import { LargeTextProvider, useTextScale } from './large-text.ts';
+import { watchLastInput } from './last-input.ts';
 import './lounge/menus.css';
 import { NewVersion, SearchVersion } from './new-version.tsx';
 import { Page, PageButtons, PageTitle } from './page.tsx';
@@ -176,6 +177,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   // After drawing it, because a version that cannot show this has to go.
   useEffect(() => void (answer && updates?.report(VERSION, answer.status)), [answer]);
   useEffect(() => updates?.watch(setUpdate), []);
+  useEffect(watchLastInput, []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
   const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
   const colours = coloursOf(settings);
@@ -194,7 +196,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   const news = (
     <NewVersion update={update} onUse={useUpdate} onAllow={() => updates?.askPermission()} />
   );
-  const { ruler, scale, isLarge, classes } = useTextScale();
+  const { ruler, scales, isLarge, classes } = useTextScale();
 
   const isHalted = halt !== null && (halt.at === null || halt.at === place);
   function page() {
@@ -274,7 +276,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   return (
     <div
       class={`app look-${THEMES[settings.theme].look} ${classes}`}
-      style={{ ...colours, '--text-scale': scale }}
+      style={{ ...colours, '--text-scale': scales.text, '--em-scale': scales.em }}
     >
       <i class="text-ruler" ref={ruler} aria-hidden="true" />
       <LargeTextProvider value={isLarge}>{page()}</LargeTextProvider>

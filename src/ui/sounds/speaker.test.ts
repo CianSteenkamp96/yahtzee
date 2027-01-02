@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { Hit } from '../dice/throw.ts';
+import { type Hit, putDown } from '../dice/throw.ts';
 import { KNOCK_MS, KNOCKS, RATE } from './sets.ts';
 import { type Device, speakerOn } from './speaker.ts';
 
@@ -139,6 +139,50 @@ describe('sound', () => {
     await settle();
     expect(times()).toHaveLength(1);
     expect(times()[0]).toBeCloseTo(10.2);
+  });
+
+  describe('with less motion, when the first tap rolls and the browser needs time to start', () => {
+    /** As late as they can come. */
+    const LAST = putDown(() => 1 - Number.EPSILON, 5);
+    /** Rolls with the first tap. Sound starts `ms` later. */
+    async function firstRoll(hits: readonly Hit[], ms: number) {
+      speaker.choose('wood');
+      await settle();
+      speaker.tap();
+      world.context.state = 'suspended';
+      let start = () => {};
+      world.context.resume = () =>
+        new Promise((resolve) => {
+          start = () => {
+            world.context.state = 'running';
+            resolve();
+          };
+        });
+      speaker.throw(hits);
+      await settle();
+      world.ms = ms;
+      start();
+      await settle();
+    }
+
+    test('all dice that are put down are heard, up to 0.3 seconds later', async () => {
+      await firstRoll(LAST, 300);
+      expect(times()).toHaveLength(5);
+      expect(times()[0]).toBeCloseTo(10.016);
+      expect(times()[4]).toBeCloseTo(10.096);
+    });
+
+    test('later than that it stays silent', async () => {
+      await firstRoll(LAST, 301);
+      expect(times()).toEqual([]);
+    });
+
+    test('dice that roll only give what is left, in time', async () => {
+      await firstRoll([{ at: 100, force: 1 }, ...HITS], 250);
+      expect(times()).toHaveLength(2);
+      expect(times()[0]).toBeCloseTo(10.05);
+      expect(times()[1]).toBeCloseTo(10.45);
+    });
   });
 
   test('is earlier on a device that is slow to play, such as Bluetooth', async () => {

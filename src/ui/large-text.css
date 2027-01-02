@@ -6,12 +6,14 @@
  * - `large-text`: above 130 %, where the normal layout of a game no longer fits. What stood side by side
  *   stands below each other, and the page scrolls.
  *
- * `--text-scale` is how much larger text is. Dividing by it keeps a text at the size that fits.
+ * `--text-scale` is how much larger text is. Dividing by it keeps a text at the size that fits. `--em-scale` is how
+ * much larger an `em` is then: as much in Firefox, and not at all in other browsers.
  */
 .text-ruler {
   position: absolute;
   top: 0;
   visibility: hidden;
+  width: 1em;
   font-size: 20px;
   line-height: 1;
 }
@@ -91,7 +93,7 @@
     height: calc(24px * var(--text-scale));
   }
   .points-list li::before {
-    top: calc(0.95em * var(--text-scale));
+    top: calc(0.95em * var(--text-scale) / var(--em-scale));
   }
   .stats-highest b {
     font-size: calc(min(84px, 22vw) / var(--text-scale));
@@ -156,7 +158,7 @@
       font-size: calc(13px / var(--text-scale));
     }
     .studio-others .player {
-      height: calc(1.25em * var(--text-scale));
+      height: calc(1.25em * var(--text-scale) / var(--em-scale));
     }
     .lounge-top h1 {
       font-size: calc(min(17px, 160px / var(--letters)) / var(--text-scale));

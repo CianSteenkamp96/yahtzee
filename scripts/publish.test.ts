@@ -114,10 +114,12 @@ test('the files that go online are those of the browser tests, kept before a tes
     'npm ci --ignore-scripts --no-audit --no-fund',
     'npm run build',
     'actions/upload-artifact',
-    'npx playwright install --only-shell chromium',
+    'npx playwright install --with-deps --only-shell chromium webkit firefox',
     'npm run test:e2e',
     'actions/upload-artifact',
   ]);
+  // Without this, nothing would try Safari's engine and Firefox, and nobody would notice.
+  expect(steps[6]).toMatch(/^ {8}env: \{ E2E_ENGINES: 1 \}$/m);
   expect(steps[4]).toMatch(/^ {8}if: inputs\.keep-app$/m);
   expect(steps[4]).toMatch(/^ {8}with: \{ name: app, path: dist, if-no-files-found: error \}$/m);
   expect(textOf('publish.yml')).toMatch(/^ {4}with: \{ keep-app: true \}$/m);

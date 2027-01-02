@@ -12,6 +12,15 @@ const wrangler = 'node node_modules/wrangler/bin/wrangler.js';
 /** A folder of its own, so it cannot find a login of whoever runs the tests. */
 const home = resolve('.wrangler/home');
 
+/**
+ * The engine of Safari, and Firefox, for what went wrong only there. Not every computer can start them, so
+ * only with `E2E_ENGINES=1`.
+ */
+const otherEngines = [
+  { name: 'webkit', use: { ...devices['iPhone 14'] } },
+  { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+].map((project) => ({ ...project, testMatch: 'engines.spec.ts' }));
+
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: Boolean(process.env.CI),
@@ -19,6 +28,7 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'laptop', use: { ...devices['Desktop Chrome'] } },
+    ...(process.env.E2E_ENGINES ? otherEngines : []),
   ],
   webServer: [
     {

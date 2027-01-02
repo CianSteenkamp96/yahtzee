@@ -1,4 +1,4 @@
-import type { Hit } from '../dice/throw.ts';
+import { type Hit, PUT_DOWN_MS } from '../dice/throw.ts';
 import { planKnocks } from './plan.ts';
 import { KNOCK_MS, RATE, type Sound, type SoundSet } from './sets.ts';
 
@@ -20,7 +20,7 @@ export type Speaker = {
   tap(): void;
   /** Call this when the page is shown or hidden. */
   visible(): void;
-  /** A throw that starts now. What cannot be heard in time is not heard at all. */
+  /** A throw that starts now. What cannot be heard in time is not heard at all. Dice that do not roll can wait a moment. */
   throw(hits: readonly Hit[]): void;
   /** Lets someone hear a set, as soon as it is there. */
   hear(sound: Sound, hits: readonly Hit[]): void;
@@ -31,6 +31,11 @@ export type Speaker = {
 const FADE = 0.01;
 /** So much later nobody notices that a knock is late. */
 const LATE = 0.03;
+/**
+ * Dice that are put down, for less motion, do not move on the screen. So their sound may wait this long for a
+ * browser that has to start it.
+ */
+const WAITS = 0.3;
 
 /** Plays throws. Nothing that goes wrong here may hold up the game, so then it is silent. */
 export function speakerOn(device: Device): Speaker {
@@ -106,7 +111,10 @@ export function speakerOn(device: Device): Speaker {
     const called = device.now();
     try {
       const [samples] = await Promise.all([load(sound), resume()]);
-      const late = waits ? 0 : (device.now() - called) / 1000;
+      const passed = (device.now() - called) / 1000;
+      // Dice that roll take longer to land.
+      const isPutDown = hits.every(({ at }) => at < PUT_DOWN_MS);
+      const late = waits || (isPutDown && passed <= WAITS) ? 0 : passed;
       if (mine === turn) schedule(hits, sound, samples, late);
     } catch {
       // Silent. The next throw tries again.
