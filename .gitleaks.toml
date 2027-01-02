@@ -1,0 +1,8 @@
+# What the scan for secrets may pass over. Only exact values that everyone may know, never a whole file or a kind of secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The public half of the key that signs updates. Every installed app has it"
+regexTarget = "secret"
+regexes = ['''^MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2jo79BcffBDo7hPdLGVhysKspgfR6ZLJOj95SI8\+pY4JkLTzd92qfQ6PNlVqhoHVFikMzfvKGBHzz1kYigNwGw==$''']
