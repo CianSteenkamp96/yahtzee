@@ -42,7 +42,7 @@ export async function startWith(
   page: Page,
   { people = 1, bots = 0, savedRolls = false }: Record<string, number | boolean>,
 ) {
-  await page.getByRole('button', { name: 'Change players' }).click();
+  await page.getByRole('button', { name: 'Players and bots' }).click();
   await page.getByRole('button', { name: 'Remove Bot Dot' }).click();
   for (let more = 1; more < Number(people); more++) {
     await page.getByRole('button', { name: 'Add a person' }).click();
@@ -50,7 +50,7 @@ export async function startWith(
   for (let more = 0; more < Number(bots); more++) {
     await page.getByRole('button', { name: 'Add a bot' }).click();
   }
-  if (savedRolls) await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
+  if (savedRolls) await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
   await page.getByRole('button', { name: 'Start' }).click();
 }
 

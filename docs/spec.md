@@ -14,7 +14,9 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 
 - **Who plays:** you alone, or up to 6 in any mix of people on this device and bots. You choose names, bot levels and the
   order, and whose statistics this device counts. The last choice is remembered.
-- **Before the game:** saved rolls on or off. Off by default.
+- **Before the game:** saved rolls on or off. Off by default. On the screen: "Save unused rolls".
+- **Nobody has to search for these:** the start says who plays, how good each bot is, and has the switch. "New game" and the first part of the
+  settings have all of it. It is one choice, and a change during a game is for the next one.
 - **A game that was on** is still there after closing the app, a restart or an update.
 - **Scoring:** the first tap selects a row, and the big button becomes "Score 15" to confirm. Another tap on another row
   selects that one. A setting makes one tap enough.
@@ -27,8 +29,8 @@ Agreed with the owner on 2027-01-01. The game itself is in [rules.md](rules.md),
 - **Dice:** they follow the theme by default. You can choose a colour and, separately, a material, which then stay with every theme.
   - Colours: ivory, white, black, red, orange, yellow, green, blue, purple, pink.
   - Materials: matte, shiny, wooden, marble, carbon, glass.
-- **Dice sounds:** wooden table, felt, leather cup, glass, arcade, or none. Real recordings. You hear one when you choose it.
-- **How long the dice roll:** short, longer or long, from 0.9 to 2.5 seconds, for the throws of people. Bots keep the short one. Dice, sound and vibration
+- **Dice sounds:** wooden table, felt, leather cup, or none. Real recordings. You hear one when you choose it.
+- **How long the dice roll:** short (0.9 seconds), medium (1.6, the standard) or long (2.5), for the throws of people. Bots keep the short one. Dice, sound and vibration
   last equally long.
 - **Vibration** on a throw of a person, not of a bot, on by default. **Shake to roll**, off by default. It never uses a saved roll, and never rolls
   five of a kind away.  Each has its own switch, which shows only where the device can do it.

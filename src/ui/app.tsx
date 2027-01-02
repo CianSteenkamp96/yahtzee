@@ -20,7 +20,7 @@ import type { Settings } from './settings.ts';
 import { coloursOf, skinOf } from './settings.ts';
 import { SettingsPage } from './settings-page.tsx';
 import type { SettingsStore } from './settings-store.ts';
-import { setupIn } from './setup.ts';
+import { changedSetup, nextSetup } from './setup.ts';
 import { SetupPage } from './setup-page.tsx';
 import type { Speaker } from './sounds/index.ts';
 import { Start } from './start.tsx';
@@ -73,7 +73,12 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
 
   const session = opened?.session ?? null;
   const gameOn = session?.view.state.turn ? session.view : null;
-  const last = session && setupIn(session.view);
+  const last = session?.view ?? null;
+  const next = nextSetup(settings.nextGame, last);
+  function changeNext(setup: Setup): boolean {
+    const isAsBefore = JSON.stringify(setup) === JSON.stringify(nextSetup(null, last));
+    return change({ nextGame: isAsBefore ? null : { after: last?.id ?? null, setup } });
+  }
   const skin = skinOf(settings);
 
   const have = (session: Session | null, note: string | null = null) => {
@@ -93,6 +98,7 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     setHalt({ at, trouble: null });
     const result = await games.open();
     setAnswer({ status: result.status });
+    readSettings();
     // Who went on to another page in the meantime stays there.
     const play = () => thenPlay && pages.place === from;
     if (result.status === 'no-storage') {
@@ -116,6 +122,8 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
     const stays = () => pages.place === from;
     if (result.ok) {
       have(result.session);
+      // It no longer counts, and this way it also does not when this game cannot be read later.
+      if (settings.nextGame) change({ nextGame: null });
       if (stays()) pages.enter('game');
       return;
     }
@@ -141,21 +149,29 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
   }
 
   /** The only way to end a game that is on, and it asks first. */
-  function play(setup: Setup) {
-    if (!gameOn) return start(setup, null);
-    setWanted(setup);
+  function play() {
+    if (!gameOn) return start(next, null);
+    setWanted(next);
     pages.openDialog('end-game');
   }
 
   /** Settings that could not be saved. They stay until the page loads again, so that has to wait. */
   const unkept = useRef<Partial<Settings>>({});
   function change(changed: Partial<Settings>): boolean {
-    setSettings({ ...settings, ...changed });
+    setSettings((now) => ({ ...now, ...changed }));
     const all = { ...unkept.current, ...changed };
     const isKept = store.keep(all);
     unkept.current = isKept ? {} : all;
     return isKept;
   }
+
+  /** Again, because another tab may have changed them. */
+  const readSettings = () => setSettings({ ...store.read(), ...unkept.current });
+  useEffect(() => {
+    const again = () => document.hidden || readSettings();
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, []);
 
   const isIdle = useRef((): boolean => false);
   isIdle.current = () =>
@@ -213,18 +229,28 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
         return (
           <Start
             skin={skin}
-            last={last}
+            next={next}
             gameOn={gameOn}
             note={opened.note ?? (isSafariTab() && !last ? HOME_SCREEN_FIRST : null)}
             news={news}
             onGoOn={() => open(true)}
             onPlay={play}
+            onChange={changeNext}
             onSetup={() => pages.enter('setup')}
             onOpen={pages.open}
           />
         );
       case 'setup':
-        return <SetupPage skin={skin} last={last} onBack={pages.back} onStart={play} />;
+        return (
+          <SetupPage
+            skin={skin}
+            next={next}
+            isGameOn={gameOn !== null}
+            onChange={changeNext}
+            onBack={pages.back}
+            onStart={play}
+          />
+        );
       case 'game':
         return (
           session && (
@@ -240,7 +266,8 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
               onOpen={pages.open}
               onReopen={() => open(true)}
               onLeave={() => pages.enter('start')}
-              onAgain={(setup) => start(setup, null)}
+              isNextChanged={changedSetup(settings.nextGame, last) !== null}
+              onAgain={() => start(next, null)}
               onNew={() => pages.enter('setup')}
             />
           )
@@ -249,9 +276,12 @@ export function App({ games, store, speaker, updates, onReady }: Props) {
         return (
           <SettingsPage
             settings={settings}
+            next={next}
+            isGameOn={gameOn !== null}
             speaker={speaker}
             shaking={shaking}
             onChange={change}
+            onNext={changeNext}
             onBack={pages.back}
             onAbout={() => pages.open('about')}
           />

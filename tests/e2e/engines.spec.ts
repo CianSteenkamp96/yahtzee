@@ -322,5 +322,5 @@ test('with the keyboard, nothing of a new game stays under Start', async ({ page
       expect(under, `${name}, with ${key}`).toBe(0);
     }
   }
-  expect([...passed].some((name) => name.startsWith('Saved rolls'))).toBe(true);
+  expect([...passed].some((name) => name.startsWith('Save unused rolls'))).toBe(true);
 });

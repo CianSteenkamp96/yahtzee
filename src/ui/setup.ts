@@ -1,6 +1,7 @@
 import type { BotLevel } from '../bots/index.ts';
 import { MAX_PLAYERS } from '../game/index.ts';
 import type { Seat, Setup, View } from '../session/index.ts';
+import type { NextGame } from './settings.ts';
 
 const BOT_NAMES = ['Dot', 'Pip', 'Bolt', 'Robin', 'Otto'];
 const LONGEST_NAME = 12;
@@ -20,6 +21,8 @@ export type Draft = {
   readonly players: readonly DraftPlayer[];
   /** The `key` of the person whose statistics this device keeps, or nobody. */
   readonly you: number | null;
+  /** If it is nobody because that person was removed. Otherwise someone chose it. */
+  readonly hasYouLeft?: boolean;
   readonly withSavedRolls: boolean;
 };
 
@@ -54,15 +57,14 @@ export function cleanName(typed: string): string {
 const isPerson = ({ kind }: { kind: Seat['kind'] }) => kind === 'person';
 
 /** What was chosen before this game. */
-export const setupIn = ({ seats, you, state }: View): Setup => ({
+const setupIn = ({ seats, you, state }: View): Setup => ({
   seats,
   you,
   withSavedRolls: state.withSavedRolls,
 });
 
-/** The setup of the last game, to change or to play again. */
-export function draftOf(setup: Setup | null): Draft {
-  if (!setup) return FIRST;
+/** A setup, to change it. */
+export function draftOf(setup: Setup): Draft {
   const players = setup.seats.map((seat, key) => ({
     ...person(key, cleanName(seat.name)),
     ...(seat.kind === 'bot' && { kind: seat.kind, level: seat.level }),
@@ -119,6 +121,19 @@ export function setupOf(draft: Draft): Setup {
   return { seats, you: you < 0 ? null : you, withSavedRolls: draft.withSavedRolls };
 }
 
+/**
+ * What was changed for the next game, or `null`. It only counts until another game starts, also one that started in
+ * another tab or in an older version, which do not know of it.
+ */
+export const changedSetup = (nextGame: NextGame | null, last: View | null): Setup | null =>
+  nextGame && nextGame.after === (last?.id ?? null) ? nextGame.setup : null;
+
+/** The next game: as it was changed, or the same as the last one. The first time it is you and a bot. */
+export function nextSetup(nextGame: NextGame | null, last: View | null): Setup {
+  const setup = changedSetup(nextGame, last) ?? (last && setupIn(last));
+  return setupOf(setup ? draftOf(setup) : FIRST);
+}
+
 export const isFull = ({ players }: Draft) => players.length >= MAX_PLAYERS;
 /** The last person stays, because a game needs one. */
 export const canRemove = ({ players }: Draft, { kind }: DraftPlayer) =>
@@ -136,15 +151,26 @@ export function addPlayer(draft: Draft, kind: Seat['kind']): Draft {
   return { ...draft, players: [...players, { ...more, name }] };
 }
 
-/** Nobody takes the place of "you" by themselves, because that could be a guest. */
+/** By hand, so it also stays when people go. */
+export const chooseYou = (draft: Draft, you: number | null): Draft => ({
+  ...draft,
+  you,
+  hasYouLeft: false,
+});
+
+/**
+ * Nobody takes the place of "you" by themselves, because that could be a guest. Only the last person without a name
+ * does, because the page calls them "You".
+ */
 export function removePlayer(draft: Draft, key: number): Draft {
   const gone = draft.players.find((player) => player.key === key);
   if (!gone || !canRemove(draft, gone)) return draft;
-  return {
-    ...draft,
-    players: draft.players.filter((player) => player !== gone),
-    you: draft.you === key ? null : draft.you,
-  };
+  const players = draft.players.filter((player) => player !== gone);
+  const hasYouLeft = draft.you === key || draft.hasYouLeft === true;
+  if (!hasYouLeft) return { ...draft, players };
+  const [only, ...others] = players.filter(isPerson);
+  const isCalledYou = only && others.length === 0 && !cleanName(only.name);
+  return { ...draft, players, you: isCalledYou ? only.key : null, hasYouLeft: !isCalledYou };
 }
 
 export function moveUp(draft: Draft, key: number): Draft {

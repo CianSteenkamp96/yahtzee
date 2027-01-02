@@ -1,5 +1,6 @@
+import { isSetup } from '../session/index.ts';
 import { DICE_COLOURS, DICE_MATERIALS, ROLL_LENGTHS } from './dice/index.ts';
-import type { Settings } from './settings.ts';
+import type { NextGame, Settings } from './settings.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { SOUNDS } from './sounds/sets.ts';
 import { THEME_IDS } from './themes.ts';
@@ -25,8 +26,15 @@ function parse(text: string | null): Fields {
 const yesOrNo = (value: unknown, otherwise: boolean) =>
   typeof value === 'boolean' ? value : otherwise;
 
+function nextGameIn(value: unknown): NextGame | null {
+  const { after, setup } = fieldsOf(value);
+  const isAfter = after === null || typeof after === 'string';
+  return isAfter && isSetup(setup) ? { after, setup } : null;
+}
+
 /** Each field by itself, so one that is broken or unknown does not take the others with it. */
-function read({ theme, dice, oneTap, sound, rollLength, vibrate, shake }: Fields): Settings {
+function read(fields: Fields): Settings {
+  const { theme, dice, oneTap, sound, rollLength, vibrate, shake, nextGame } = fields;
   const { colour, material } = fieldsOf(dice);
   const known = {
     theme: THEME_IDS.find((id) => id === theme),
@@ -44,6 +52,7 @@ function read({ theme, dice, oneTap, sound, rollLength, vibrate, shake }: Fields
     rollLength: ROLL_LENGTHS.find((name) => name === rollLength) ?? DEFAULT_SETTINGS.rollLength,
     vibrate: yesOrNo(vibrate, DEFAULT_SETTINGS.vibrate),
     shake: yesOrNo(shake, DEFAULT_SETTINGS.shake),
+    nextGame: nextGameIn(nextGame) ?? DEFAULT_SETTINGS.nextGame,
   };
 }
 

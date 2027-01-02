@@ -12,12 +12,14 @@ type Props = {
   players: readonly Player[];
   /** If it ended while someone watched. */
   justNow: boolean;
+  isNextChanged: boolean;
   onAgain: () => void;
   onNew: () => void;
   onStatistics: () => void;
 };
 
-export function End({ view, players, justNow, onAgain, onNew, onStatistics }: Props) {
+export function End(props: Props) {
+  const { view, players, justNow, isNextChanged, onAgain, onNew, onStatistics } = props;
   const winning = winners(view.state);
   const { big, small } = saysEnd(view.seats, view.state, winning);
   const aPersonWins = winning.some((seat) => view.seats[seat]?.kind === 'person');
@@ -34,7 +36,7 @@ export function End({ view, players, justNow, onAgain, onNew, onStatistics }: Pr
       <Scorecards players={players} marked={players.length > 1 ? winning : []} />
       <PageButtons>
         <button type="button" class="button" onClick={onAgain}>
-          Same game again
+          {isNextChanged ? 'Play next game' : 'Same game again'}
         </button>
         <button type="button" class="button button-quiet" onClick={onNew}>
           New game

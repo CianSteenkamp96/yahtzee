@@ -17,12 +17,13 @@
 
 ## The sets
 
-- **One WAV of 43 KB for each recorded set:** ten knocks of 90 ms, 24 kHz, one channel. Together 173 KB. Every browser plays it. Ogg would be a quarter of that, but an
-  iPhone plays it only from iOS 18.4. Only the chosen set is loaded. Arcade is made in code.
+- **One WAV of 43 KB for each recorded set:** ten knocks of 90 ms, 24 kHz, one channel. Together 130 KB. Every browser plays it. Ogg would be a quarter of that, but an
+  iPhone plays it only from iOS 18.4. Only the chosen set is loaded.
+- **There were also Glass and Arcade.** The owner did not like them, so they are gone.
 - **All recordings are CC0.** Their pages, authors, licences and the date that we read them are in `scripts/sounds/cuts.ts`, and `CREDITS.md` names them.
 - **`node scripts/sounds.ts <folder>` makes the files again** from the sources, which are not in the repo. A cut starts at one knock and ends before the next. Most of Freesound needs an account for the original, so
   we use the MP3 that it plays to everyone.
-- **Equally loud is one number for each set,** `LOUDNESS`. We played throws of five dice in Chromium and measured them by ITU-R BS.1770: all came to about -30 LUFS. Measure in a browser, because it softens high sounds when it changes the speed. The same number for arcade is a third of that for wood. An ear may
+- **Equally loud is one number for each set,** `LOUDNESS`. We played throws of five dice in Chromium and measured them by ITU-R BS.1770: all came to about -30 LUFS. Measure in a browser, because it softens high sounds when it changes the speed. An ear may
   want other numbers: change them there. A test checks that nothing is louder than a speaker can do.
 
 ## What a browser allows

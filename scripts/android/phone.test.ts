@@ -35,7 +35,7 @@ function phoneWith(...screens: string[][]) {
   };
   return { at, phone: { look, tapOn: () => void at.push(looks), wait: async () => {} } };
 }
-const START = ['Play You and Bot Dot', 'Statistics'];
+const START = ['Play', 'Players and bots Add or change You, Bot Dot (medium)', 'Statistics'];
 const GAME = ['You', 'Roll'];
 const times = (count: number, screen: string[]) => Array.from({ length: count }, () => screen);
 

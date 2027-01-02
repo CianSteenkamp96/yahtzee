@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { ROLL_MS } from './dice/index.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { settingsIn } from './settings-store.ts';
 import { THEME_IDS, THEMES } from './themes.ts';
@@ -23,6 +24,17 @@ const CHOSEN = {
   rollLength: 'long',
   vibrate: false,
   shake: true,
+  nextGame: {
+    after: 'some-game',
+    setup: {
+      seats: [
+        { kind: 'person', name: 'Anna' },
+        { kind: 'bot', name: 'Dot', level: 'hard' },
+      ],
+      you: 0,
+      withSavedRolls: true,
+    },
+  },
 } as const;
 
 test('what someone chose is there the next time, with a version', () => {
@@ -60,9 +72,13 @@ describe('one field that is unknown does not take the others with it:', () => {
     expect(readFrom({ ...CHOSEN, dice })).toEqual({ ...CHOSEN, dice: 'theme' });
   });
 
-  test.each(['trumpet', 'toString', '', 3, null])('the sound %s is the wooden table', (sound) => {
-    expect(readFrom({ ...CHOSEN, sound })).toEqual({ ...CHOSEN, sound: 'wood' });
-  });
+  // The last two were there before, and someone may have chosen them.
+  test.each(['trumpet', 'toString', '', 3, null, 'glass', 'arcade'])(
+    'the sound %s is the wooden table',
+    (sound) => {
+      expect(readFrom({ ...CHOSEN, sound })).toEqual({ ...CHOSEN, sound: 'wood' });
+    },
+  );
 
   test.each(['slow', 'toString', '', 2500, null])(
     'dice that roll %s take the usual time',
@@ -73,6 +89,26 @@ describe('one field that is unknown does not take the others with it:', () => {
       });
     },
   );
+
+  const { setup } = CHOSEN.nextGame;
+  const [anna, dot] = setup.seats;
+  const next = (change: object) => ({ after: null, setup: { ...setup, ...change } });
+  test.each([
+    ['nothing', null],
+    ['no setup', { after: null }],
+    ['an empty setup', { after: null, setup: {} }],
+    ['a number', 3],
+    ['the setup itself', setup],
+    ['no game that it comes after', { setup }],
+    ['nobody', next({ seats: [] })],
+    ['only bots', next({ seats: [dot], you: null })],
+    ['a level that does not exist', next({ seats: [anna, { ...dot, level: 'god' }] })],
+    ['seven players', next({ seats: Array(7).fill(anna) })],
+    ['a bot as "you"', next({ you: 1 })],
+    ['saved rolls neither on nor off', next({ withSavedRolls: 'yes' })],
+  ])('a next game with %s is not there', (_, nextGame) => {
+    expect(readFrom({ ...CHOSEN, nextGame })).toEqual({ ...CHOSEN, nextGame: null });
+  });
 
   test.each(['oneTap', 'vibrate', 'shake'] as const)('%s that is no yes or no', (name) => {
     expect(readFrom({ ...CHOSEN, [name]: 'yes' })).toEqual({
@@ -93,12 +129,17 @@ test('settings from before there were sounds keep what they say, and get the res
   });
 });
 
+test('who had "Longer" keeps that time, which is now called "Medium"', () => {
+  expect(readFrom({ ...CHOSEN, rollLength: 'longer' }).rollLength).toBe('longer');
+  expect(ROLL_MS.longer).toBe(1600);
+});
+
 test('the time that dice roll stays when something else changes', () => {
   const { settings } = device(JSON.stringify(CHOSEN));
-  settings.keep({ sound: 'glass' });
-  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass' });
+  settings.keep({ sound: 'leather' });
+  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'leather' });
   settings.keep({ rollLength: 'short' });
-  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'glass', rollLength: 'short' });
+  expect(settings.read()).toEqual({ ...CHOSEN, sound: 'leather', rollLength: 'short' });
 });
 
 test('a theme of a look that this version does not have gives the first theme', () => {

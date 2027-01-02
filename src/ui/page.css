@@ -225,12 +225,14 @@
   gap: 16px;
   width: 100%;
   min-height: 60px;
+  padding-block: 4px;
   border-bottom: 1px solid var(--line);
   font-size: 18px;
 }
 .line small {
   color: var(--soft-ink);
   font-size: 14px;
+  text-wrap: balance;
 }
 .line > span > small {
   display: block;

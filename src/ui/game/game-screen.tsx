@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { stopVibrating, vibrate } from '../../platform/vibration.ts';
-import type { Session, Setup } from '../../session/index.ts';
+import type { Session } from '../../session/index.ts';
 import { Dialog } from '../dialog.tsx';
 import type { Hit } from '../dice/index.ts';
 import { IN_A_ROW, pulseGap } from '../dice/index.ts';
@@ -10,7 +10,6 @@ import { PageButtons } from '../page.tsx';
 import type { DialogId } from '../pages.ts';
 import type { Settings } from '../settings.ts';
 import { skinOf } from '../settings.ts';
-import { setupIn } from '../setup.ts';
 import type { Speaker } from '../sounds/index.ts';
 import { studioGround } from '../studio/ground.ts';
 import { Studio } from '../studio/studio.tsx';
@@ -42,7 +41,10 @@ type Props = {
   onReopen: () => void;
   /** To the start, where a game that is on can go on. */
   onLeave: () => void;
-  onAgain: (setup: Setup) => void;
+  /** If the next game is not the same one again. */
+  isNextChanged: boolean;
+  /** Starts the next game. */
+  onAgain: () => void;
   /** To choose who plays after this game. */
   onNew: () => void;
 };
@@ -73,7 +75,8 @@ export function GameScreen(props: Props) {
           view={view}
           players={table.players}
           justNow={game.hasPlayed}
-          onAgain={() => props.onAgain(setupIn(view))}
+          isNextChanged={props.isNextChanged}
+          onAgain={props.onAgain}
           onNew={props.onNew}
           onStatistics={() => props.onOpen('statistics')}
         />

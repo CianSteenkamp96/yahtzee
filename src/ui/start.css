@@ -8,8 +8,11 @@
   min-height: 230px;
 }
 /* So that on a small phone the buttons at the bottom stay in view. */
-.start:has(.new-version) .menu-head {
+.start:has(.new-version, .button-quiet) .menu-head {
   min-height: 190px;
+}
+.start:has(.new-version):has(.button-quiet) .menu-head {
+  min-height: 166px;
 }
 .start .page-title {
   font-size: clamp(56px, min(14vh, 21vw), 104px);
@@ -55,11 +58,40 @@
   margin-right: 3px;
   vertical-align: -1px;
 }
-.start .link-line {
-  min-height: 48px;
-  padding: 0 10px;
+/* A lower one below "Go on", so that on a small phone all of this stays in view. */
+.start-button.button-quiet {
+  min-height: 56px;
+}
+.start-players {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 4px 4px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.start-change {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.start-players small {
+  grid-column: 1 / -1;
+  color: var(--soft-ink);
+  font-size: 15px;
+}
+.start-you {
+  display: block;
+}
+.start .line {
+  margin-top: -8px;
+  padding-inline: 4px;
   border: 0;
-  font-size: 17px;
 }
 .start-more {
   display: flex;

@@ -6,17 +6,21 @@ import {
   addPlayer,
   calledNames,
   canRemove,
+  changedSetup,
   changePlayer,
+  chooseYou,
   cleanName,
   draftOf,
   isFull,
   moveUp,
+  nextSetup,
   removePlayer,
-  setupIn,
   setupOf,
   shownNames,
 } from './setup.ts';
 
+/** The first time. */
+const FIRST = draftOf(nextSetup(null, null));
 const people = (...names: string[]): Draft =>
   draftOf({
     seats: names.map((name) => ({ kind: 'person', name })),
@@ -27,9 +31,8 @@ const people = (...names: string[]): Draft =>
 const typed = (...names: string[]) => setupOf(people(...names)).seats.map(({ name }) => name);
 
 test('the first time it is you and a medium bot, without saved rolls', () => {
-  const draft = draftOf(null);
-  expect(shownNames(draft)).toEqual(['You', 'Dot']);
-  expect(setupOf(draft)).toMatchObject({
+  expect(shownNames(FIRST)).toEqual(['You', 'Dot']);
+  expect(setupOf(FIRST)).toMatchObject({
     seats: [{ kind: 'person' }, { kind: 'bot', name: 'Dot', level: 'medium' }],
     you: 0,
     withSavedRolls: false,
@@ -42,7 +45,30 @@ test.each([null, 0, 1])('playing again keeps whose statistics count: %s', (you) 
     { kind: 'person', name: 'Ben' },
   ] as const;
   const view = { ...viewOf({ seats, withSavedRolls: true }), you };
-  expect(setupIn(view)).toEqual({ seats, you, withSavedRolls: true });
+  expect(nextSetup(null, view)).toEqual({ seats, you, withSavedRolls: true });
+});
+
+describe('what was changed for the next game', () => {
+  const setup: Setup = {
+    seats: [
+      { kind: 'person', name: 'Anna' },
+      { kind: 'bot', name: 'Dot', level: 'easy' },
+    ],
+    you: null,
+    withSavedRolls: true,
+  };
+  const last = { ...viewOf(), id: 'this' };
+  test('counts before the first game, and after the game that was the last one then', () => {
+    expect(nextSetup({ after: null, setup }, null)).toEqual(setup);
+    expect(nextSetup({ after: 'this', setup }, last)).toEqual(setup);
+  });
+  test.each([null, 'older'])('does not count once another game came after %s', (after) => {
+    expect(changedSetup({ after, setup }, last)).toBeNull();
+    expect(nextSetup({ after, setup }, last).seats).toHaveLength(1);
+  });
+  test('does not count when that game is not there any more', () => {
+    expect(changedSetup({ after: 'this', setup }, null)).toBeNull();
+  });
 });
 
 test('the last setup comes back as it was', () => {
@@ -60,14 +86,14 @@ test('the last setup comes back as it was', () => {
 
 describe('at most six play, and at least one person', () => {
   test('nobody can be added to six', () => {
-    let draft = draftOf(null);
+    let draft = FIRST;
     for (let more = 0; more < 9; more++) draft = addPlayer(draft, more % 2 ? 'person' : 'bot');
     expect(draft.players).toHaveLength(6);
     expect(isFull(draft)).toBe(true);
     expect(new Set(shownNames(draft)).size).toBe(6);
   });
   test('the last person stays, and every bot can go', () => {
-    const draft = draftOf(null);
+    const draft = FIRST;
     expect(draft.players.map((player) => canRemove(draft, player))).toEqual([false, true]);
     expect(removePlayer(draft, 0)).toBe(draft);
     expect(shownNames(removePlayer(draft, 1))).toEqual(['You']);
@@ -91,6 +117,22 @@ describe('"you"', () => {
     const draft = removePlayer(people('Anna', 'Ben'), 0);
     expect(setupOf(draft)).toMatchObject({ seats: [{ name: 'Ben' }], you: null });
   });
+  test('is the last person when they have no name, because the page calls them "You"', () => {
+    const two = addPlayer(FIRST, 'person');
+    const one = removePlayer(two, 0);
+    expect(shownNames(one)).toEqual(['Dot', 'You']);
+    expect(setupOf(one).you).toBe(1);
+    // Also when more people left after "you".
+    const three = removePlayer(addPlayer(two, 'person'), 0);
+    expect(setupOf(three).you).toBeNull();
+    expect(setupOf(removePlayer(three, 2)).you).toBe(1);
+  });
+  test('stays nobody when someone chose that, also with one person without a name', () => {
+    const nobody = chooseYou(addPlayer(FIRST, 'person'), null);
+    expect(setupOf(removePlayer(nobody, 0)).you).toBeNull();
+    const again = chooseYou(removePlayer(addPlayer(addPlayer(FIRST, 'person'), 'person'), 0), null);
+    expect(setupOf(removePlayer(again, 2)).you).toBeNull();
+  });
   test('stays nobody, whoever comes or goes', () => {
     const nobody = { ...people('Anna', 'Ben'), you: null };
     const draft = removePlayer(addPlayer(moveUp(nobody, 1), 'person'), 0);
@@ -105,11 +147,11 @@ describe('"you"', () => {
 
 describe('bots', () => {
   test('are called a bot, whatever their name is', () => {
-    const draft = changePlayer(draftOf(null), 1, { name: 'Anna' });
+    const draft = changePlayer(FIRST, 1, { name: 'Anna' });
     expect(calledNames(draft)).toEqual(['You', 'Bot Anna']);
   });
   test('a new one has a free name and the level of the last one', () => {
-    let draft = changePlayer(draftOf(null), 1, { level: 'hard', name: 'Pip' });
+    let draft = changePlayer(FIRST, 1, { level: 'hard', name: 'Pip' });
     draft = addPlayer(addPlayer(draft, 'bot'), 'bot');
     expect(setupOf(draft).seats.slice(1)).toEqual([
       { kind: 'bot', name: 'Pip', level: 'hard' },
@@ -119,7 +161,7 @@ describe('bots', () => {
   });
   test('one without a name, or called "You", gets a name of its own', () => {
     for (const name of ['', 'You', 'Player 1']) {
-      const draft = changePlayer(draftOf(null), 1, { name });
+      const draft = changePlayer(FIRST, 1, { name });
       expect(shownNames(draft)).toEqual(['You', 'Dot']);
     }
   });
@@ -127,12 +169,12 @@ describe('bots', () => {
 
 describe('names', () => {
   test('without one, you are "You" alone and "Player 2" among others', () => {
-    const draft = addPlayer(draftOf(null), 'person');
+    const draft = addPlayer(FIRST, 'person');
     expect(shownNames(draft)).toEqual(['Player 1', 'Dot', 'Player 2']);
     expect(shownNames(moveUp(draft, 2))).toEqual(['Player 1', 'Player 2', 'Dot']);
   });
   test('the ones that we gave are not kept as if someone typed them', () => {
-    for (const draft of [draftOf(null), people('', ''), moveUp(people('', 'Ben', ''), 2)]) {
+    for (const draft of [FIRST, people('', ''), moveUp(people('', 'Ben', ''), 2)]) {
       const next = draftOf(setupOf(draft));
       expect(next.players.map(({ name }) => name)).toEqual(draft.players.map(({ name }) => name));
     }
@@ -140,10 +182,10 @@ describe('names', () => {
   });
   test('the same one twice gets a number, also in capitals and for a bot', () => {
     expect(typed('Anna', 'anna', 'ANNA')).toEqual(['Anna', 'anna 2', 'ANNA 3']);
-    expect(shownNames(changePlayer(draftOf(null), 0, { name: 'Dot' }))).toEqual(['Dot', 'Dot 2']);
+    expect(shownNames(changePlayer(FIRST, 0, { name: 'Dot' }))).toEqual(['Dot', 'Dot 2']);
   });
   test('the only person is called what was typed, or else "You"', () => {
-    const named = changePlayer(draftOf(null), 0, { name: 'Anna' });
+    const named = changePlayer(FIRST, 0, { name: 'Anna' });
     expect(shownNames(named)).toEqual(['Anna', 'Dot']);
     expect(shownNames(changePlayer(named, 0, { name: ' ' }))).toEqual(['You', 'Dot']);
   });

@@ -4,16 +4,13 @@ import { describe, expect, test } from 'vitest';
 import { planMove, putDown, THROW_MS } from '../dice/throw.ts';
 import { ROLL_MS } from '../dice/use-throw.ts';
 import { seeded } from '../testing.ts';
-import { arcade } from './arcade.ts';
 import { planKnocks, samplesOf } from './plan.ts';
 import { KNOCK_MS, KNOCKS, RATE, SOUNDS, type SoundSet } from './sets.ts';
 import { hitsOfDice, mix } from './testing.ts';
 
 const SETS = SOUNDS.filter((sound) => sound !== 'none');
-const RECORDED = SETS.filter((set) => set !== 'arcade');
 const pathOf = (set: SoundSet) => resolve(import.meta.dirname, `${set}.wav`);
 const samples = (set: SoundSet) => {
-  if (set === 'arcade') return arcade();
   const file = readFileSync(pathOf(set));
   return samplesOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 };
@@ -103,14 +100,14 @@ test('only the leather cup rattles before the first landing, and not when dice a
 });
 
 test('the recordings are small, and in a form that every browser plays', () => {
-  for (const set of RECORDED) {
+  for (const set of SETS) {
     const file = readFileSync(pathOf(set));
     expect(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16)).toBe('RIFFWAVEfmt ');
     expect([20, 22, 34].map((at) => file.readUInt16LE(at))).toEqual([1, 1, 16]);
     expect(file.readUInt32LE(24)).toBe(RATE);
   }
-  const size = RECORDED.reduce((sum, set) => sum + statSync(pathOf(set)).size, 0);
-  expect(size).toBeLessThan(200_000);
+  const size = SETS.reduce((sum, set) => sum + statSync(pathOf(set)).size, 0);
+  expect(size).toBeLessThan(150_000);
 });
 
 test('the hits of a throw are those of its dice, so a held die is not heard', () => {

@@ -69,6 +69,9 @@
   &.look-lounge .start .page-title {
     font-size: calc(0.18 * var(--tray-size) / var(--text-scale));
   }
+  .start-players {
+    grid-template-columns: 1fr;
+  }
   .start-more {
     flex-wrap: wrap;
   }
@@ -218,6 +221,9 @@
   }
   .seats-add {
     flex-wrap: wrap;
+  }
+  .seats-add button {
+    flex-basis: 100%;
   }
   .pick {
     max-width: 100%;

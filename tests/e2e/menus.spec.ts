@@ -14,14 +14,14 @@ const colour = (page: Page, variable: string) =>
 test('the same game as last time is one tap', async ({ page }) => {
   await knownDice(page);
   await page.goto('/');
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Anna');
   await tap(page, 'Add a person');
   await page.getByRole('textbox', { name: 'Name of player 3' }).fill('Ben');
   await tap(page, 'Move Ben up');
   await page.getByRole('combobox', { name: 'Level of Bot Dot' }).selectOption('Hard');
   await page.getByRole('combobox', { name: 'Statistics for' }).selectOption('Ben');
-  await page.getByRole('checkbox', { name: 'Saved rolls' }).check();
+  await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
   await tap(page, 'Start');
   await expect(title(page)).toContainText('Anna');
   const first = (await saved(page)).game;
@@ -36,14 +36,162 @@ test('the same game as last time is one tap', async ({ page }) => {
 
   await page.goto('about:blank');
   await page.goto('/');
-  const again = page.getByRole('button', { name: 'New game' });
-  await expect(again).toContainText('Saved rolls. Statistics for Ben');
-  await again.click();
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'Anna, Ben, Bot Dot (hard) Statistics for Ben',
+  );
+  await expect(page.getByRole('checkbox', { name: 'Save unused rolls' })).toBeChecked();
+  await tap(page, 'New game');
   await tap(page, 'End it and start new');
   await expect(title(page)).toContainText('Anna');
   const second = (await saved(page)).game;
   expect(second.id).not.toBe(first.id);
   expect(second).toMatchObject({ seats: first.seats, you: 1, state: { withSavedRolls: true } });
+});
+
+test('the start, "New game" and the settings show one and the same next game', async ({ page }) => {
+  const players = page.getByRole('button', { name: 'Players and bots' });
+  const saves = page.getByRole('checkbox', { name: 'Save unused rolls' });
+  const level = (bot: string) => page.getByRole('combobox', { name: `Level of Bot ${bot}` });
+  await page.goto('/');
+  await expect(players).toContainText('You, Bot Dot (medium)');
+  await expect(saves).not.toBeChecked();
+  await expect(page.getByText("Rolls you don't use are kept for later turns")).toBeVisible();
+  await saves.check();
+
+  await tap(page, 'Settings');
+  const game = page.getByRole('group', { name: 'Game', exact: true });
+  await expect(game.getByRole('checkbox', { name: 'Save unused rolls' })).toBeChecked();
+  await level('Dot').selectOption('Easy');
+  for (let more = 0; more < 4; more++) await tap(page, 'Add a bot');
+  await level('Otto').selectOption('Hard');
+  await tap(page, 'Back');
+  const all =
+    'You, Bot Dot (easy), Bot Pip (easy), Bot Bolt (easy), Bot Robin (easy), Bot Otto (hard)';
+  await expect(players).toContainText(all);
+
+  // Nothing was started, and still it is kept.
+  await page.reload();
+  await expect(players).toContainText(all);
+  await players.click();
+  await expect(level('Otto')).toHaveValue('hard');
+  await expect(saves).toBeChecked();
+  for (const bot of ['Pip', 'Bolt', 'Robin']) await tap(page, `Remove Bot ${bot}`);
+  await tap(page, 'Back');
+  await tap(page, /^Play\b/);
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  expect((await saved(page)).game).toMatchObject({
+    seats: [{ kind: 'person' }, { name: 'Dot', level: 'easy' }, { name: 'Otto', level: 'hard' }],
+    state: { withSavedRolls: true },
+  });
+});
+
+test('a change during a game is for the next one, and says so', async ({ page }) => {
+  await knownDice(page);
+  await page.goto('/');
+  await startWith(page, {});
+  const before = (await saved(page)).game;
+  await tap(page, 'Menu');
+  await tap(page, 'Settings');
+  await expect(page.getByText('This is for the next one')).toBeVisible();
+  await tap(page, 'Add a bot');
+  await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
+  await tap(page, 'Back');
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  expect((await saved(page)).game).toMatchObject({ id: before.id, seats: before.seats });
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'Next game: You, Bot Dot',
+  );
+  await tap(page, 'New game');
+  await tap(page, 'End it and start new');
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  const { seats: now, state } = (await saved(page)).game;
+  expect(now).toHaveLength(2);
+  expect(state).toMatchObject({ withSavedRolls: true });
+});
+
+/** What the settings hold for the next game. */
+const nextGame = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('settings') ?? '{}').nextGame);
+
+test('looking around, or changing something back, leaves the next game as it was', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await tap(page, 'Players and bots');
+  const name = page.getByRole('textbox', { name: 'Name of bot 2' });
+  await name.focus();
+  await name.press('Enter');
+  expect(await nextGame(page)).toBeNull();
+  const saves = page.getByRole('checkbox', { name: 'Save unused rolls' });
+  await saves.check();
+  expect(await nextGame(page)).toMatchObject({ after: null, setup: { withSavedRolls: true } });
+  await saves.uncheck();
+  expect(await nextGame(page)).toBeNull();
+});
+
+test('what another tab chose for the next game shows after opening the game again', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await startWith(page, {});
+  await page.goBack();
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('checkbox', { name: 'Save unused rolls' }).check();
+  await tap(page, /^Go on/);
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('checkbox', { name: 'Save unused rolls' })).toBeChecked();
+});
+
+test('a tab that is shown again does not put back what another tab chose', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await tap(page, 'Players and bots');
+  const other = await context.newPage();
+  await other.goto('/');
+  await tap(other, 'Settings');
+  await other.getByRole('combobox', { name: 'Level of Bot Dot' }).selectOption('Hard');
+  await tap(other, 'Add a bot');
+  // Two tabs of a test are never hidden, so this is what the first one gets when someone goes back to it.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('combobox', { name: 'Level of Bot Pip' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Save unused rolls' }).check();
+  await tap(page, 'Back');
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'You, Bot Dot (hard), Bot Pip (hard)',
+  );
+  await tap(page, /^Play\b/);
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  // So it cannot come back, whatever happens to this game.
+  expect(await nextGame(page)).toBeNull();
+});
+
+test('who stays alone without a name is "you", also for the statistics', async ({ page }) => {
+  await page.goto('/');
+  await tap(page, 'Players and bots');
+  await tap(page, 'Add a person');
+  await tap(page, 'Remove Player 1');
+  await expect(page.getByRole('combobox', { name: 'Statistics for' })).toContainText('You');
+  await tap(page, 'Start');
+  await expect(page.getByText('Round 1 of 13')).toBeVisible();
+  expect((await saved(page)).game).toMatchObject({ you: 1 });
+});
+
+test('a name can be emptied and typed again, with a space in it', async ({ page }) => {
+  await page.goto('/');
+  await tap(page, 'Settings');
+  const name = page.getByRole('textbox', { name: 'Name of bot 2' });
+  await name.fill('');
+  await expect(name).toHaveValue('');
+  await name.pressSequentially('Mr X');
+  await expect(name).toHaveValue('Mr X');
+  await tap(page, 'Back');
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText('Bot Mr X');
 });
 
 test('back never ends a game, and it goes on with the same dice', async ({ page }) => {
@@ -80,7 +228,7 @@ test('a new game asks before it ends the one that is on', async ({ page }) => {
   await page.goBack();
 
   // Back and Escape only close the question, and the setup stays as it was.
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await tap(page, 'Add a bot');
   for (const close of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
     await tap(page, 'Start');
@@ -100,9 +248,8 @@ test('a new game asks before it ends the one that is on', async ({ page }) => {
   await page.goBack();
   await expect(title(page)).toHaveText('Yahtzee');
 
-  await tap(page, 'Change players');
-  await tap(page, 'Add a bot');
-  await tap(page, 'Start');
+  // What was chosen is still there.
+  await tap(page, 'New game');
   await tap(page, 'End it and start new');
   await expect(page.getByText('Round 1 of 13')).toBeVisible();
   expect((await saved(page)).game.id).not.toBe(id);
@@ -207,7 +354,7 @@ test('the app opens without a storage for settings, and says that they are not k
 
 test('the setup works with only a keyboard, and the focus is never lost', async ({ page }) => {
   await page.goto('/');
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await expect(title(page)).toBeFocused();
   const press = async (name: string, key = 'Enter') => {
     await page.getByRole('button', { name }).focus();
@@ -236,7 +383,7 @@ test('the setup works with only a keyboard, and the focus is never lost', async 
 test('a name of letters that take much room is cut between two letters', async ({ page }) => {
   const family = '\u{1f469}\u200d\u{1f469}\u200d\u{1f467}\u200d\u{1f466}';
   await page.goto('/');
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await expect(title(page)).toBeFocused();
   const name = page.getByRole('textbox', { name: 'Name of player 1' });
   await name.focus();
@@ -247,13 +394,15 @@ test('a name of letters that take much room is cut between two letters', async (
 
 test('who plays alone keeps the name that was typed', async ({ page }) => {
   await page.goto('/');
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Anna');
   await expect(page.getByRole('combobox', { name: 'Statistics for' })).toContainText('Anna');
   await tap(page, 'Start');
   await expect(title(page)).toContainText('Anna');
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'New game' })).toContainText('Anna and Bot Dot');
+  await expect(page.getByRole('button', { name: 'Players and bots' })).toContainText(
+    'Anna, Bot Dot (medium)',
+  );
 });
 
 test('with Tab and Shift+Tab, what has the focus is never under something else', async ({
@@ -274,7 +423,7 @@ test('with Tab and Shift+Tab, what has the focus is never under something else',
     });
   for (const [name, more] of [
     ['Settings', 0],
-    ['Change players', 4],
+    ['Players and bots', 4],
   ] as const) {
     await tap(page, name);
     for (let bot = 0; bot < more; bot++) await tap(page, 'Add a bot');
@@ -332,12 +481,12 @@ test('a game that opens has the focus on its title, and says whose turn it is', 
     await expect(title(page)).toBeFocused();
     await expect(status).toHaveText(text);
   };
-  await tap(page, /^Play/);
+  await tap(page, /^Play\b/);
   await expect(title(page)).toBeFocused();
   await expect(status).not.toBeEmpty();
   await page.goBack();
 
-  await tap(page, 'Change players');
+  await tap(page, 'Players and bots');
   await tap(page, 'Add a person');
   await tap(page, 'Remove Bot Dot');
   await page.getByRole('textbox', { name: 'Name of player 1' }).fill('Anna');

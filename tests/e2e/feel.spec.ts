@@ -190,7 +190,7 @@ test('a hidden page is silent and still, also when a throw was on', async ({ pag
 
 test('hiding the settings stops the sound that was chosen there', async ({ page }) => {
   await open(page, 'case=turn&page=settings&roll=short');
-  await page.getByRole('radio', { name: 'Arcade' }).click();
+  await page.getByRole('radio', { name: 'Wooden table' }).click();
   await expect.poll(() => knocks(page)).toBe(15);
   await felt(page);
   await hide(page);
@@ -212,7 +212,7 @@ test('choosing a sound plays it, also the one that is on, and it is kept', async
   await choose(page, SHORT);
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
-  for (const name of ['Felt', 'Leather cup', 'Glass', 'Arcade', 'Wooden table']) {
+  for (const name of ['Felt', 'Leather cup', 'Wooden table']) {
     await felt(page);
     const choice = page.getByRole('radio', { name, exact: true }).and(page.locator('[name=sound]'));
     await choice.click();
@@ -232,9 +232,9 @@ test('choosing a sound plays it, also the one that is on, and it is kept', async
   await expect.poll(() => knocks(page)).toBe(15);
   // Space on one that is not on yet chooses it, and plays it once.
   await felt(page);
-  await page.getByRole('radio', { name: 'Arcade' }).focus();
+  await page.getByRole('radio', { name: 'Wooden table' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('radio', { name: 'Arcade' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Wooden table' })).toBeChecked();
   await expect.poll(() => knocks(page)).toBe(15);
   await page.waitForTimeout(200);
   expect(await knocks(page)).toBe(15);
@@ -255,9 +255,13 @@ test('choosing how long the dice roll plays such a throw, and it is kept', async
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   const choice = (name: string) => page.getByRole('radio', { name, exact: true });
-  await expect(choice('Longer')).toBeChecked();
+  await expect(choice('Medium')).toBeChecked();
   const counts = [];
-  for (const name of ['Short', 'Longer', 'Long']) {
+  for (const [name, most] of [
+    ['Short', ROLL_MS.short],
+    ['Medium', ROLL_MS.longer],
+    ['Long', ROLL_MS.long],
+  ] as const) {
     await felt(page);
     await choice(name).click();
     await expect.poll(() => knocks(page)).toBeGreaterThanOrEqual(15);
@@ -266,7 +270,6 @@ test('choosing how long the dice roll plays such a throw, and it is kept', async
     counts.push(count);
     expect(pulses).toHaveLength(isPhone ? 1 : 0);
     const time = pulses[0]?.reduce((sum, each) => sum + each, 0) ?? 0;
-    const most = ROLL_MS[name.toLowerCase() as keyof typeof ROLL_MS];
     if (isPhone) expect(time).toBeGreaterThan(most / 2);
     expect(time).toBeLessThanOrEqual(most);
   }
@@ -278,7 +281,7 @@ test('choosing how long the dice roll plays such a throw, and it is kept', async
   await expect(choice('Long')).toBeChecked();
   // Another sound is heard as long as the game will play it.
   await felt(page);
-  await page.getByRole('radio', { name: 'Arcade' }).click();
+  await page.getByRole('radio', { name: 'Leather cup' }).click();
   await expect.poll(() => knocks(page)).toBeGreaterThan(45);
   expect((await felt(page)).pulses).toEqual([]);
   if (!isPhone) return;
@@ -324,7 +327,7 @@ test('a new choice and leaving the settings stop what is still playing', async (
   await page.getByRole('radio', { name: 'Long', exact: true }).click();
   await expect.poll(() => knocks(page)).toBeGreaterThan(45);
   const first = await felt(page);
-  await page.getByRole('radio', { name: 'Glass' }).and(page.locator('[name=sound]')).click();
+  await page.getByRole('radio', { name: 'Felt' }).and(page.locator('[name=sound]')).click();
   await expect.poll(() => knocks(page)).toBeGreaterThan(45);
   const second = await felt(page);
   expect(second.stops).toBe(first.knocks);
