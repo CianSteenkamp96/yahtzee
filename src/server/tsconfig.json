@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "types": ["../../.wrangler/server.d.ts"]
+  },
+  "include": ["."],
+  "exclude": []
+}

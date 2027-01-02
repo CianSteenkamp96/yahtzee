@@ -1,10 +1,15 @@
 # Puts the web app online: npm run publish:web. See docs/releasing.md.
-# The log is public. The key is in the environment "web", and only two steps get it. That only main may use the
+# The log is public. The key is in the environment "web", and only three steps get it. That only main may use the
 # environment is a setting on GitHub: this file cannot do that. See "Before the key goes in" there.
 name: Publish the web app
 
 on:
   workflow_dispatch:
+    inputs:
+      back:
+        description: Only go back one version. First read docs/releasing.md
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ concurrency:
 
 jobs:
   checks:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.back
     uses: ./.github/workflows/ci.yml
     with: { keep-app: true }
 
@@ -44,6 +49,24 @@ jobs:
         run: node scripts/online.ts
       - name: Go back to the version before
         if: failure() && steps.deploy.outcome == 'success'
+        run: node scripts/publish.ts back
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # For when something is wrong, so without the checks. See docs/releasing.md.
+  back:
+    if: github.ref == 'refs/heads/main' && inputs.back
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Go back to the version before
         run: node scripts/publish.ts back
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

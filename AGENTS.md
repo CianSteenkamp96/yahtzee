@@ -46,9 +46,9 @@ the same change. The first version (`v0-react`) is history. Take nothing from it
 |---|---|---|
 | `src/game/` | The rules as pure functions. Time and randomness are passed in. Others import only its `index.ts`. | nothing |
 | `src/bots/` | Choosing what to hold, when to stop and what to score. Others import only its `index.ts`. | `game` |
-| `src/protocol/` | Messages between app and server, and their checks. From step 2. | `game`, `bots` |
+| `src/protocol/` | Messages between app and server, and their checks. Others import only its `index.ts`. | `game`, `bots` |
 | `src/session/` | A game on this device, or one in a room, behind one interface. Others import only its `index.ts`. | `game`, `bots`, `protocol` |
-| `src/server/` | The Cloudflare Worker and its rooms. From step 2. | `game`, `bots`, `protocol` |
+| `src/server/` | The Cloudflare Worker and its rooms. It has its own `tsconfig.json`, because it is no browser. | `game`, `bots`, `protocol` |
 | `src/platform/` | The only place that imports Capacitor: vibration, shaking, updates, keeping the storage, the files with finished games, sharing, the screen staying on. Each has a browser version. Also the service worker, which the build turns into `sw.js`. | nothing |
 | `src/stats/` | Finished games and what we count in them, as pure functions. | `game`, `bots` |
 | `src/ui/` | Screens and their parts, in Preact. `get/` belongs to `get.html`, the page to get the app. | everything but `server` |

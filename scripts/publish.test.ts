@@ -53,43 +53,59 @@ const workflows = readdirSync('.github/workflows').map((file) => ({
 const textOf = (name: string) => workflows.find(({ file }) => file === name)?.text ?? '';
 /** The part of a list or a map that starts at each match, until the next one. */
 const partsOf = (text: string, start: RegExp) => text.split(start).slice(1);
+/** The jobs of `publish.yml`, by their names. */
+const jobs = (): Record<string, string> =>
+  Object.fromEntries(
+    partsOf(partsOf(textOf('publish.yml'), /^jobs:\n/m)[0] ?? '', /^ {2}(?=\w+:\n)/m).map((job) => [
+      job.split(':')[0] ?? '',
+      job,
+    ]),
+  );
+const stepsOf = (job = '') => partsOf(job, /^ {6}- /m);
+const runsOf = (steps: readonly string[]) =>
+  steps.flatMap((step) => /run: (.*)/.exec(step)?.[1] ?? []);
 
-test('the key is only in the two steps of the publish job that need it', () => {
+test('the key is only in the three steps that need it', () => {
   const withKey = workflows.filter(({ text }) => /secrets[.[]/.test(text)).map(({ file }) => file);
   expect(withKey).toEqual(['publish.yml']);
   for (const { text } of workflows) expect(text).not.toMatch(/secrets:\s*inherit/);
-  const [checks = '', publish = '', ...more] = partsOf(textOf('publish.yml'), /^ {2}\w+:\n/m).slice(
-    -2,
-  );
-  expect(more).toEqual([]);
-  expect(checks).not.toContain('secrets');
-  const steps = partsOf(publish, /^ {6}- /m);
-  const keyed = steps.filter((step) => step.includes('secrets.CLOUDFLARE_API_TOKEN'));
-  expect(keyed.map((step) => /run: (.*)/.exec(step)?.[1])).toEqual([
-    'node scripts/publish.ts deploy',
-    'node scripts/publish.ts back',
+  expect(Object.keys(jobs())).toEqual(['checks', 'publish', 'back']);
+  const withTheKey = Object.values(jobs()).map((job) => {
+    expect(job.split(/^ {4}steps:/m)[0]).not.toContain('secrets');
+    return runsOf(stepsOf(job).filter((step) => step.includes('secrets.')));
+  });
+  expect(withTheKey).toEqual([
+    [],
+    ['node scripts/publish.ts deploy', 'node scripts/publish.ts back'],
+    ['node scripts/publish.ts back'],
   ]);
-  expect(publish.split(/^ {4}steps:/m)[0]).not.toContain('secrets');
 });
 
-test('the publish job works only on main, after the checks, with the tools of the lock file', () => {
+test('both jobs with the key work only on main, with the tools of the lock file', () => {
   const text = textOf('publish.yml');
-  const publish = text.slice(text.indexOf('\n  publish:'));
-  expect(text).toMatch(/^on:\n {2}workflow_dispatch:\n\n/m);
   expect(text).toMatch(/^permissions:\n {2}contents: read\n\n/m);
   expect(text).toMatch(/^concurrency:\n {2}group: publish\n {2}cancel-in-progress: false\n/m);
-  expect(text.match(/if: github\.ref == 'refs\/heads\/main'/g)).toHaveLength(2);
+  for (const job of [jobs().publish, jobs().back]) {
+    expect(job).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'/m);
+    expect(job).toMatch(/^ {4}environment: web$/m);
+    expect(job).toContain('npm ci --ignore-scripts');
+    expect(job).toContain('package-manager-cache: false');
+    expect(job).not.toMatch(/npx|npm run|cache: npm/);
+  }
+});
+
+test('nothing is published without the checks', () => {
+  const { checks, publish } = jobs();
+  expect(checks).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main' && !inputs\.back$/m);
+  // When the checks are skipped or fail, this is too, as long as it says nothing else.
   expect(publish).toMatch(/^ {4}needs: checks$/m);
-  expect(publish).toMatch(/^ {4}environment: web$/m);
-  expect(publish).toContain('npm ci --ignore-scripts');
-  expect(publish).toContain('package-manager-cache: false');
-  expect(publish).not.toMatch(/npx|npm run|cache: npm/);
+  expect(publish).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+  expect(textOf('publish.yml')).not.toMatch(/always\(\)|cancelled\(\)|continue-on-error/);
 });
 
 test('what is online is compared, and goes back only after a failure behind publishing', () => {
-  const text = textOf('publish.yml');
-  const steps = partsOf(text.slice(text.indexOf('\n  publish:')), /^ {6}- /m);
-  expect(steps.flatMap((step) => /run: (.*)/.exec(step)?.[1] ?? [])).toEqual([
+  const steps = stepsOf(jobs().publish);
+  expect(runsOf(steps)).toEqual([
     'npm ci --ignore-scripts --no-audit --no-fund',
     'node scripts/publish.ts deploy',
     'node scripts/online.ts',
@@ -99,9 +115,24 @@ test('what is online is compared, and goes back only after a failure behind publ
   expect(deploy).toMatch(/^ {8}id: deploy$/m);
   expect(compare).toMatch(/^name: .*\n {8}run: .*\n$/);
   expect(back).toMatch(/^ {8}if: failure\(\) && steps\.deploy\.outcome == 'success'$/m);
-  // Nothing else has a condition, except that both jobs are only for main.
-  expect(text.match(/\bif:/g)).toHaveLength(3);
-  expect(text).not.toContain('continue-on-error');
+  // Nothing else has a condition, except the three jobs.
+  expect(textOf('publish.yml').match(/\bif:/g)).toHaveLength(4);
+});
+
+test('going back happens only when someone asks for it, and does nothing else', () => {
+  const text = textOf('publish.yml');
+  expect(text).toMatch(
+    /^on:\n {2}workflow_dispatch:\n {4}inputs:\n {6}back:\n {8}description: .*\n {8}type: boolean\n {8}default: false\n\n/m,
+  );
+  const { back } = jobs();
+  expect(back).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main' && inputs\.back$/m);
+  expect(back).not.toContain('needs:');
+  expect(runsOf(stepsOf(back))).toEqual([
+    'npm ci --ignore-scripts --no-audit --no-fund',
+    'node scripts/publish.ts back',
+  ]);
+  // What someone typed never gets into a command.
+  expect(text.match(/.*inputs.*/g)?.every((line) => /^ {4}(if:|inputs:)/.test(line))).toBe(true);
 });
 
 test('the files that go online are those of the browser tests, kept before a test can change them', () => {
@@ -145,17 +176,32 @@ test('every action is pinned to a commit', () => {
   }
 });
 
-test('the wrangler settings put only the built app online', () => {
-  const settings = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+/** The settings of the Worker, without their comments. */
+const settings = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+
+test('the wrangler settings put only the built app and the rooms online', () => {
   expect(settings).toMatchObject({
     name: 'yahtzee',
-    assets: { directory: './dist' },
+    main: './src/server/index.ts',
+    assets: { directory: './dist', binding: 'ASSETS' },
     preview_urls: false,
     send_metrics: false,
   });
+  // Files come before our code. So a mistake in it cannot take the app away.
+  expect(settings.assets.run_worker_first).toBeUndefined();
   // Where the check after publishing looks. Games in the browser belong to this address, so it does not change by accident.
   const { homepage } = JSON.parse(readFileSync('package.json', 'utf8'));
   expect(homepage).toBe('https://yahtzee.burnpile.workers.dev');
   expect(settings.account_id).toBeUndefined();
+  // A command in here would run in the step that has the key.
+  expect(settings.build).toBeUndefined();
   expect(existsSync(COMMANDS.deploy[0])).toBe(true);
+});
+
+test('the rooms have a storage that the free plan has, and nobody logs what people do', () => {
+  // Cloudflare never goes back past a change here.
+  expect(settings.exports).toEqual({ Room: { type: 'durable-object', storage: 'sqlite' } });
+  expect(settings.migrations).toBeUndefined();
+  expect(settings.durable_objects.bindings).toEqual([{ name: 'ROOM', class_name: 'Room' }]);
+  expect(settings.observability).toEqual({ enabled: false });
 });

@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 const WRANGLER = 'node_modules/wrangler/bin/wrangler.js';
 export const COMMANDS = {
   deploy: [WRANGLER, 'deploy'],
-  back: [WRANGLER, 'rollback', '--yes', '--message', 'What came online was not what was tested'],
+  back: [WRANGLER, 'rollback', '--yes', '--message', 'Back to the version before'],
 } as const;
 
 /** What may be shown, and nothing around it. */

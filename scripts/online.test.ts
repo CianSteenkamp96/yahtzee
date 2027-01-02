@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { differences, headersIn, waitFor } from './online.ts';
+import { PROTOCOL } from '../src/protocol/index.ts';
+import { differences, headersIn, roomDifferences, roomsAreOn, waitFor } from './online.ts';
 
 const HEADERS = '# Why\n/*\n  X-One: a b; c: d\n  X-Two: e\n';
 const FILES: Record<string, string> = { '/': 'page', '/assets/a.js': 'code', '/sw.js': 'worker' };
@@ -92,4 +93,40 @@ test('a new version may take a while to come online, but not for ever', async ()
   expect(await waitFor(never, now, pause)).toEqual(['wrong 9']);
   // Two minutes, and the look that was going on.
   expect(time).toBeLessThanOrEqual(1000 + 130_000);
+});
+
+test('the rooms are right only with the protocol of this commit, and a 404 with every header', async () => {
+  online['/rooms/hello'] = JSON.stringify({ protocol: PROTOCOL });
+  expect(await roomDifferences(folder, address, true)).toEqual([]);
+  online['/rooms/hello'] = JSON.stringify({ protocol: PROTOCOL + 1 });
+  expect(await roomDifferences(folder, address, true)).toEqual([
+    '/rooms/hello speaks another protocol',
+  ]);
+  online['/rooms/hello'] = 'Too many requests';
+  expect(await roomDifferences(folder, address, true)).toEqual([
+    '/rooms/hello speaks another protocol',
+  ]);
+  delete online['/rooms/hello'];
+  expect(await roomDifferences(folder, address, true)).toEqual(['/rooms/hello gives 404, not 200']);
+  expect(await roomDifferences(folder, address, false)).toEqual([]);
+  online['/nothing'] = 'a page';
+  expect(await roomDifferences(folder, address, false)).toEqual(['/nothing gives 200, not 404']);
+  delete online['/nothing'];
+  sent = { 'x-one': 'a b; c: d' };
+  expect(await roomDifferences(folder, address, false)).toEqual([
+    '/nothing has another x-two',
+    '/rooms/hello has another x-two',
+  ]);
+  expect(await roomDifferences(folder, 'http://127.0.0.1:1', true)).toEqual([
+    '/nothing does not answer',
+    '/rooms/hello does not answer',
+  ]);
+});
+
+test('the settings say if there have to be rooms', () => {
+  expect(roomsAreOn('{ "vars": { "ROOMS": "on" } }')).toBe(true);
+  expect(roomsAreOn('{\n  // Why\n  "vars": { "ROOMS": "off" }\n}')).toBe(false);
+  // Anything else is a mistake, and would leave the check without a meaning.
+  expect(() => roomsAreOn('{ "vars": { "ROOMS": "On" } }')).toThrow('ROOMS');
+  expect(() => roomsAreOn('{}')).toThrow('ROOMS');
 });

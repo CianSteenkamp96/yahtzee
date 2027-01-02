@@ -1,6 +1,6 @@
 # 0018: Online games in rooms
 
-Live games for up to 6 people and bots, in a room that you enter by link or code. The owner decided on 2027-01-02 what the [spec](../spec.md) says about it. This is how it is going to work. Nothing of it is built yet, so an issue that finds out more changes it here.
+Live games for up to 6 people and bots, in a room that you enter by link or code. The owner decided on 2027-01-02 what the [spec](../spec.md) says about it. This is how it is going to work. So far only an empty `Room` is built (#64). An issue that finds out more changes it here.
 
 ## Can hardly change later
 
@@ -134,8 +134,10 @@ Cloudflare cannot go back past it ([source](https://developers.cloudflare.com/du
 1. Publish `main` as it is, and compare it. Then any trouble after it comes from the next step.
 2. Merge only the empty room server, and publish only that. Nothing else is merged in between.
 3. Before that, `scripts/online.ts` and the browser tests run against `wrangler dev` with the new settings.
-4. **The way forward is ready before it goes online,** as a small change that was tried in `wrangler dev` too: keep the class, its binding and its line in `exports`, and let our code answer 404 to everything. So only files are served. Taking the class away would be a second change that cannot go back.
+4. **The way forward is ready before it goes online:** `ROOMS` in `wrangler.jsonc`. With `"off"` our code answers 404 to everything, so only files are served, and the class, its binding and its line in `exports` stay. `tests/e2e/rooms.spec.ts` always tries that too. Taking the class away would be a second change that cannot go back.
 5. Publish the same commit once more, and go back one version with `publish.yml`, which can be started for that. Compare after both. That proves online that going back works again.
+
+What to do at each step is in [releasing](../releasing.md#once-the-first-version-with-rooms).
 
 ## Also decided
 

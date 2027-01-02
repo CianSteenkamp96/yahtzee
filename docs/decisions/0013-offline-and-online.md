@@ -44,15 +44,18 @@
 
 This is about the web app. The Android app goes online in another way: see [0016](0016-android-releases.md).
 
-- **GitHub publishes, from `main`, after all checks, and exactly the files that the browser tests used.** On a computer every program and agent could reach the key. In GitHub only the last job gets it, in two steps, and a
+- **GitHub publishes, from `main`, after all checks, and exactly the files that the browser tests used.** On a computer every program and agent could reach the key. In GitHub only the jobs that publish or go back get it, in three steps, and a
   pull request never does. That only `main` may use it is a setting on GitHub: see [releasing](../releasing.md). What still could reach it: a harmful version of `wrangler` itself. So its updates are read
   before they are merged.
 - **The files are put aside right after the build,** before a browser or a test runs, and no package may run a script when it is installed there. So a harmful test package cannot change them. What takes
   part in the build still can: Vite, Vitest (its settings are in the same file) and Preact.
+- **The code of the rooms is not among those files.** `wrangler` puts it together in the step that has the key, from the same commit and the same lock file as in the tests. That does not run our code. `wrangler.jsonc` may not have a `build`, because
+  such a command would run there.
+- **Going back can also be asked for,** with `back`. That runs without the checks, because it is for when something is wrong, and it can only bring back what was online before.
 - **The key is for this one Worker.** Cloudflare says that such a role
   [applies only to the Workers that were chosen](https://developers.cloudflare.com/workers/authorization/workers/), and that an Editor cannot create or delete any. We did not try it. But a Worker can
   [use any storage in the same account](https://developers.cloudflare.com/workers/authorization/workers/#bindings) without a right to that storage. So who has the key could publish something here that reads it.
 - **The log is public,** and `wrangler` can print the name of the account. So `scripts/publish.ts` shows only the lines that we know, and error codes.
-- **Afterwards every file and header online is compared** with what was tested, for about two minutes at most. A file that does not come within ten seconds counts as missing. If they differ, it goes back to the version before and the run fails. The first version with rooms cannot go back: see [0018](0018-online-games.md#the-first-version-with-rooms).
+- **Afterwards every file and header online is compared** with what was tested, for about two minutes at most. A file that does not come within ten seconds counts as missing. If they differ, it goes back to the version before and the run fails. It also looks at a path without a file, and asks the rooms for their protocol. The first version with rooms cannot go back: see [0018](0018-online-games.md#the-first-version-with-rooms).
 - **The address is yahtzee.burnpile.workers.dev,** the `homepage` in `package.json`, for the web app and later the rooms. Games belong to an address. Another one would leave them behind, until the backup of step 3 can move them.
 - **`wrangler` is only for developers.** It pins a `ws` with known holes, so `overrides` in `package.json` takes a newer one. Remove that when `npm audit` is clean without it.
