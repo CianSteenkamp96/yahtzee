@@ -8,6 +8,7 @@ import { GameScreen } from './game/game-screen.tsx';
 import { roundOf } from './game/words.ts';
 import { Guide } from './guide/guide.tsx';
 import { LargeTextProvider, useTextScale } from './large-text.ts';
+import { watchLastInput } from './last-input.ts';
 import './lounge/menus.css';
 import { Page, PageButtons, PageTitle } from './page.tsx';
 import type { Place } from './pages.ts';
@@ -163,6 +164,7 @@ export function App({ games, store, speaker, onReady }: Props) {
   useEffect(() => {
     if (opened && !session && place.page === 'game') pages.enter('start');
   }, [opened, place]);
+  useEffect(watchLastInput, []);
   useEffect(() => speaker.choose(settings.sound), [settings.sound]);
   const shaking = useShaking({ isOn: settings.shake, inGame: place.page === 'game' });
   const colours = coloursOf(settings);
@@ -173,7 +175,7 @@ export function App({ games, store, speaker, onReady }: Props) {
     matchBars({ ink: `${colours['--ink']}`, behind: `${colours['--floor-top']}` });
   }, [settings.theme]);
 
-  const { ruler, scale, isLarge, classes } = useTextScale();
+  const { ruler, scales, isLarge, classes } = useTextScale();
 
   const isHalted = halt !== null && (halt.at === null || halt.at === place);
   function page() {
@@ -245,7 +247,7 @@ export function App({ games, store, speaker, onReady }: Props) {
   return (
     <div
       class={`app look-${THEMES[settings.theme].look} ${classes}`}
-      style={{ ...colours, '--text-scale': scale }}
+      style={{ ...colours, '--text-scale': scales.text, '--em-scale': scales.em }}
     >
       <i class="text-ruler" ref={ruler} aria-hidden="true" />
       <LargeTextProvider value={isLarge}>{page()}</LargeTextProvider>

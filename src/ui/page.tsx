@@ -4,6 +4,7 @@ import type { Dice } from '../game/index.ts';
 import type { DiceSkin } from './dice/index.ts';
 import { DiePicture } from './dice/index.ts';
 import { Icon } from './icons.tsx';
+import { scrollClear } from './last-input.ts';
 import './page.css';
 
 /** A screen that fills the window: a coloured part with what it is about, and the rest on paper. */
@@ -49,7 +50,9 @@ export const MenuPage = ({
       <div class="menu-hero">{hero}</div>
     </header>
     <div class="menu-paper">
-      <div class="menu-body">{children}</div>
+      <div class="menu-body" onFocusIn={scrollClear}>
+        {children}
+      </div>
       {foot && <div class="menu-foot">{foot}</div>}
     </div>
   </main>

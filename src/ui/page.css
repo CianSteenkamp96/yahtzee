@@ -238,7 +238,7 @@
 .dice-row {
   display: flex;
   gap: 0.23em;
-  font-size: var(--die-size);
+  font-size: calc(var(--die-size) / var(--em-scale));
   isolation: isolate;
 }
 

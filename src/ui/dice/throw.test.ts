@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Die } from '../../game/index.ts';
 import { seeded } from '../testing.ts';
-import { FACES, middle, planMove, putDown, REACH, THROW_MS } from './throw.ts';
+import { FACES, middle, PUT_DOWN_MS, planMove, putDown, REACH, THROW_MS } from './throw.ts';
 
 const moves = Array.from({ length: 5000 }, (_, seed) =>
   planMove(seeded(seed * 7919), seed % 2 ? 1 : -1),
@@ -77,7 +77,7 @@ describe('the hits of a throw', () => {
       expect(hits).toHaveLength(count);
       for (const { at, force } of hits) {
         expect(at).toBeGreaterThanOrEqual(0);
-        expect(at).toBeLessThanOrEqual(100);
+        expect(at).toBeLessThan(PUT_DOWN_MS);
         expect(force).toBeLessThan(0.6);
       }
     }
