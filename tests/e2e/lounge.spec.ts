@@ -257,6 +257,7 @@ test('a held die goes to the rail and back, with the keyboard still on it', asyn
   const places = async () => (await measure(page)).dice;
   const before = await places();
   const second = die(page, 2);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await second.focus();
   await page.keyboard.press('Space');
   await expect(second).toHaveAttribute('aria-pressed', 'true');
