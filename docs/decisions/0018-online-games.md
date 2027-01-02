@@ -134,7 +134,7 @@ Cloudflare cannot go back past it ([source](https://developers.cloudflare.com/du
 1. Publish `main` as it is, and compare it. Then any trouble after it comes from the next step.
 2. Merge only the empty room server, and publish only that. Nothing else is merged in between.
 3. Before that, `scripts/online.ts` and the browser tests run against `wrangler dev` with the new settings.
-4. **The way forward is ready before it goes online:** `ROOMS` in `wrangler.jsonc`. With `"off"` our code answers 404 to everything, so only files are served, and the class, its binding and its line in `exports` stay. `tests/e2e/rooms.spec.ts` always tries that too. Taking the class away would be a second change that cannot go back.
+4. **The way forward is ready before it goes online:** `ROOMS` in `wrangler.jsonc`. With `"off"` our code answers 404 to everything, so only files are served, and the class, its binding and its line in `exports` stay. An alarm of a room then plays nothing and deletes nothing either: it only sets itself again. `tests/e2e/rooms.spec.ts` always tries the switch too. Taking the class away would be a second change that cannot go back.
 5. Publish the same commit once more, and go back one version with `publish.yml`, which can be started for that. Compare after both. That proves online that going back works again.
 
 What to do at each step is in [releasing](../releasing.md#once-the-first-version-with-rooms).

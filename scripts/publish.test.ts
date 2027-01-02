@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import playwright from '../playwright.config.ts';
 import { COMMANDS, publicLines, run } from './publish.ts';
 
 test('only lines that are known to be safe come in the public log', () => {
@@ -204,4 +205,13 @@ test('the rooms have a storage that the free plan has, and nobody logs what peop
   expect(settings.migrations).toBeUndefined();
   expect(settings.durable_objects.bindings).toEqual([{ name: 'ROOM', class_name: 'Room' }]);
   expect(settings.observability).toEqual({ enabled: false });
+});
+
+test('the browser tests choose the switch of the rooms themselves', () => {
+  // Else they fail when `wrangler.jsonc` says "off", and then "off" can never be published.
+  const servers = [playwright.webServer ?? []].flat().map(({ command }) => command);
+  const switches = servers
+    .filter((command) => command.includes('wrangler'))
+    .map((command) => /--var (ROOMS:\w+)/.exec(command)?.[1]);
+  expect(switches).toEqual(['ROOMS:on', 'ROOMS:off']);
 });
