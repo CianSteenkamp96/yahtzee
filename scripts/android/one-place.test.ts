@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { APP_NAME } from '../../src/ui/app-name.ts';
+import { valuesIn } from './values.ts';
 
 const files = globSync('android/**/*.{gradle,properties,json,xml,java,html}', {
   exclude: (path) => /(^|\/)(build|\.gradle)(\/|$)/.test(path),
 });
 const filesWith = (text: string) =>
   files.filter((file) => readFileSync(file, 'utf8').toLowerCase().includes(text.toLowerCase()));
-const ID = readFileSync('android/gradle.properties', 'utf8').match(/^appId=(.*)$/m)?.[1] ?? '';
+const ID = valuesIn('.').id;
 
 test('the name under the icon comes only from app-name.ts, so a new name is one line', () => {
   expect(files).toContain('android/app/src/main/AndroidManifest.xml');
@@ -20,10 +21,11 @@ test('the id of the app is in one place, and says nothing about its name', () =>
   expect(ID.toLowerCase()).not.toContain(APP_NAME.toLowerCase());
 });
 
-test('the id is one that may go away, until the first real release', () => {
-  const say =
-    'With the real id of issue 12, take this test out. After that the id never changes again';
-  expect(ID, say).toMatch(/^[a-z]+(\.[a-z]+)+\.test$/);
+test('the id and the app key are the ones that phones know, for ever', () => {
+  const { id, appKey } = valuesIn('.');
+  const say = 'Phones would see another app, and could never get an update again';
+  expect(id, say).toBe('dev.workers.burnpile.dice');
+  expect(appKey, say).toBe('1cc548f3b1f939064505dc79594789863bf4d4cca916a453555661bc3257b007');
 });
 
 test('the program that fetches Gradle is the one that Gradle published for this version', () => {
