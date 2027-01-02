@@ -352,6 +352,7 @@ test('in Studio on a laptop the big button comes right after the rows', async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await show(page, 'case=alone');
   const score = button(page, 'Score 15');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await button(page, /^Fives, worth/).focus();
   await page.keyboard.press('Enter');
   for (let tabs = 0; tabs < 13; tabs++) {
