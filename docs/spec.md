@@ -58,8 +58,9 @@ How it works is in [0018](decisions/0018-online-games.md). Decided with the owne
 - When time runs out, a medium bot plays that turn as a stand-in. It never uses your saved rolls. You take over again at any moment. Then you have what is left of the turn, and at least
   20 seconds, once in a turn. In a room without a time limit there is no end to that either.
 - A win counts for you only if you chose your last score yourself.
-- **An online game that you leave still counts,** by the same rule. A stand-in plays on for you. When the last person leaves, the server plays the game to its end.
-- The server rolls the dice and forgets a game that is not finished 12 hours after the last move. A finished one stays there for 7 days, also when the group plays again, so that everybody gets it.
+- **An online game that you leave still counts,** by the same rule. A stand-in plays on for you. When the last person leaves, the server plays the game to its end. It also does that when someone left and the others
+  did not come back for 12 hours.
+- The server rolls the dice and forgets a game that is not finished 12 hours after the last move, unless someone left it. A finished one stays there for 7 days, also when the group plays again, so that everybody gets it.
   Results go into each player's own statistics.
 - One game on two of your own devices counts once after a backup. Both stay saved.
 - Everyone sees their own look, theme and dice.

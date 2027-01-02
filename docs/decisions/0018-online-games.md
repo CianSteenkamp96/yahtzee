@@ -55,6 +55,7 @@ One Worker serves the web app and the rooms. Each room is one Durable Object wit
 - **Away** is a closed connection, or no ping for 45 s. Cloudflare answers pings without waking the room ([source](https://developers.cloudflare.com/durable-objects/api/state/)). Who only gets results never counts as being there. A connection that only gets results replaces no connection, and the server closes it when it is done.
 - **`leave` in a running game:** the seat stays, a stand-in plays at once, and the next person is host if needed. The start no longer offers the game, but the device gets its result later. The link brings you back to your seat.
 - **When the last person who had not left taps leave,** the server plays the game to its end at once. So it counts.
+- **When someone left and the others lost the connection,** the game stands still, so they can still come back. After 12 hours without a move the server plays it to its end. So leaving is never a way out, whoever else disappears.
 - **Someone who was removed** cannot come back with their secret. A program could make a new one. Against that only a new room helps.
 
 ## Time and stand-ins
@@ -74,7 +75,7 @@ One Worker serves the web app and the rooms. Each room is one Durable Object wit
 
 ## What is stored on the server, and how long
 
-- **One row for the room, and one for each finished game.** A running game goes 12 hours after the last move. A finished one stays for 7 days from its own end, whatever happens in the room after it. After those 12 hours the room starts nothing new, and only hands out results.
+- **One row for the room, and one for each finished game.** 12 hours after the last move a running game goes. If someone left it, it is played to its end instead, and its result stays like any other. A finished game stays for 7 days from its own end, whatever happens in the room after it. After those 12 hours the room starts nothing new, and only hands out results.
 - **A seat that comes back gets every result that it has not confirmed.** It sends `saved` only after its own storage says so. Results belong to the secret, so someone who left, or was removed before the next game, still gets theirs.
 - **The room goes as a whole,** with `deleteAll()`, only when nothing in it is within its time. That also removes the alarm with our compatibility date ([source](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). Only then is the code free.
 - No logs of our own (`observability` off). New rooms are made close to the host, and cannot move later ([source](https://developers.cloudflare.com/durable-objects/reference/data-location/)).
@@ -147,5 +148,5 @@ We read Cloudflare's pages on 2027-01-02, and tried nothing there.
 
 - **If our key may add a Durable Object.** "Editor" for one Worker [may deploy it](https://developers.cloudflare.com/workers/authorization/), and Durable Objects [have no roles of their own](https://developers.cloudflare.com/workers/authorization/durable-objects/). No page says it in so many words. Otherwise it has to be "Admin", still for only this Worker.
 - **If our plan has the rate limiter,** and how late alarms come.
-- **If hard is quick enough.** One page gives a Worker on the free plan [10 ms of computing](https://developers.cloudflare.com/workers/platform/limits/) for a request. Another gives a Durable Object [30 s](https://developers.cloudflare.com/durable-objects/platform/limits/), and also says that it has the limits of a Worker. Playing a game to its end at once asks the most, because it has many decisions. If 10 ms is real and too little, hard plays only on the device.
+- **If hard is quick enough.** One page gives a Worker on the free plan [10 ms of computing](https://developers.cloudflare.com/workers/platform/limits/) for a request. Another gives a Durable Object [30 s](https://developers.cloudflare.com/durable-objects/platform/limits/), and also says that it has the limits of a Worker. Playing a game to its end at once asks the most, because it has many decisions. **The way out for that:** the server does it in pieces, one turn for each alarm. If 10 ms is too little for even one decision, hard plays only on the device.
 - **How long the rate limiter keeps an address.** Its page does not say.
