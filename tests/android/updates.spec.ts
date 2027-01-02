@@ -216,6 +216,8 @@ test('a new Android side comes through the question of Android itself, and "No" 
   await page.getByRole('button', { name: 'Update', exact: true }).click();
   await phone.tap('Cancel');
   await expect(page.getByText(/^Not updated/)).toBeVisible();
+  // For us, if this ever goes wrong on someone's phone.
+  expect(phone.warnings()).toMatch(/Android did not install it: 3\b/);
   expect(phone.versionCode(id)).toBe(codeOf(later(0)));
   await page.getByRole('button', { name: 'Update', exact: true }).click();
   await phone.tap('Update');
@@ -223,6 +225,28 @@ test('a new Android side comes through the question of Android itself, and "No" 
   await expectVersion(page, later(5));
   expect(await kept(page)).toEqual(before);
   await search(page, 'You have the newest version.', ['latest']);
+});
+
+test('an APK that can not be installed is not offered for ever, and comes in again after a search', async () => {
+  let page = await phone.openApp(id);
+  site.publish({ more: 5, apk: NEWER });
+  await search(page, `Version ${later(5)} is here.`, ['latest', 'apk']);
+  phone.allowInstalling(id);
+  const name = `app-${codeOf(later(5))}.apk`;
+  expect(phone.filesOf(id)).toContain(name);
+  // Something on the phone damaged it while it waited.
+  phone.shell(`su 0 sh -c 'echo nonsense > /data/user/0/${id}/no_backup/versions/${name}'`);
+  page = await again();
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(page.getByText(/^Android did not install the new version/)).toBeVisible();
+  expect(phone.filesOf(id)).not.toContain(name);
+  await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeHidden();
+
+  await search(page, `Version ${later(5)} is here.`, ['latest', 'apk']);
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await phone.tap('Update');
+  page = await installed(later(5));
+  await expectVersion(page, later(5));
 });
 
 const codeOf = (version: string) =>

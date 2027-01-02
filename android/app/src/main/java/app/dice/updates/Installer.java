@@ -112,7 +112,11 @@ final class Installer {
                         return;
                     }
                     app.unregisterReceiver(this);
-                    if (status != STATUS_SUCCESS) tell.accept(nameOf(status));
+                    if (status == STATUS_SUCCESS) return;
+                    // Before the APK goes, or nobody could find out why.
+                    String why = answer.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                    Log.w("Updates", "Android did not install it: " + status + " " + why);
+                    tell.accept(nameOf(status));
                 }
             };
             ContextCompat.registerReceiver(app, receiver, new IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED);

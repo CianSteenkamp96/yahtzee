@@ -70,8 +70,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Build the phone in the background # if this fails, "Start a phone" does it again and says why
-        run: nohup docker build --quiet --tag yahtzee-android-emulator --target emulator scripts/android >/dev/null 2>&1 &
       - run: npm run android
       - name: Start a phone
         run: scripts/android/phone.sh || scripts/android/phone.sh # only this may be tried twice
