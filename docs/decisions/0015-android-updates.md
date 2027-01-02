@@ -47,7 +47,7 @@ tested in `android/app/src/test/`. `tests/android/updates.spec.ts` does the whol
 - **It goes back only until a version is ready.** One that breaks later needs a repair.
 - **A thief with the update key and our site can send false web files** to phones, until a reset arrives.
 - **A thief with only our site** can give no phone that has the app something false. They can hold updates back, and send an older list of ours again: a phone that has less than that takes it. But **who installs for the first time has nothing to check with.** They can get a false app from a false page. So that
-  site needs a good lock, and #12 puts the fingerprint of the app key in this repo.
+  site needs a good lock, and the fingerprint of the app key is in `android/gradle.properties`, to compare with.
 - **An old list that is still right is not noticed.** A phone that missed some versions could get one of those. It is still newer than what it has.
 
 ## Why not a plugin that exists
