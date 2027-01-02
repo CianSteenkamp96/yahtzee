@@ -121,10 +121,14 @@ Ask only for a **true blocker**:
 - what only their phone or friends can tell
 - how the game or app should work, when the rules, spec and decisions do not say and it is hard to
   change later
-- legal or privacy choices, the first time something goes online, and every release of the Android app. Not for later versions of the web app: those go online when all checks pass
+- legal or privacy choices
+- the first time something goes online, and every release of the Android app
 - changing a rule under "Rules that never bend"
 - deleting something that cannot be brought back
 - the same problem after three rounds
+
+Publishing a later version of the web app needs no question when all checks pass, except while
+`docs/releasing.md` says to wait for the first Android version.
 
 Decide everything else yourself. Choose the option that is easiest to change later, and write lasting
 choices in `docs/decisions/`.
